@@ -25,6 +25,15 @@ with the catalogue logg/radius error); and `companion_radius_rearth`, k * R* (di
 SAP flux). They are computed for candidates with `detection_snr` >= `density_diagnostic_min_snr`
 when the product has LOGG and RADIUS. Related flags: `stellar_density_inconsistent` (|z| > 3),
 `grazing_geometry` (b > 1 - k) and `companion_too_large_for_planet` (> 24.7 R_Earth = 2.2 R_Jup).
+Eclipse diagnostics (added 2026-12-10, nullable, also Parquet columns): `odd_even_depth_z`, the
+odd-minus-even template depth difference as a Gaussian-equivalent z (per-event errors with Welch
+degrees of freedom); `secondary_depth_ppm`, `secondary_snr` and `secondary_phase` for the deepest
+box dip at any phase outside the primary (SNR against the phase-to-phase spread of box depths).
+Flags: `odd_even_depth_mismatch` and `true_period_may_be_double` (|z| > 3; distinct from the
+search-stage `odd_even_mismatch`, a 40% relative difference without a significance test),
+`significant_secondary` (1% search-wide false-alarm threshold over P/T independent phases),
+`secondary_too_deep_for_planet` (depth − 3σ above an albedo-1 plus hottest-day-side planetary limit)
+and `eccentric_secondary` (more than 1.5 T/P from phase 0.5).
 `candidate_seeds` maps successfully processed candidates to a deterministic seed; the seed is used
 for bootstrap refits when that stage runs, and recorded even when fast screening skips it.
 Schema-v3 bundles also contain `integrity.json`, recording SHA-256 checksums of the three data files.
