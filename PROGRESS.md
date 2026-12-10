@@ -936,3 +936,29 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   (cadence, sector count, magnitude) bin from real quiet and active hosts (local archive, or Colab
   CPU runtime). Inversion also flips the sign of skewed stellar variability (spot dips become
   bumps), so active-star bins must be checked against signal-free shift nulls.
+
+### M1: transit-fit convergence (2026-12-10)
+
+- Symptom: on a clean 4,000 ppm box (P = 1.5 d, 10-min cadence) the trapezoid fit stopped at
+  max_nfev = 300 and the candidate was flagged `fit_failed`; batman then failed too.
+- Cause 1, loss scale in the wrong units: residuals are weighted by 1/σ, so they are in units of σ,
+  but `f_scale = 0.1` (trapezoid) and 1.0 (batman) put almost every cadence in the linear arm of the
+  soft-L1 loss. The fit was effectively L1, which crawls on sharp-edged models: 1,974 evaluations
+  later χ² was still 401 against an optimum of 396. With the scale at 3σ (least squares inside 3σ,
+  outliers down-weighted) the same fit converges in 47 evaluations. Without flux errors the scale is
+  3σ in flux units, with σ from the MAD of point-to-point differences. New setting
+  `fit_robust_scale_sigma = 3.0`; `None` keeps the historical constants.
+- Cause 2, exposure: the service integrated fitted models over an assumed 2 minutes for every
+  product. On 10-min data the model is then constant in the edge positions over 80% of each sampling
+  interval, so the optimiser has no gradient there. The service now uses the product's
+  `INT_TIME*NUM_FRM` (new setting `exposure_policy = "from_fits"`; `assume_2min` keeps history) and
+  records `fit_exposure_days` / `fit_exposure_source` in result.json.
+- Verified: with both fixes the service fit converges (trapezoid 47, batman 36 evaluations), giving
+  T = 2.44 h for an injected 2.4 h box. Regression tests cover the legacy failure, three noise seeds
+  with and without errors (checked on the full width at half depth T14·(1 − f/2), which a box
+  constrains even when T14 and the ingress fraction trade off), and exposure resolution.
+- Frozen protocols pin `fit_robust_scale_sigma = None` and `exposure_policy = "assume_2min"`.
+- Open: the training feature extractors (`classification/train.py`, `three_class_training.py`,
+  `evaluation/runner.py`) still fit with the 2-minute default. That matches for 2-min SPOC
+  training data (INT_TIME·NUM_FRM ≈ 119 s) but must follow the product once FFI data are trained.
+- Full suite: 307 passed.
