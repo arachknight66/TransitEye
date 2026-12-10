@@ -18,6 +18,8 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
 
 ## Completed
 
+- [x] On 2026-11-22 Colab checked 1,792 Astronet-Triage sector products, verified 1,713 QLP FITS files and recorded 79 failures. After prior-source and mixed-label exclusions, 803 variability and 707 instrumental-artifact stars each have a distinct verified FITS and published event label. The Drive ledger and cohort locations are recorded in [the acquisition manifest](manifests/astronet_qlp_acquisition.v1.json). Blind event recovery and four-class fitting remain open.
+
 - [x] Downloaded and verified the full Kaggle Kepler Labelled Time Series Data v3 archive and
   both CSVs on 2026-11-18. The archive and CSVs occupy 334 MiB on disk in the ignored workspace
   at `.transiteye-workspace/data/kaggle_kepler_labelled/`.
@@ -289,6 +291,20 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
   remains unchanged.
 
 ## In Progress
+
+- [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
+
+- [x] Cross-matched Gaia DR2 Cepheid, RR Lyrae and rotational modulation periods against TESS-SVC. Of 34 local verified files with agreement, five were excluded by the prior-source screen. On the remaining 29, a blind Lomb–Scargle search recovered the Gaia period within 1% (14 Cepheids, eight RR Lyrae, seven rotation candidates). All 29 original FITS were reacquired and checksum-verified on Colab. These are period-corroborated review records, pending candidate-level matching for the four-class experiment.
+
+- [x] Imported all 84,046 TESS-SVC v1.0 stars into the Drive notebook. Using only literal numeric sector codes, 1,833 existing Colab development stars match by TIC and sector. The local 50,000-product archive yielded 8,831 distinct same-sector matches across 13 sectors (16,996,642,560 bytes). All 8,831 passed file-size, SHA-256, TIC, sector and usable-flux checks. The separate review manifest and portable Colab acquisition notebook are in the external tess_svc_v1 data folder. No new training labels were assigned.
+
+- [~] Expand the public real-FITS review cohort on Colab using Astronet-Triage-v2 training sources. Preserve the broad J disposition and record VSX position and period corroboration separately. The 1,510-source extraction finished with 329 development matches. Training counts are 2,115 transit-like, 2,482 eclipse-like, 244 variability and 17 artifact. The four-class fit requires 500 distinct matched training stars per class.
+
+- [~] Run the Colab four-class development experiment. Match the verified QLP sector events with the blind TransitEye detector, retain all failures, and combine recovered sequences with the expanded binary cohort. Report training support and the QLP/SPOC confound.
+
+- [~] Build the four-class Colab cohort. Inventory real variability and instrumental-signal events, record conflicting follow-up evidence, and preserve an explicit review queue before admitting new labels.
+
+- [~] Expand real transit-like training cases beyond 2,000 distinct event-matched training TICs. Audit frozen training inputs and inventory additional catalog-supported SPOC observations before changing any model or partitions.
 
 - [~] Lookup acquisition integrity follow-up: persist verified per-product SHA-256 receipts
   outside the frozen discovery manifest, require receipt checks on cache reuse and inspection,
@@ -815,3 +831,7 @@ Staged 21,148 development product records across 6,255 sources for the raw-FITS
 training notebook. Verified the notebook structure and code-cell syntax, and read,
 quality-filtered and detrended a checksummed sector 1 observation for TIC 24704862
 from the staged folder. Full extraction and model training on Colab remain pending.
+
+The initial expansion intake verified 2,124 original training-source FITS files, including 680 previously matched sources. The additional intake contains 1,802 distinct training-only TICs after cross-checking the existing cohort, historical partitions and EB catalogs. Acquisition and event matching are running in the external transit_expansion_intake_v1 directory. Expanded training is pending.
+
+Added two training-partition catalog event proxies in tess_vetting_event_labels.v1.json. Downloaded the corresponding original SPOC files, checked TIC and sector headers, recorded SHA-256, and verified quality-zero finite PDCSAP samples within one minute of both catalog epochs. Other sectors and ambiguous events remain unlabeled.

@@ -2,6 +2,8 @@
 
 ## Roadmap contract
 
+Prepare a separate four-class cohort for automated batch triage, counting distinct verified sector observations and keeping all sectors of a TIC in one partition. Compare models at a frozen target-level review budget on a fresh representative cohort.
+
 This is the authoritative five-phase implementation sequence. Work within a phase follows task order
 unless a task explicitly states otherwise. A phase is complete only after its verification gate
 passes and `PROGRESS.md` records the evidence.
@@ -540,3 +542,4 @@ features/classification/vetting → sector execution → desktop → locked eval
 - [ ] Freeze an independent evaluation protocol for `morphology_real_catalog_v3`, audit catalog
   label validity and source-local event matching, then perform one locked evaluation.
 
+- [ ] Expand the training cohort to at least 2,001 unique event-matched transit-like TICs using real TESS light curves. Verify FITS identity and hashes, check prior partitions and conflicting catalog labels, and report input, failure and match counts separately.
