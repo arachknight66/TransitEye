@@ -105,3 +105,23 @@ def test_pass2_research_corrects_biased_pass1_parameters():
     assert refined.period_days == pytest.approx(8.0, rel=1e-3)
     assert refined.duration_hours == pytest.approx(6.0, rel=0.15)
     assert refined.detection_snr == 20.0  # the admitting statistic is not rewritten
+
+
+def test_feature_pipeline_mismatch_uses_historical_defaults_and_recorded_values():
+    from types import SimpleNamespace
+
+    from transiteye.classification.models import feature_pipeline_mismatch
+    from transiteye.domain.models import AnalysisSettings
+
+    current = AnalysisSettings(1, 6.0, 5.0, "cpu")
+    legacy = AnalysisSettings(1, 6.0, 5.0, "cpu", bls_duration_policy="global",
+                              detrend_estimator="wotan_legacy", fit_robust_scale_sigma=None,
+                              exposure_policy="assume_2min")
+    historical_model = SimpleNamespace(extra={})
+    assert set(feature_pipeline_mismatch(historical_model, current)) == {
+        "bls_duration_policy", "detrend_estimator", "fit_robust_scale_sigma", "exposure_policy"}
+    assert feature_pipeline_mismatch(historical_model, legacy) == {}
+    recorded = SimpleNamespace(extra={"feature_pipeline": {
+        "bls_duration_policy": "physical", "detrend_estimator": "transiteye_biweight_v1",
+        "fit_robust_scale_sigma": 3.0, "exposure_policy": "from_fits"}})
+    assert feature_pipeline_mismatch(recorded, current) == {}
