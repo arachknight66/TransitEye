@@ -256,6 +256,8 @@ class ModelBundle:
 HISTORICAL_FEATURE_PIPELINE: dict[str, object] = {
     "bls_duration_policy": "global",
     "detrend_estimator": "wotan_legacy",
+    "fit_robust_scale_sigma": None,
+    "exposure_policy": "assume_2min",
 }
 
 

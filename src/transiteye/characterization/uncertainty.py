@@ -109,6 +109,7 @@ def compute_parameter_intervals(
                 init_duration_hours=refined.duration_hours,
                 init_depth_ppm=refined.measured_depth_ppm,
                 exposure_days=refined.exposure_days,
+                robust_scale_sigma=refined.robust_scale_sigma,
             )
             boot_periods.append(params["period_days"])
             boot_epochs.append(params["epoch_days"])
