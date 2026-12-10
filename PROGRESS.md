@@ -912,3 +912,30 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   prewhitening detrenders, which must improve search retention on real hosts.
 - Still needed: run Ledger A on real quiet and active TESS hosts from the local archive (needs the
   data on your machine) and record the retention map in the release.
+
+### M4 (pulled forward): Ledger B, null-calibrated false-alarm probability (2026-12-10)
+
+- `evaluation/null_calibration.py` builds a FAP table by running the complete blind search
+  (detrend, banded BLS, SNR) on null realisations of real hosts and recording each search's
+  maximum `detection_snr`. FAP(x) = (k + 1)/(n + 1) inside the sampled range; beyond it a Gumbel
+  fit to the maxima is used and the candidate is flagged `fap_extrapolated`.
+- Default null: sign inversion f -> 2 - f, which keeps the noise power spectrum and turns dips into
+  bumps that a decrement search cannot fit. It is deterministic, so it is sampled once per host.
+  The segment cyclic shift is available but not default: it only breaks phase coherence between
+  segments, and a real signal survives inside each segment (see below).
+- Schema: new nullable `false_alarm_probability` on candidates (result.json, Parquet). New CLI
+  `transiteye calibrate-fap HOSTS --output table.json` and `analyze-fits --fap-table table.json`.
+  A table is used only when its search-settings fingerprint equals the analysis settings.
+- First synthetic result (27 d, 10-min cadence, 1,000 ppm white noise, one mid-sector gap,
+  physical BLS policy, 12 null hosts):
+  - Null maxima of detection SNR: median 5.4, range 5.1–6.2 (Gumbel loc 5.33, scale 0.17).
+    Six fresh noise-only light curves gave 5.3–5.9, consistent with the inverted null.
+  - Look-elsewhere consequence: a BLS SNR of 6 on one sector has FAP ≈ 0.15, so the current SNR
+    gate of 5–6 is not a significance threshold. An injected 1,000 ppm, 3 h, 3.3 d signal (SNR 10.1)
+    is far beyond every null (FAP extrapolated, < 1/13 from data alone).
+  - Segment shift on a host carrying that signal gave null maxima of 6.1 and 6.5, above the
+    noise-only median: the shift null is contaminated by real signals.
+- Limits: 12 maxima only resolve FAP ≥ 1/13. A release table needs ≥ 1,000 maxima per
+  (cadence, sector count, magnitude) bin from real quiet and active hosts (local archive, or Colab
+  CPU runtime). Inversion also flips the sign of skewed stellar variability (spot dips become
+  bumps), so active-star bins must be checked against signal-free shift nulls.

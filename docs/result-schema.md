@@ -68,6 +68,7 @@ bundle/
       "observed_event_count": 4,
       "detection_snr": 24.1,
       "red_noise_snr": 17.8,
+      "false_alarm_probability": 0.004,
       "search_significance": 0.995,
       "aliases_days": [3.13395, 12.5358],
       "flags": []
@@ -116,4 +117,4 @@ Contains compressed NumPy arrays using canonical backend keys:
 - `tpf_diff` / `cand_XX_tpf_diff`: (Optional) float64 2D array of difference image (`OOT - In-transit`) flux.
 
 ### 3. `candidates.parquet`
-Apache Parquet columnar table containing all fitted parameters, dilution-corrected depth (populated only for SAP flux; PDCSAP is already crowding-corrected by SPOC), calibrated class probabilities (`prob_transit_like`, `prob_eclipse_like`, `prob_stellar_variability`, `prob_other_artifact`), two distinct signal-to-noise statistics (`detection_snr`: the white-noise BLS statistic that gated the search; `red_noise_snr`: the Pont et al. 2006 red-noise SNR of the refined fit, added 2026-12-10 as a nullable column, absent in older bundles), and spatial vetting diagnostics (`centroid_shift_sigma`, `crowdsap_value`, `sap_to_pdcsap_depth_ratio`, `difference_image_offset_pixels`, `aperture_depth_growth_ratio`) for each detected candidate.
+Apache Parquet columnar table containing all fitted parameters, dilution-corrected depth (populated only for SAP flux; PDCSAP is already crowding-corrected by SPOC), calibrated class probabilities (`prob_transit_like`, `prob_eclipse_like`, `prob_stellar_variability`, `prob_other_artifact`), two distinct signal-to-noise statistics (`detection_snr`: the white-noise BLS statistic that gated the search; `red_noise_snr`: the Pont et al. 2006 red-noise SNR of the refined fit, added 2026-12-10 as a nullable column, absent in older bundles), the search-wide `false_alarm_probability` (added 2026-12-10, nullable: the probability that the maximum `detection_snr` of a complete blind search on a noise-only null light curve reaches this candidate's `detection_snr`, read from a Ledger B table built by `transiteye calibrate-fap`; null when no table was supplied or the table's search-settings fingerprint does not match, and flagged `fap_extrapolated` when it comes from the Gumbel tail beyond the sampled null maxima), and spatial vetting diagnostics (`centroid_shift_sigma`, `crowdsap_value`, `sap_to_pdcsap_depth_ratio`, `difference_image_offset_pixels`, `aperture_depth_growth_ratio`) for each detected candidate.

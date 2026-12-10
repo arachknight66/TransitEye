@@ -90,6 +90,43 @@ def _add_analysis_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _load_fap_table(path: Path | None):
+    if path is None:
+        return None
+    from transiteye.evaluation.null_calibration import FapTable
+
+    return FapTable.load(path)
+
+
+def _calibrate_fap(args: argparse.Namespace) -> int:
+    """Build a Ledger B false-alarm table from null realisations of local FITS hosts."""
+    from transiteye.evaluation.null_calibration import blind_search_statistic, build_fap_table
+    from transiteye.preprocessing.representation import prepare_light_curve
+
+    args.null_kind = args.null_kind or ["inverted"]
+    settings = _settings_from_args(args)
+    paths = sorted(args.hosts.glob("*.fits")) if args.hosts.is_dir() else [args.hosts]
+    hosts = []
+    for path in paths:
+        try:
+            light_curve = read_tess_light_curve(path, flux_preference=args.flux)
+            hosts.append(prepare_light_curve(
+                light_curve, quality_mask=settings.quality_mask,
+                gap_threshold_hours=settings.gap_threshold_hours,
+                reject_positive_outliers_sigma=settings.reject_positive_outliers_sigma,
+            ))
+        except Exception as exc:
+            print(json.dumps({"host": str(path), "status": "skipped", "error": str(exc)}))
+    table = build_fap_table(
+        args.label, hosts, blind_search_statistic(settings, device=settings.device), settings,
+        realisations_per_host=args.realisations, seed=args.seed, kinds=tuple(args.null_kind),
+    )
+    table.save(args.output)
+    print(json.dumps({"label": table.label, "hosts": len(hosts),
+                      "null_maxima": len(table.null_maxima), "output": str(args.output)}))
+    return 0
+
+
 def _analyze_fits(args: argparse.Namespace) -> int:
     config = load_config(args.config)
     light_curve = read_tess_light_curve(args.path, flux_preference=args.flux)
@@ -110,6 +147,7 @@ def _analyze_fits(args: argparse.Namespace) -> int:
         tpf_path=args.tpf,
         output_dir=args.output_dir,
         progress_callback=_progress,
+        fap_table=_load_fap_table(args.fap_table),
     )
 
     summary = {
@@ -129,6 +167,7 @@ def _analyze_fits(args: argparse.Namespace) -> int:
                 "depth_ppm": c.depth_ppm,
                 "detection_snr": c.detection_snr,
                 "red_noise_snr": c.red_noise_snr,
+                "false_alarm_probability": c.false_alarm_probability,
                 "search_significance": c.search_significance,
                 "classification": {
                     "predicted_class": res.classifications[c.candidate_id].predicted_class.value
@@ -544,7 +583,30 @@ def build_parser() -> argparse.ArgumentParser:
     analyze_fits.add_argument("--exposure-seconds", type=float, help="known per-cadence exposure duration in seconds")
     _add_analysis_options(analyze_fits)
     analyze_fits.add_argument("--progress-jsonl", action="store_true")
+    analyze_fits.add_argument(
+        "--fap-table", type=Path, help="Ledger B null table for search-wide false-alarm probability"
+    )
     analyze_fits.set_defaults(handler=_analyze_fits)
+    calibrate = subparsers.add_parser(
+        "calibrate-fap", help="calibrate search-wide false-alarm probability on null light curves"
+    )
+    calibrate.add_argument("hosts", type=Path, help="a FITS file or a directory of FITS hosts")
+    calibrate.add_argument("--output", type=Path, required=True)
+    calibrate.add_argument("--label", default="tess_2min_1sector")
+    calibrate.add_argument("--realisations", type=int, default=1)
+    calibrate.add_argument("--seed", type=int, default=0)
+    calibrate.add_argument(
+        "--null-kind", action="append", choices=["inverted", "segment_shift"],
+        default=None, help="null realisation (repeatable; default inverted; segment_shift "
+        "is valid only on signal-free hosts)",
+    )
+    calibrate.add_argument("--device", default="cpu", choices=["auto", "cuda", "cpu"])
+    calibrate.add_argument("--flux", default="PDCSAP_FLUX")
+    calibrate.add_argument("--max-candidates", type=int, default=1)
+    calibrate.add_argument("--snr-threshold", type=float, default=6.0)
+    calibrate.add_argument("--exposure-seconds", type=float)
+    _add_analysis_options(calibrate)
+    calibrate.set_defaults(handler=_calibrate_fap)
     inspect_fits = subparsers.add_parser(
         "inspect-fits", help="validate and summarize a TESS FITS light curve"
     )
