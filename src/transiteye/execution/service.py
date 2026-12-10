@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import time
 import uuid
 from collections.abc import Callable
@@ -27,7 +28,13 @@ from transiteye.characterization.uncertainty import (
 from transiteye.classification.models import ModelBundle
 from transiteye.config import AppConfig, default_config, ensure_workspace
 from transiteye.detection.peaks import find_candidates, research_candidate
+from transiteye.diagnostics.eclipse import (
+    max_planet_secondary_depth,
+    odd_even_depths,
+    search_secondary,
+)
 from transiteye.diagnostics.stellar_density import (
+    a_over_rstar,
     catalogue_density_gcc,
     catalogue_ln_density_sigma,
     density_consistency,
@@ -151,6 +158,76 @@ def _with_density_diagnostic(
         companion_radius_rearth=result.companion_radius_rearth,
         flags=tuple(flags),
     )
+
+
+ODD_EVEN_Z_THRESHOLD = 3.0
+
+
+def _with_eclipse_diagnostics(
+    cand: Candidate,
+    refined: Any,
+    dual_final: Any,
+    light_curve: LightCurve,
+    teff: float | None,
+    missing_reasons: dict[str, MissingReason],
+) -> Candidate:
+    """Attach odd/even and secondary-eclipse diagnostics, with physically motivated flags."""
+    key = cand.candidate_id
+    time = dual_final.prepared.time_days
+    flux = np.asarray(dual_final.detrended_flux, dtype=np.float64)
+    model = np.asarray(refined.trapezoid_model_curve, dtype=np.float64)
+    depth = refined.measured_depth_ppm / 1e6
+    period, epoch = refined.period_days, refined.epoch_days
+    duration = refined.duration_hours / 24.0
+    flags = list(cand.flags)
+    updates: dict[str, Any] = {}
+    if depth > 0:
+        template = np.clip((float(np.max(model)) - model) / depth, 0.0, None)
+        odd_even = odd_even_depths(time, flux, template, period, epoch, duration)
+    else:
+        odd_even = None
+    if odd_even is None:
+        missing_reasons[f"{key}.odd_even"] = MissingReason.INSUFFICIENT_DATA
+    else:
+        updates["odd_even_depth_z"] = odd_even.z_score
+        if abs(odd_even.z_score) > ODD_EVEN_Z_THRESHOLD:
+            # Alternating depths mean the search locked onto half the orbital period of a binary
+            # whose primary and secondary eclipses differ.
+            flags.extend(("odd_even_depth_mismatch", "true_period_may_be_double"))
+    secondary = search_secondary(time, flux, period, epoch, duration)
+    if secondary is None:
+        missing_reasons[f"{key}.secondary"] = MissingReason.INSUFFICIENT_DATA
+    else:
+        updates.update(secondary_depth_ppm=secondary.depth * 1e6, secondary_snr=secondary.snr,
+                       secondary_phase=secondary.phase)
+        if secondary.significant:
+            flags.append("significant_secondary")
+            limit = _planet_secondary_limit(cand, refined, light_curve, teff)
+            if limit is not None and secondary.depth - 3.0 * secondary.depth_sigma > limit:
+                flags.append("secondary_too_deep_for_planet")
+            if abs(secondary.phase - 0.5) > 1.5 * duration / period:
+                flags.append("eccentric_secondary")
+    return replace(cand, flags=tuple(flags), **updates)
+
+
+def _planet_secondary_limit(
+    cand: Candidate, refined: Any, light_curve: LightCurve, teff: float | None
+) -> float | None:
+    """Deepest planetary occultation allowed for this candidate, or None without a/R* or Teff."""
+    if teff is None or refined.measured_depth_ppm <= 0:
+        return None
+    logg = _metadata_float(light_curve, "logg")
+    radius = _metadata_float(light_curve, "radius")
+    if logg is not None and radius is not None and radius > 0:
+        density = catalogue_density_gcc(logg, radius)
+    elif cand.implied_stellar_density_gcc is not None:
+        density = cand.implied_stellar_density_gcc
+    else:
+        return None
+    a = a_over_rstar(density, refined.period_days)
+    if a <= 1:
+        return None
+    return max_planet_secondary_depth(math.sqrt(refined.measured_depth_ppm / 1e6), a, teff)
 
 
 def analyze_light_curve(
@@ -511,6 +588,10 @@ def analyze_light_curve(
             updated_cand, refined, dual_final, light_curve, settings, teff, crowdsap,
             fit_exposure_days, missing_reasons,
         )
+        if settings.eclipse_diagnostics:
+            updated_cand = _with_eclipse_diagnostics(
+                updated_cand, refined, dual_final, light_curve, teff, missing_reasons,
+            )
         updated_candidates.append(updated_cand)
 
         # Extract features, vet source, and classify morphology
