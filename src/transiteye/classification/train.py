@@ -15,7 +15,7 @@ from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from transiteye.characterization.fitting import refine_candidate
+from transiteye.characterization.fitting import DEFAULT_ROBUST_SCALE_SIGMA, refine_candidate
 from transiteye.classification.calibration import (
     compute_expected_calibration_error,
     compute_multiclass_brier_score,
@@ -23,6 +23,7 @@ from transiteye.classification.calibration import (
     tune_abstention_thresholds,
 )
 from transiteye.classification.models import (
+    HISTORICAL_FEATURE_PIPELINE,
     MORPHOLOGY_FEATURE_NAMES,
     TARGET_MORPHOLOGY_CLASSES,
     ModelBundle,
@@ -218,6 +219,13 @@ def train_and_select_classifier(
             "cv_comparison": cv_comparison,
             "brier_score": brier_score,
             "ece": ece,
+            # The pipeline these features came from (_extract_lc_feature_vector uses the search
+            # and detrending defaults), so inference can detect a mismatch.
+            # Training fits use the 3-sigma loss scale and the 2-minute exposure default.
+            "feature_pipeline": {
+                **HISTORICAL_FEATURE_PIPELINE,
+                "fit_robust_scale_sigma": DEFAULT_ROBUST_SCALE_SIGMA,
+            },
         },
     )
 
