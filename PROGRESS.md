@@ -1081,3 +1081,20 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - Next: a CNN `Embedder` wrapper in the optional sequence workflow, `physics` block extraction in
   the training cohort, the Colab notebook running `nested_hybrid_cv` with block ablations, and the
   retrain that records the new feature pipeline. Tests: 6 new.
+
+### Colab: the training dataset lives in one Drive folder (2026-12-10)
+
+- Dataset home: `My Drive/TransitEye-dataset/`. It holds `TransitEye-setup.zip` (code plus the
+  frozen development manifest, ~3.5 MB) and `fits/xx/<sha256>.fits`, the 21,146 distinct light
+  curves (17,324 train, 1,897 calibration and 1,927 selection records; 39 GiB). The fresh holdout
+  is never in the bundle, and the builder refuses one.
+- The notebook's new "Fill the Drive dataset" section downloads each missing file from MAST into
+  Drive and verifies SHA-256 before renaming it into place, so a truncated or altered download can
+  never be read as valid; it is resumable and needs no GPU. Uploading the local copy instead would
+  push 39 GiB through a home uplink and is not needed: the files are content-addressed, so either
+  route gives byte-identical data.
+- `scripts/build_colab_setup_bundle.py` builds a deterministic ZIP (sorted members, fixed times)
+  with a `BUNDLE_MANIFEST.json` of member hashes and the code commit. The notebook checks every
+  member and pins the development manifest hash (`ba91ffc9…`), and each training result records the
+  bundle hash. Verified: 40/40 sampled local FITS match their manifest SHA-256 and TIC/sector
+  headers; a simulated corrupt download is rejected and a rerun resumes. Tests: 4 new.
