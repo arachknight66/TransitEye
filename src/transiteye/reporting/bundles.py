@@ -170,6 +170,10 @@ def write_result_bundle(
         "red_noise_snr": [
             result_candidates[c.candidate.candidate_id].red_noise_snr for c in refined_candidates
         ],
+        "false_alarm_probability": [
+            result_candidates[c.candidate.candidate_id].false_alarm_probability
+            for c in refined_candidates
+        ],
         "search_significance": [
             result_candidates[c.candidate.candidate_id].search_significance
             for c in refined_candidates
@@ -270,6 +274,7 @@ def write_result_bundle(
             ("observed_event_count", pa.int64()),
             ("detection_snr", pa.float64()),
             ("red_noise_snr", pa.float64()),
+            ("false_alarm_probability", pa.float64()),
             ("search_significance", pa.float64()),
             ("ingress_fraction", pa.float64()),
             ("chi2_reduced", pa.float64()),
@@ -309,6 +314,8 @@ def write_result_bundle(
             "measured_depth_ppm": candidate.depth_ppm,
             "observed_event_count": candidate.observed_event_count,
             "detection_snr": candidate.detection_snr,
+            "red_noise_snr": candidate.red_noise_snr,
+            "false_alarm_probability": candidate.false_alarm_probability,
             "aliases_days": list(candidate.aliases_days),
             "flags": list(candidate.flags),
             "predicted_class": "none",
