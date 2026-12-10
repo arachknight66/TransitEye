@@ -90,3 +90,18 @@ def test_service_default_recovers_six_hour_transit(tmp_path):
     assert best.period_days == pytest.approx(8.0, rel=2e-3)
     assert best.duration_hours == pytest.approx(6.0, rel=0.15)
     assert best.red_noise_snr is not None and best.red_noise_snr > 10
+
+
+def test_pass2_research_corrects_biased_pass1_parameters():
+    from transiteye.detection.peaks import research_candidate
+    from transiteye.domain.models import Candidate
+
+    time, flux = _box_light_curve(seed=5)
+    biased = Candidate(
+        candidate_id="c", period_days=8.05, epoch_days=1.31, duration_hours=3.0,
+        depth_ppm=900.0, observed_event_count=3, detection_snr=20.0, search_significance=None,
+    )
+    refined = research_candidate(biased, time, flux, None)
+    assert refined.period_days == pytest.approx(8.0, rel=1e-3)
+    assert refined.duration_hours == pytest.approx(6.0, rel=0.15)
+    assert refined.detection_snr == 20.0  # the admitting statistic is not rewritten

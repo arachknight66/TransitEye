@@ -23,7 +23,7 @@ from transiteye.characterization.uncertainty import (
 )
 from transiteye.classification.models import ModelBundle
 from transiteye.config import AppConfig, default_config, ensure_workspace
-from transiteye.detection.peaks import find_candidates
+from transiteye.detection.peaks import find_candidates, research_candidate
 from transiteye.domain.models import (
     AnalysisResult,
     AnalysisSettings,
@@ -214,6 +214,18 @@ def analyze_light_curve(
         device=device,
         estimator=settings.detrend_estimator,
     )
+
+    # 4b. Re-search each candidate on the transit-masked pass-2 flux (physical policy only;
+    # the historical global policy refined pass-1 parameters directly).
+    if settings.bls_duration_policy == "physical":
+        researched = tuple(
+            research_candidate(
+                cand, dual_final.prepared.time_days, dual_final.detrended_flux,
+                dual_final.prepared.flux_error_normalized, snr_noise=settings.bls_snr_noise,
+            )
+            for cand in detection.candidates
+        )
+        detection = replace(detection, candidates=researched)
 
     _progress("characterizing_and_uncertainty", 75)
 
