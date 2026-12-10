@@ -146,6 +146,7 @@ def read_tess_light_curve(path: Path | str, flux_preference: str = "PDCSAP_FLUX"
                     "flfrcsap": _string(extension.get("FLFRCSAP", primary.get("FLFRCSAP"))),
                     "teff": _string(primary.get("TEFF", extension.get("TEFF"))),
                     "logg": _string(primary.get("LOGG", extension.get("LOGG"))),
+                    "radius": _string(primary.get("RADIUS", extension.get("RADIUS"))),
                     # Preserve frame metadata as supplied; TIMEDEL is sampling, and
                     # EXPOSURE/LIVETIME are total time on source, not one exposure.
                     "time_resolution": _string(extension.get("TIMEDEL", primary.get("TIMEDEL"))),

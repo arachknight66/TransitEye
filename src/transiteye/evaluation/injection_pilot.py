@@ -175,7 +175,7 @@ def run(config_path: Path, output_dir: Path) -> dict[str, Any]:
     config = tomllib.loads(raw.decode("utf-8"))
     if config["schema_version"] != "1":
         raise ValueError("unsupported pilot configuration")
-    settings = AnalysisSettings(**{"bls_duration_policy": "global", "bls_snr_noise": "std", "detrend_estimator": "wotan_legacy", "fit_robust_scale_sigma": None, "exposure_policy": "assume_2min", **config["analysis"]}, trapezoid_exposure_days=config["exposure_minutes"] / 1440)
+    settings = AnalysisSettings(**{"bls_duration_policy": "global", "bls_snr_noise": "std", "detrend_estimator": "wotan_legacy", "fit_robust_scale_sigma": None, "exposure_policy": "assume_2min", "density_diagnostic_min_snr": None, **config["analysis"]}, trapezoid_exposure_days=config["exposure_minutes"] / 1440)
     identity = {"config_sha256": hashlib.sha256(raw).hexdigest(), "backend_sha256": code_fingerprint(),
                 "thread_environment": {key: os.environ.get(key) for key in
                                        ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")}}

@@ -116,7 +116,7 @@ def _analyze_target_worker(
         "reject_positive_outliers_sigma", "bls_min_period_days", "bls_max_period_days",
         "bls_min_duration_hours", "bls_max_duration_hours", "bls_num_durations",
         "bls_frequency_factor", "bls_duration_policy", "bls_period_bands",
-        "bls_stellar_density_gcc", "bls_snr_noise", "detrend_estimator", "fit_robust_scale_sigma", "exposure_policy",
+        "bls_stellar_density_gcc", "bls_snr_noise", "detrend_estimator", "fit_robust_scale_sigma", "exposure_policy", "density_diagnostic_min_snr",
     )
     options = {key: config_dict[key] for key in configurable_keys if key in config_dict}
     model_bundle = (
