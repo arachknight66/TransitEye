@@ -61,6 +61,7 @@ def analyze_light_curve(
     progress_callback: Callable[[dict[str, Any]], None] | None = None,
     analysis_settings: AnalysisSettings | None = None,
     execution_device: str | None = None,
+    fap_table: Any | None = None,
 ) -> tuple[AnalysisResult, Path]:
     """Execute end-to-end scientific analysis on a delivered light curve.
 
@@ -253,6 +254,14 @@ def analyze_light_curve(
     failed_candidates: list[Candidate] = []
 
     active_model = model_bundle
+    fap_usable = False
+    if fap_table is not None:
+        from transiteye.evaluation.null_calibration import settings_fingerprint
+
+        fap_usable = fap_table.settings_fingerprint == settings_fingerprint(settings)
+        if not fap_usable:
+            logger.warning("FAP table %s was calibrated for different search settings; "
+                           "false-alarm probabilities are not reported.", fap_table.label)
     # Models record the search policy their training features came from; historical bundles
     # predate the physical policy and were trained with the global 1.8-hour duration cap.
     model_search_policy = (
@@ -269,6 +278,18 @@ def analyze_light_curve(
         )
 
     for cand in detection.candidates:
+        # The false-alarm probability belongs to the detection, so it is reported even when
+        # the later fit fails.
+        fap_value = None
+        if fap_usable and cand.detection_snr is not None:
+            fap_value, extrapolated = fap_table.false_alarm_probability(float(cand.detection_snr))
+            cand = replace(cand, false_alarm_probability=fap_value)
+            if extrapolated:
+                cand = replace(cand, flags=(*cand.flags, "fap_extrapolated"))
+        else:
+            missing_reasons[f"{cand.candidate_id}.false_alarm_probability"] = (
+                MissingReason.NOT_COMPUTED
+            )
         pass1_snr = float(cand.detection_snr or 0.0)
         is_fast_screened = pass1_snr < screen_snr_threshold
 
@@ -371,6 +392,7 @@ def analyze_light_curve(
             observed_event_count=cand.observed_event_count,
             detection_snr=cand.detection_snr,
             red_noise_snr=red_snr,
+            false_alarm_probability=fap_value,
             search_significance=emp_sig,
             aliases_days=cand.aliases_days,
             flags=cand.flags,
