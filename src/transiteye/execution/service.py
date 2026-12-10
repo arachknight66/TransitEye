@@ -21,7 +21,7 @@ from transiteye.characterization.uncertainty import (
     compute_parameter_intervals,
     compute_red_noise_snr,
 )
-from transiteye.classification.models import ModelBundle
+from transiteye.classification.models import ModelBundle, feature_pipeline_mismatch
 from transiteye.config import AppConfig, default_config, ensure_workspace
 from transiteye.detection.peaks import find_candidates, research_candidate
 from transiteye.domain.models import (
@@ -264,17 +264,16 @@ def analyze_light_curve(
                            "false-alarm probabilities are not reported.", fap_table.label)
     # Models record the search policy their training features came from; historical bundles
     # predate the physical policy and were trained with the global 1.8-hour duration cap.
-    model_search_policy = (
-        getattr(getattr(model_bundle, "metadata", None), "extra", {}) or {}
-    ).get("bls_duration_policy", "global") if model_bundle is not None else None
-    model_policy_mismatch = (
-        model_search_policy is not None and model_search_policy != settings.bls_duration_policy
+    pipeline_mismatch = (
+        feature_pipeline_mismatch(model_bundle.metadata, settings) if model_bundle is not None else {}
     )
-    if model_policy_mismatch:
+    model_policy_mismatch = "bls_duration_policy" in pipeline_mismatch
+    if pipeline_mismatch:
         logger.warning(
-            "Model was trained with BLS duration policy %r but analysis uses %r; "
-            "classifier inputs may be out of distribution.",
-            model_search_policy, settings.bls_duration_policy,
+            "Model features were computed with %s but this analysis uses %s; classifier inputs "
+            "may be out of distribution.",
+            {k: v[0] for k, v in pipeline_mismatch.items()},
+            {k: v[1] for k, v in pipeline_mismatch.items()},
         )
 
     for cand in detection.candidates:
@@ -428,10 +427,14 @@ def analyze_light_curve(
             )
         else:
             classification = active_model.predict(features, source_assessment=evidence.assessment)
-            if model_policy_mismatch and "model_search_policy_mismatch" not in updated_cand.flags:
-                updated_cand = replace(
-                    updated_cand, flags=(*updated_cand.flags, "model_search_policy_mismatch")
-                )
+            extra_flags = []
+            if pipeline_mismatch:
+                extra_flags.append("model_pipeline_mismatch")
+            if model_policy_mismatch:
+                extra_flags.append("model_search_policy_mismatch")
+            new_flags = [f for f in extra_flags if f not in updated_cand.flags]
+            if new_flags:
+                updated_cand = replace(updated_cand, flags=(*updated_cand.flags, *new_flags))
                 updated_candidates[-1] = updated_cand
         classifications_map[cand.candidate_id] = classification
 
