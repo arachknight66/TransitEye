@@ -132,6 +132,9 @@ class Candidate:
     # Pont et al. (2006) red-noise SNR of the refined candidate. ``detection_snr`` remains the
     # white-noise BLS statistic that gated the search; the two are never interchangeable.
     red_noise_snr: float | None = None
+    # Search-wide false-alarm probability from a calibrated null table (Ledger B); None when no
+    # table matching the analysis settings was supplied.
+    false_alarm_probability: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
