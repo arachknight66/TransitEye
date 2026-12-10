@@ -58,6 +58,7 @@ def _settings_from_args(args: argparse.Namespace) -> AnalysisSettings:
         bls_duration_policy=args.bls_duration_policy,
         bls_snr_noise=args.bls_snr_noise,
         detrend_estimator=args.detrend_estimator,
+        exposure_policy=args.exposure_policy,
         trapezoid_exposure_days=(args.exposure_seconds / 86400.0 if args.exposure_seconds is not None else None),
     )
 
@@ -87,6 +88,10 @@ def _add_analysis_options(parser: argparse.ArgumentParser) -> None:
         "--detrend-estimator", choices=("transiteye_biweight_v1", "wotan_legacy"),
         default="transiteye_biweight_v1",
         help="biweight definition; wotan_legacy reproduces historical results",
+    )
+    parser.add_argument(
+        "--exposure-policy", choices=("from_fits", "assume_2min"), default="from_fits",
+        help="exposure for fitted models: the product's INT_TIME*NUM_FRM, or the legacy 2 min",
     )
 
 

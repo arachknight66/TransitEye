@@ -37,6 +37,7 @@ from transiteye.domain.models import (
 )
 from transiteye.execution.compute import resolve_device
 from transiteye.features.extractors import extract_features, stellar_temperature
+from transiteye.io.exposure import resolve_exposure
 from transiteye.io.tpf import TargetPixelData, read_target_pixel_fits
 from transiteye.preprocessing.detrend import two_pass_detrend
 from transiteye.preprocessing.representation import prepare_light_curve
@@ -45,6 +46,29 @@ from transiteye.reporting.bundles import write_result_bundle
 from transiteye.vetting.source import VettingEvidence, vet_source
 
 logger = logging.getLogger(__name__)
+
+
+def _fit_exposure(light_curve: LightCurve, settings: AnalysisSettings) -> tuple[float, str]:
+    """Exposure used to integrate fitted transit models over each cadence.
+
+    A model integrated over a window shorter than the sampling interval is piecewise constant in
+    the transit edge positions between cadences, which leaves the fit without a gradient there.
+    The product's own INT_TIME * NUM_FRM is used unless the user supplied an exposure or the
+    legacy 2-minute assumption is pinned.
+    """
+    assumed = float(settings.trapezoid_exposure_days or 2.0 / 1440.0)
+    if settings.exposure_status == "user_supplied":
+        return assumed, "user_supplied"
+    if settings.exposure_policy == "assume_2min":
+        return assumed, "assumed_2min"
+    try:
+        resolved = resolve_exposure(light_curve)
+    except ValueError as exc:
+        logger.warning("Invalid exposure metadata (%s); assuming 2 minutes.", exc)
+        return assumed, "assumed_2min_invalid_metadata"
+    if resolved.days is None:
+        return assumed, "assumed_2min_missing_metadata"
+    return float(resolved.days), str(resolved.source)
 
 
 def analyze_light_curve(
@@ -81,11 +105,14 @@ def analyze_light_curve(
     snr_threshold = settings.snr_threshold
     screen_snr_threshold = settings.screen_snr_threshold
     device = resolve_device(execution_device or settings.device)
+    fit_exposure_days, fit_exposure_source = _fit_exposure(light_curve, settings)
     result_provenance = {
         "analysis_settings": settings,
         "code_version": __version__,
         "code_sha256": code_fingerprint(),
         "resolved_device": device,
+        "fit_exposure_days": fit_exposure_days,
+        "fit_exposure_source": fit_exposure_source,
         "model_id": model_bundle.metadata.model_id if model_bundle is not None else None,
         "model_sha256": model_bundle.artifact_sha256 if model_bundle is not None else None,
     }
@@ -303,7 +330,8 @@ def analyze_light_curve(
                 crowdsap=crowdsap,
                 batman_snr_threshold=1e9 if is_fast_screened else 7.0,
                 teff=teff,
-                exposure_days=settings.trapezoid_exposure_days,
+                exposure_days=fit_exposure_days,
+                robust_scale_sigma=settings.fit_robust_scale_sigma,
             )
         except Exception as exc:
             logger.exception("Candidate fit failed for %s", cand.candidate_id)

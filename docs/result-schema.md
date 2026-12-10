@@ -14,6 +14,9 @@ New schema-v3 bundles add `analysis_settings`, `code_version`, `code_sha256`, `m
 artifact; no-classifier runs record a null model. Existing v2 bundles remain readable.
 `analysis_settings.device` records the requested device and `resolved_device` records the CPU or GPU
 used for the run, including batch CPU spillover.
+`fit_exposure_days` and `fit_exposure_source` (added 2026-12-10, nullable, absent in older bundles)
+record the exposure over which fitted transit models were integrated: `INT_TIME*NUM_FRM` from the
+product, `user_supplied`, `assumed_2min` (legacy policy), or `assumed_2min_missing_metadata`.
 `candidate_seeds` maps successfully processed candidates to a deterministic seed; the seed is used
 for bootstrap refits when that stage runs, and recorded even when fast screening skips it.
 Schema-v3 bundles also contain `integrity.json`, recording SHA-256 checksums of the three data files.

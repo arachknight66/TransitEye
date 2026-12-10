@@ -11,6 +11,34 @@ from scipy.optimize import least_squares
 
 from transiteye.domain.models import Candidate
 
+# Robust-loss scale for the bounded least-squares fits, in units of the per-cadence noise sigma.
+# Residuals beyond ~3 sigma are down-weighted (soft-L1); inside they are fitted by least squares.
+# ``None`` reproduces the historical constants (0.1 for the trapezoid, 1.0 for batman) applied to
+# sigma-weighted residuals. Those make the loss effectively L1 at every cadence, which converges
+# slowly and fails at max_nfev on sharp-edged (box-like) transits.
+DEFAULT_ROBUST_SCALE_SIGMA = 3.0
+
+
+def _robust_f_scale(
+    flux: NDArray[np.float64],
+    flux_err: NDArray[np.float64] | None,
+    robust_scale_sigma: float | None,
+    legacy_value: float,
+) -> float:
+    """Return ``f_scale`` for ``least_squares`` in the units of the fitted residuals."""
+    if robust_scale_sigma is None:
+        return legacy_value
+    if not np.isfinite(robust_scale_sigma) or robust_scale_sigma <= 0:
+        raise ValueError("robust_scale_sigma must be finite and positive, or None for legacy.")
+    if flux_err is not None:
+        return float(robust_scale_sigma)  # residuals are already in sigma units
+    # Unweighted residuals are in flux units: estimate sigma from point-to-point scatter, which
+    # is insensitive to the transit and to slow trends.
+    diffs = np.diff(np.asarray(flux, dtype=np.float64))
+    diffs = diffs[np.isfinite(diffs)]
+    sigma = 1.4826 * float(np.median(np.abs(diffs - np.median(diffs)))) / np.sqrt(2.0) if diffs.size else 0.0
+    return float(robust_scale_sigma * sigma) if sigma > 0 else legacy_value
+
 
 @dataclass(frozen=True, slots=True)
 class RefinedCandidate:
@@ -30,6 +58,7 @@ class RefinedCandidate:
     trapezoid_model_curve: NDArray[np.float64]
     batman_model_curve: NDArray[np.float64] | None
     exposure_days: float = 2.0 / 1440.0
+    robust_scale_sigma: float | None = DEFAULT_ROBUST_SCALE_SIGMA
 
 
 def evaluate_trapezoid(
@@ -118,6 +147,7 @@ def fit_trapezoid(
     init_duration_hours: float,
     init_depth_ppm: float,
     exposure_days: float = 2.0 / 1440.0,
+    robust_scale_sigma: float | None = DEFAULT_ROBUST_SCALE_SIGMA,
 ) -> tuple[dict[str, float], NDArray[np.float64], float, float]:
     """Fit a symmetrical trapezoid model using bounded non-linear least squares."""
     if not np.isfinite(init_depth_ppm) or not 0.0 <= init_depth_ppm <= 1_000_000.0:
@@ -176,7 +206,7 @@ def fit_trapezoid(
         p0,
         bounds=(bounds_lower, bounds_upper),
         loss="soft_l1",
-        f_scale=0.1,
+        f_scale=_robust_f_scale(f_fit, flux_err, robust_scale_sigma, 0.1),
         max_nfev=300,
     )
     if not res.success:
@@ -247,6 +277,7 @@ def fit_batman_refinement(
     init_depth: float,
     u_coeffs: tuple[float, float] = (0.30, 0.22),
     exposure_days: float = 2.0 / 1440.0,
+    robust_scale_sigma: float | None = DEFAULT_ROBUST_SCALE_SIGMA,
 ) -> tuple[dict[str, float], NDArray[np.float64], float] | None:
     """Refine candidate parameters using batman quadratic limb-darkened transit model."""
     weights = 1.0 / flux_err if flux_err is not None else np.ones_like(flux)
@@ -289,6 +320,7 @@ def fit_batman_refinement(
             p0,
             bounds=(bounds_lower, bounds_upper),
             loss="soft_l1",
+            f_scale=_robust_f_scale(flux, flux_err, robust_scale_sigma, 1.0),
             max_nfev=200,
         )
         if not res.success:
@@ -370,6 +402,7 @@ def refine_candidate(
     teff: float | None = None,
     logg: float | None = None,
     exposure_days: float = 2.0 / 1440.0,
+    robust_scale_sigma: float | None = DEFAULT_ROBUST_SCALE_SIGMA,
 ) -> RefinedCandidate:
     """Refine detected candidate with trapezoid fitting and optional batman refinement."""
     trap_params, trap_curve, chi2_nu, trap_bic = fit_trapezoid(
@@ -381,6 +414,7 @@ def refine_candidate(
         init_duration_hours=candidate.duration_hours or 2.0,
         init_depth_ppm=candidate.depth_ppm or 1000.0,
         exposure_days=exposure_days,
+        robust_scale_sigma=robust_scale_sigma,
     )
 
     # Optional batman refinement for transit-like candidates with SNR >= batman_snr_threshold
@@ -399,6 +433,7 @@ def refine_candidate(
             init_depth=trap_params["depth_ppm"] / 1e6,
             u_coeffs=u_coeffs,
             exposure_days=exposure_days,
+            robust_scale_sigma=robust_scale_sigma,
         )
         if batman_res is not None:
             _, batman_curve, batman_bic = batman_res
@@ -433,4 +468,5 @@ def refine_candidate(
         trapezoid_model_curve=trap_curve,
         batman_model_curve=batman_curve,
         exposure_days=exposure_days,
+        robust_scale_sigma=robust_scale_sigma,
     )
