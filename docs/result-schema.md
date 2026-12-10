@@ -34,6 +34,13 @@ search-stage `odd_even_mismatch`, a 40% relative difference without a significan
 `significant_secondary` (1% search-wide false-alarm threshold over P/T independent phases),
 `secondary_too_deep_for_planet` (depth − 3σ above an albedo-1 plus hottest-day-side planetary limit)
 and `eccentric_secondary` (more than 1.5 T/P from phase 0.5).
+Centroid diagnostic (added 2026-12-10, nullable, also Parquet columns):
+`centroid_source_offset_arcsec` and `centroid_source_offset_sigma_arcsec`, the transiting source's
+distance from the out-of-transit light centroid, |Δc| (1 − δ)/δ, from per-event centroid shifts
+measured against a local linear baseline; and `centroid_shift_z`, the shift's Gaussian-equivalent
+significance (per-event errors, two axes as χ² with 2 dof). Flag `transit_source_offset`: offset −
+3σ > 1 pixel (21″). The tier-1 `centroid_shift_sigma` in source vetting is unchanged (sector-mean,
+white-noise errors) because it is a classifier feature.
 `candidate_seeds` maps successfully processed candidates to a deterministic seed; the seed is used
 for bootstrap refits when that stage runs, and recorded even when fast screening skips it.
 Schema-v3 bundles also contain `integrity.json`, recording SHA-256 checksums of the three data files.

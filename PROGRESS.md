@@ -1029,6 +1029,31 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - Open: the secondary box uses the primary's duration. An eccentric secondary can be shorter or
   longer, so a duration scan (with its added trials) is the next refinement.
 
+### M3: centroid source offset (2026-12-10)
+
+- New `diagnostics/centroid.py`. For a source at x_s that produces the observed depth δ, the
+  flux-weighted centroid moves by Δc = −δ (x_s − c_out)/(1 − δ), so |Δc|(1 − δ)/δ locates the
+  transiting source relative to the out-of-transit light centroid.
+- It differs from the existing tier-1 centroid test in two ways:
+  - Each event is compared with a straight line fitted to its own neighbouring out-of-transit
+    centroids, so pointing drift does not leak into the shift.
+  - The error comes from the scatter of per-event shifts (Welch degrees of freedom), so red
+    centroid noise is included.
+- Injections (27 d, 2-min cadence, 2 mmpix white jitter plus 3 mmpix AR(1) red noise, a 0.05 px
+  orbital drift, 4,000 ppm dip, 40 seeds each):
+  - target: shift z > 3 in 3%, offset 0.32 px median (Rayleigh bias of a magnitude), never flagged;
+  - background binary 2 px away with 10% of the light: offset 1.82 ± 0.25 px, flagged 68%;
+  - 1 px away: 0.94 ± 0.23 px (correct, but below the 1 px flag threshold by design);
+  - 4 px away with 2% of the light: 3.92 ± 0.25 px, flagged 100%.
+  - Reported σ (0.22 px) is about 12% smaller than the realised scatter (0.25 px) with about 7
+    events, so the flag uses a 3σ lower bound.
+- New fields `centroid_source_offset_arcsec`, `centroid_source_offset_sigma_arcsec`,
+  `centroid_shift_z`; flag `transit_source_offset`. Setting `centroid_diagnostic` (False in
+  frozen protocols). The tier-1 `centroid_shift_sigma` is left unchanged because it is one of the
+  25 classifier features; replacing it is part of retraining (M5).
+- Not done: Gaia-based dilution (needs catalogue queries) and difference-image offsets on real
+  TPFs (needs the local archive).
+
 ### M5 groundwork: leakage-free hybrid random forest (2026-12-10)
 
 - New `classification/hybrid.py` (no PyTorch import). The final classifier is a random forest
