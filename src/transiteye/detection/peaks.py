@@ -237,3 +237,46 @@ def find_candidates(
         variability=variability,
         residual_bls=tuple(residual_bls),
     )
+
+
+def research_candidate(
+    candidate: Candidate,
+    time_days: NDArray[np.float64],
+    flux: NDArray[np.float64],
+    flux_err: NDArray[np.float64] | None,
+    *,
+    period_tolerance: float = 0.02,
+    num_durations: int = 15,
+    snr_noise: str = "robust_oot",
+) -> Candidate:
+    """Repeat the box search near a candidate on the pass-2 (transit-masked) detrended flux.
+
+    Pass-2 detrending no longer absorbs part of the transit, so the period, epoch, duration and
+    depth found there supersede the pass-1 values when the local search is at least as strong.
+    The detection SNR is left unchanged: it is the statistic that admitted the candidate.
+    """
+    period = candidate.period_days
+    duration = candidate.duration_hours
+    if period is None or duration is None or period <= 0 or duration <= 0:
+        return candidate
+    low = period * (1.0 - period_tolerance)
+    high = period * (1.0 + period_tolerance)
+    longest = min(3.0 * duration, 0.25 * low * 24.0)
+    shortest = min(duration / 3.0, 0.5 * longest)
+    try:
+        local = run_bls(
+            time_days, flux, flux_err=flux_err, min_period=low, max_period=high,
+            min_duration_hours=shortest, max_duration_hours=longest,
+            num_durations=num_durations, snr_noise=snr_noise,
+        )
+    except ValueError:
+        return replace(candidate, flags=(*candidate.flags, "pass2_research_failed"))
+    if local.best_depth_ppm <= 0:
+        return replace(candidate, flags=(*candidate.flags, "pass2_research_failed"))
+    return replace(
+        candidate,
+        period_days=float(local.best_period),
+        epoch_days=float(local.best_epoch_days),
+        duration_hours=float(local.best_duration_hours),
+        depth_ppm=float(local.best_depth_ppm),
+    )

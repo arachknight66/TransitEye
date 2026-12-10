@@ -892,3 +892,20 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - Not verified here: compiling and running the CUDA kernel. No GPU is available in this environment.
   The first GPU run must pass `tests/test_biweight_v1.py` plus a CPU/GPU comparison on real data.
 - Full suite: 288 passed.
+
+### M1/M2: pass-2 re-search and the Ledger A harness (2026-12-10)
+
+- `detection.peaks.research_candidate` reruns a local box search (±2% in period, durations from T/3
+  to 3T) on the transit-masked pass-2 flux. Under the physical policy, its period, epoch, duration
+  and depth replace the pass-1 values before fitting. `detection_snr` keeps the admitting value.
+- `evaluation/transfer_function.py` (Ledger A) injects exposure-integrated trapezoids into hosts
+  and reports, per injection: search retention (the unmasked band window the blind search sees),
+  measurement retention (known events masked, pass-2 window), and blind recovery with alias matching.
+  The gate is applied to measurement retention.
+- First synthetic result (3 spotted hosts, 4,000 ppm rotation at P_rot = 4 d, 2,000 ppm injections at
+  P = 3 and 8 d): measurement retention is 1.00 for T = 1–10 h (gate passes). Search retention is
+  0.97, 0.90, 0.76 and 0.54 at T = 1, 3, 6 and 10 h. The biweight is robust to outliers but not to
+  long dips, so active stars lose detection SNR for long transits. This motivates the M7 GP and
+  prewhitening detrenders, which must improve search retention on real hosts.
+- Still needed: run Ledger A on real quiet and active TESS hosts from the local archive (needs the
+  data on your machine) and record the retention map in the release.
