@@ -9,7 +9,14 @@ import wotan
 from numpy.typing import NDArray
 
 from transiteye.execution.compute import has_cuda, resolve_device
+from transiteye.preprocessing.biweight import (
+    ESTIMATOR_ID,
+    biweight_trend_cpu,
+    biweight_trend_cuda,
+)
 from transiteye.preprocessing.representation import PreparedLightCurve
+
+DETREND_ESTIMATORS: tuple[str, ...] = (ESTIMATOR_ID, "wotan_legacy")
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,15 +157,28 @@ def detrend_biweight(
     window_days: float = 0.75,
     mask: NDArray[np.bool_] | None = None,
     device: str = "auto",
+    estimator: str = "wotan_legacy",
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Detrend flux using Tukey's biweight time-window filter per segment.
 
+    ``estimator="transiteye_biweight_v1"`` uses one estimator definition on CPU and GPU
+    (see ``preprocessing.biweight``). ``"wotan_legacy"`` keeps the historical behaviour, in which
+    the CPU (wotan, iterated, c=5, edge cutoff) and GPU (single step, c=6, subsampled windows)
+    paths compute different estimators; frozen protocols still use it.
+
     Returns (detrended_flux, trend_flux).
     """
+    if estimator not in DETREND_ESTIMATORS:
+        raise ValueError(f"estimator must be one of {DETREND_ESTIMATORS}.")
     dev = resolve_device(device)
     trend = np.ones_like(flux)
 
-    if dev == "cuda" and has_cuda():
+    if estimator == ESTIMATOR_ID:
+        implementation = (
+            biweight_trend_cuda if dev == "cuda" and has_cuda() else biweight_trend_cpu
+        )
+        trend = implementation(time_days, flux, segment_slices, window_days, mask)
+    elif dev == "cuda" and has_cuda():
         import cupy as cp
 
         kernel = _get_cuda_biweight_kernel()
@@ -254,6 +274,7 @@ def two_pass_detrend(
     baseline_window_days: float = 0.75,
     candidate_events: tuple[tuple[float, float, float], ...] | None = None,
     device: str = "auto",
+    estimator: str = "wotan_legacy",
 ) -> DualLightCurve:
     """Execute two-pass duration-aware robust detrending.
 
@@ -270,6 +291,7 @@ def two_pass_detrend(
             window_days=baseline_window_days,
             mask=None,
             device=device,
+            estimator=estimator,
         )
         return DualLightCurve(
             prepared=prepared,
@@ -293,6 +315,7 @@ def two_pass_detrend(
         window_days=pass2_window,
         mask=mask,
         device=device,
+        estimator=estimator,
     )
     return DualLightCurve(
         prepared=prepared,
