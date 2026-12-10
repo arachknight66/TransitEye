@@ -28,6 +28,7 @@ from transiteye.characterization.uncertainty import (
 from transiteye.classification.models import ModelBundle, feature_pipeline_mismatch
 from transiteye.config import AppConfig, default_config, ensure_workspace
 from transiteye.detection.peaks import find_candidates, research_candidate
+from transiteye.diagnostics.centroid import TESS_PIXEL_SCALE_ARCSEC, centroid_source_offset
 from transiteye.diagnostics.eclipse import (
     max_planet_secondary_depth,
     odd_even_depths,
@@ -228,6 +229,44 @@ def _planet_secondary_limit(
     if a <= 1:
         return None
     return max_planet_secondary_depth(math.sqrt(refined.measured_depth_ppm / 1e6), a, teff)
+
+
+# A transiting target's offset from the light centroid is set by contaminating flux and is well
+# under a pixel in apertures SPOC accepts; a source whose 3-sigma lower bound lies beyond one
+# TESS pixel (21 arcsec) is not the target.
+SOURCE_OFFSET_FLAG_PIXELS = 1.0
+
+
+def _with_centroid_diagnostic(
+    cand: Candidate, refined: Any, dual_final: Any, missing_reasons: dict[str, MissingReason],
+) -> Candidate:
+    """Attach the per-event centroid source offset, or record why it is missing."""
+    prepared = dual_final.prepared
+    key = f"{cand.candidate_id}.centroid_source_offset"
+    if prepared.centroid_column is None or prepared.centroid_row is None:
+        missing_reasons[key] = MissingReason.SOURCE_DATA_MISSING
+        return cand
+    result = centroid_source_offset(
+        prepared.time_days, np.asarray(prepared.centroid_column, dtype=np.float64),
+        np.asarray(prepared.centroid_row, dtype=np.float64),
+        period_days=refined.period_days, epoch_days=refined.epoch_days,
+        duration_days=refined.duration_hours / 24.0,
+        depth=min(0.5, max(1e-6, refined.measured_depth_ppm / 1e6)),
+    )
+    if result is None:
+        missing_reasons[key] = MissingReason.INSUFFICIENT_DATA
+        return cand
+    flags = list(cand.flags)
+    lower = result.source_offset_pixels - 3.0 * result.source_offset_sigma_pixels
+    if lower > SOURCE_OFFSET_FLAG_PIXELS:
+        flags.append("transit_source_offset")
+    return replace(
+        cand,
+        centroid_source_offset_arcsec=result.source_offset_arcsec,
+        centroid_source_offset_sigma_arcsec=result.source_offset_sigma_pixels * TESS_PIXEL_SCALE_ARCSEC,
+        centroid_shift_z=result.shift_z,
+        flags=tuple(flags),
+    )
 
 
 def analyze_light_curve(
@@ -591,6 +630,8 @@ def analyze_light_curve(
             updated_cand = _with_eclipse_diagnostics(
                 updated_cand, refined, dual_final, light_curve, teff, missing_reasons,
             )
+        if settings.centroid_diagnostic:
+            updated_cand = _with_centroid_diagnostic(updated_cand, refined, dual_final, missing_reasons)
         updated_candidates.append(updated_cand)
 
         # Extract features, vet source, and classify morphology
