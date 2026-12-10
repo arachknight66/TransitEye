@@ -11,10 +11,13 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from transiteye import __version__
 from transiteye.characterization.fitting import (
     RefinedCandidate,
     crowding_correction_factor,
+    estimate_limb_darkening_coefficients,
     refine_candidate,
 )
 from transiteye.characterization.uncertainty import (
@@ -24,6 +27,12 @@ from transiteye.characterization.uncertainty import (
 from transiteye.classification.models import ModelBundle, feature_pipeline_mismatch
 from transiteye.config import AppConfig, default_config, ensure_workspace
 from transiteye.detection.peaks import find_candidates, research_candidate
+from transiteye.diagnostics.stellar_density import (
+    catalogue_density_gcc,
+    catalogue_ln_density_sigma,
+    density_consistency,
+    profile_density,
+)
 from transiteye.domain.models import (
     AnalysisResult,
     AnalysisSettings,
@@ -69,6 +78,79 @@ def _fit_exposure(light_curve: LightCurve, settings: AnalysisSettings) -> tuple[
     if resolved.days is None:
         return assumed, "assumed_2min_missing_metadata"
     return float(resolved.days), str(resolved.source)
+
+
+# Largest radii of known planets are about 2 R_Jup (inflated hot Jupiters); brown dwarfs and
+# low-mass stars overlap above ~1 R_Jup, so only a companion clearly larger than any planet is
+# flagged (2.2 R_Jup = 24.7 R_Earth).
+MAX_PLANET_RADIUS_REARTH = 24.7
+DENSITY_Z_THRESHOLD = 3.0
+
+
+def _metadata_float(light_curve: LightCurve, key: str) -> float | None:
+    value = light_curve.metadata.get(key)
+    try:
+        parsed = float(value) if value not in (None, "None", "") else None
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed is not None and np.isfinite(parsed) else None
+
+
+def _with_density_diagnostic(
+    cand: Candidate,
+    refined: Any,
+    dual_final: Any,
+    light_curve: LightCurve,
+    settings: AnalysisSettings,
+    teff: float | None,
+    crowdsap: float | None,
+    exposure_days: float,
+    missing_reasons: dict[str, MissingReason],
+) -> Candidate:
+    """Attach the stellar-density consistency diagnostic, or record why it is missing."""
+    key = cand.candidate_id
+    threshold = settings.density_diagnostic_min_snr
+    if threshold is None or (cand.detection_snr or 0.0) < threshold:
+        missing_reasons[f"{key}.stellar_density"] = MissingReason.NOT_COMPUTED
+        return cand
+    logg = _metadata_float(light_curve, "logg")
+    radius = _metadata_float(light_curve, "radius")
+    if logg is None or radius is None or radius <= 0:
+        missing_reasons[f"{key}.stellar_density"] = MissingReason.SOURCE_DATA_MISSING
+        return cand
+    try:
+        profile = profile_density(
+            dual_final.prepared.time_days, dual_final.detrended_flux,
+            dual_final.prepared.flux_error_normalized,
+            period_days=refined.period_days, epoch_days=refined.epoch_days,
+            duration_days=refined.duration_hours / 24.0,
+            depth=min(0.5, max(1e-6, refined.measured_depth_ppm / 1e6)),
+            limb_darkening=estimate_limb_darkening_coefficients(teff, logg),
+            exposure_days=exposure_days,
+        )
+        dilution = crowding_correction_factor(light_curve.flux_kind, crowdsap)
+        result = density_consistency(
+            profile, catalogue_density_gcc(logg, radius), catalogue_ln_density_sigma(),
+            stellar_radius_rsun=radius, dilution=dilution,
+        )
+    except Exception as exc:
+        logger.warning("Stellar-density diagnostic failed for %s: %s", key, exc)
+        missing_reasons[f"{key}.stellar_density"] = MissingReason.FIT_FAILED
+        return cand
+    flags = list(cand.flags)
+    if abs(result.z_score) > DENSITY_Z_THRESHOLD:
+        flags.append("stellar_density_inconsistent")
+    if profile.best_impact_parameter > 1.0 - profile.best_radius_ratio:
+        flags.append("grazing_geometry")
+    if (result.companion_radius_rearth or 0.0) > MAX_PLANET_RADIUS_REARTH:
+        flags.append("companion_too_large_for_planet")
+    return replace(
+        cand,
+        implied_stellar_density_gcc=result.observed_density_gcc,
+        stellar_density_z=result.z_score,
+        companion_radius_rearth=result.companion_radius_rearth,
+        flags=tuple(flags),
+    )
 
 
 def analyze_light_curve(
@@ -423,6 +505,10 @@ def analyze_light_curve(
             search_significance=emp_sig,
             aliases_days=cand.aliases_days,
             flags=cand.flags,
+        )
+        updated_cand = _with_density_diagnostic(
+            updated_cand, refined, dual_final, light_curve, settings, teff, crowdsap,
+            fit_exposure_days, missing_reasons,
         )
         updated_candidates.append(updated_cand)
 

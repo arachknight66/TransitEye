@@ -178,6 +178,15 @@ def write_result_bundle(
             result_candidates[c.candidate.candidate_id].search_significance
             for c in refined_candidates
         ],
+        "implied_stellar_density_gcc": [
+            result_candidates[c.candidate.candidate_id].implied_stellar_density_gcc for c in refined_candidates
+        ],
+        "stellar_density_z": [
+            result_candidates[c.candidate.candidate_id].stellar_density_z for c in refined_candidates
+        ],
+        "companion_radius_rearth": [
+            result_candidates[c.candidate.candidate_id].companion_radius_rearth for c in refined_candidates
+        ],
         "ingress_fraction": [float(c.ingress_fraction) for c in refined_candidates],
         "chi2_reduced": [float(c.chi2_reduced) for c in refined_candidates],
         "bic": [float(c.bic) for c in refined_candidates],
@@ -276,6 +285,9 @@ def write_result_bundle(
             ("red_noise_snr", pa.float64()),
             ("false_alarm_probability", pa.float64()),
             ("search_significance", pa.float64()),
+            ("implied_stellar_density_gcc", pa.float64()),
+            ("stellar_density_z", pa.float64()),
+            ("companion_radius_rearth", pa.float64()),
             ("ingress_fraction", pa.float64()),
             ("chi2_reduced", pa.float64()),
             ("bic", pa.float64()),
@@ -316,6 +328,9 @@ def write_result_bundle(
             "detection_snr": candidate.detection_snr,
             "red_noise_snr": candidate.red_noise_snr,
             "false_alarm_probability": candidate.false_alarm_probability,
+            "implied_stellar_density_gcc": candidate.implied_stellar_density_gcc,
+            "stellar_density_z": candidate.stellar_density_z,
+            "companion_radius_rearth": candidate.companion_radius_rearth,
             "aliases_days": list(candidate.aliases_days),
             "flags": list(candidate.flags),
             "predicted_class": "none",
