@@ -148,6 +148,11 @@ class Candidate:
     secondary_depth_ppm: float | None = None
     secondary_snr: float | None = None
     secondary_phase: float | None = None
+    # Transiting-source offset from the out-of-transit light centroid, from locally detrended
+    # per-event centroid shifts per unit depth, its 1-sigma error, and the shift's z score.
+    centroid_source_offset_arcsec: float | None = None
+    centroid_source_offset_sigma_arcsec: float | None = None
+    centroid_shift_z: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +212,8 @@ class AnalysisSettings:
     density_diagnostic_min_snr: float | None = 10.0
     # Odd/even and full-phase secondary-eclipse diagnostics (False in frozen protocols).
     eclipse_diagnostics: bool = True
+    # Per-event centroid-offset diagnostic (False in frozen protocols).
+    centroid_diagnostic: bool = True
     seed_strategy: str = field(default="sha256(target_id,candidate_id)", init=False)
     trapezoid_exposure_days: float | None = None
     exposure_status: str = field(default="fixed_assumption_unverified", init=False)
