@@ -835,3 +835,20 @@ from the staged folder. Full extraction and model training on Colab remain pendi
 The initial expansion intake verified 2,124 original training-source FITS files, including 680 previously matched sources. The additional intake contains 1,802 distinct training-only TICs after cross-checking the existing cohort, historical partitions and EB catalogs. Acquisition and event matching are running in the external transit_expansion_intake_v1 directory. Expanded training is pending.
 
 Added two training-partition catalog event proxies in tess_vetting_event_labels.v1.json. Downloaded the corresponding original SPOC files, checked TIC and sector headers, recorded SHA-256, and verified quality-zero finite PDCSAP samples within one minute of both catalog epochs. Other sectors and ambiguous events remain unlabeled.
+
+### M0 stabilisation (2026-12-10)
+
+Change record (per AGENTS.md change control): two result-contract changes, both additive or
+corrective. Bundles stay at schema version 3 and older bundles remain readable.
+
+- `Candidate.red_noise_snr` and a nullable `red_noise_snr` Parquet column were added. `detection_snr`
+  is no longer overwritten by the red-noise SNR after refinement; it keeps the white-noise BLS value
+  that gated the search. Reason: one field held two statistics depending on pipeline stage.
+- `dilution_corrected_depth_ppm` is now produced only for SAP flux. SPOC PDCSAP is already corrected
+  for crowding, so dividing PDCSAP depths by CROWDSAP double-corrected them. PDCSAP results record
+  `dilution_corrected_depth: not_applicable`. Historical frozen evaluation scripts are unchanged.
+- `ModelBundle.predict` now raises when a model returns a different number of classes or uses
+  non-index class labels, instead of silently returning uniform probabilities.
+- CI: notebooks are excluded from the ruff gate and the test job no longer waits for lint, so a lint
+  failure cannot hide test results. Verified locally: `ruff check .` clean; 274 tests pass.
+- Imported the previously uncommitted local four-class triage work unchanged.

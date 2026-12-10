@@ -32,7 +32,6 @@ jobs:
   test:
     name: Headless Test Suite & Release Verification
     runs-on: ubuntu-latest
-    needs: lint
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

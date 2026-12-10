@@ -112,6 +112,7 @@ def _analyze_fits(args: argparse.Namespace) -> int:
                 "duration_hours": c.duration_hours,
                 "depth_ppm": c.depth_ppm,
                 "detection_snr": c.detection_snr,
+                "red_noise_snr": c.red_noise_snr,
                 "search_significance": c.search_significance,
                 "classification": {
                     "predicted_class": res.classifications[c.candidate_id].predicted_class.value

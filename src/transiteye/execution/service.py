@@ -12,7 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from transiteye import __version__
-from transiteye.characterization.fitting import RefinedCandidate, refine_candidate
+from transiteye.characterization.fitting import (
+    RefinedCandidate,
+    crowding_correction_factor,
+    refine_candidate,
+)
 from transiteye.characterization.uncertainty import (
     compute_parameter_intervals,
     compute_red_noise_snr,
@@ -205,7 +209,14 @@ def analyze_light_curve(
 
     # 5. Candidate refinement, Red-noise SNR, Block-bootstrap, and Empirical Significance
     crowdsap_str = light_curve.metadata.get("crowdsap")
-    crowdsap = float(crowdsap_str) if crowdsap_str and crowdsap_str != "None" else None
+    try:
+        crowdsap_value = (
+            float(crowdsap_str) if crowdsap_str and crowdsap_str != "None" else None
+        )
+    except (TypeError, ValueError):
+        crowdsap_value = None
+    # PDCSAP depths are already crowding-corrected; only SAP depths receive the correction.
+    crowdsap = crowding_correction_factor(light_curve.flux_kind, crowdsap_value)
     teff = stellar_temperature(light_curve)
 
     refined_list: list[RefinedCandidate] = []
@@ -322,7 +333,8 @@ def analyze_light_curve(
             duration_hours=refined.duration_hours,
             depth_ppm=refined.measured_depth_ppm,
             observed_event_count=cand.observed_event_count,
-            detection_snr=red_snr,
+            detection_snr=cand.detection_snr,
+            red_noise_snr=red_snr,
             search_significance=emp_sig,
             aliases_days=cand.aliases_days,
             flags=cand.flags,
@@ -338,6 +350,12 @@ def analyze_light_curve(
         vetting_map[cand.candidate_id] = evidence
         if evidence.centroid_shift_sigma is None:
             missing_reasons[f"{cand.candidate_id}.centroid_shift"] = MissingReason.SOURCE_DATA_MISSING
+        if crowdsap is None:
+            missing_reasons[f"{cand.candidate_id}.dilution_corrected_depth"] = (
+                MissingReason.NOT_APPLICABLE
+                if light_curve.flux_kind.strip().upper() != "SAP_FLUX"
+                else MissingReason.SOURCE_DATA_MISSING
+            )
         if evidence.crowdsap is None:
             missing_reasons[f"{cand.candidate_id}.crowdsap"] = MissingReason.SOURCE_DATA_MISSING
         if evidence.sap_to_pdcsap_depth_ratio is None:
