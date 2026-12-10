@@ -965,3 +965,37 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   `evaluation/runner.py`) still fit with the 2-minute default. That matches for 2-min SPOC
   training data (INT_TIME·NUM_FRM ≈ 119 s) but must follow the product once FFI data are trained.
 - Full suite: 307 passed.
+
+### M3: stellar-density consistency (2026-12-10)
+
+- New `diagnostics/stellar_density.py`. For a circular orbit and a dark, unblended companion the
+  transit shape fixes the host density, rho* = 3 pi (a/R*)^3 / (G P^2) (Seager & Mallén-Ornelas
+  2003). A blended binary, an eccentric orbit, a self-luminous companion or a wrong host all break
+  the agreement with the catalogue density 3g / (4 pi G R) from the product's LOGG and RADIUS.
+- Rejected approach, measured: inverting the *trapezoid* fit biases rho low by 22–70% on
+  limb-darkened batman transits (limb darkening rounds the floor, which the trapezoid reads as a
+  long ingress). The analytic inversion is kept only for flat-bottomed shapes and tests.
+- Rejected approach, measured: a linearised covariance from the batman Jacobian under-covers
+  (pull standard deviation 3.9 for k = 0.05 at 1,000 ppm) because b is bounded at 0 and
+  degenerate with a/R*.
+- Adopted: a profile likelihood in ln rho with (t0, P, k, b) profiled out (several b restarts per
+  point, since the inner minimum is multimodal near grazing), Δχ² ≤ 1 after rescaling by
+  max(1, χ²_ν) and the time-averaging red-noise β² (Winn et al. 2008).
+- Coverage of the nominal 68% interval on injections (Sun-like host, P = 3.5 d, 2-min cadence,
+  1,000 ppm noise): k = 0.1, b = 0.3: 0.675 (n = 80), unbiased (mean ln error −0.004);
+  k = 0.1, b = 0.85: 0.72 and 0.50 on two sets of 40 seeds (a reference implementation gives the
+  same values on the same seeds, so this is the finite-sample behaviour of the likelihood ratio,
+  not a code error); k = 0.05: 0.83 (b = 0.3) and 0.53 (b = 0.7). Wilks' theorem is only
+  asymptotic here, so the flag uses |z| > 3, not 1 or 2.
+- Physics checks: hot Jupiter on a Sun-like star gives z = −0.1 and 10.9 R⊕; a background binary
+  of two Suns at 3% light gives z = −7.2, b = 1.21 and 46 R⊕; an M-dwarf companion (k = 0.3) is
+  density-consistent (it orbits the star) but 33 R⊕, caught by `companion_too_large_for_planet`;
+  a planet whose true host is a subgiant (rho = 0.2) gives z = −7.4. A density mismatch therefore
+  says "not a dark companion of the catalogued star on a circular orbit"; eccentricity and
+  catalogue errors are also explanations.
+- Cost about 1–5 s per candidate, run for detection SNR ≥ 10 (`density_diagnostic_min_snr`;
+  None in frozen protocols). New Candidate fields and Parquet columns:
+  `implied_stellar_density_gcc`, `stellar_density_z`, `companion_radius_rearth`. The FITS reader
+  now keeps RADIUS.
+- Open: the catalogue error is a default (0.1 dex in logg, 10% in R) until TIC errors are read;
+  coverage must be re-measured on real light curves (Ledger A hosts) and at 10/30-min cadence.

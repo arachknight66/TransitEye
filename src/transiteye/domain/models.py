@@ -135,6 +135,12 @@ class Candidate:
     # Search-wide false-alarm probability from a calibrated null table (Ledger B); None when no
     # table matching the analysis settings was supplied.
     false_alarm_probability: float | None = None
+    # Host density implied by the limb-darkened transit shape for a circular orbit and a dark
+    # companion (profile-likelihood maximum), its z score against the catalogue star in ln(rho),
+    # and the companion radius k * R* (dilution-corrected for SAP flux). None when not computed.
+    implied_stellar_density_gcc: float | None = None
+    stellar_density_z: float | None = None
+    companion_radius_rearth: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,6 +195,9 @@ class AnalysisSettings:
     # "from_fits": integrate fitted models over the product's INT_TIME * NUM_FRM exposure.
     # "assume_2min": the historical fixed 2-minute assumption, kept for frozen protocols.
     exposure_policy: str = "from_fits"
+    # Profile-likelihood stellar-density diagnostic for candidates at or above this detection
+    # SNR (about 1-5 s each). None disables it (frozen protocols).
+    density_diagnostic_min_snr: float | None = 10.0
     seed_strategy: str = field(default="sha256(target_id,candidate_id)", init=False)
     trapezoid_exposure_days: float | None = None
     exposure_status: str = field(default="fixed_assumption_unverified", init=False)
@@ -218,6 +227,10 @@ class AnalysisSettings:
             not np.isfinite(self.fit_robust_scale_sigma) or self.fit_robust_scale_sigma <= 0
         ):
             raise ValueError("fit_robust_scale_sigma must be finite and positive, or None.")
+        if self.density_diagnostic_min_snr is not None and not (
+            np.isfinite(self.density_diagnostic_min_snr) and self.density_diagnostic_min_snr >= 0
+        ):
+            raise ValueError("density_diagnostic_min_snr must be finite and nonnegative, or None.")
         if self.exposure_policy not in ("from_fits", "assume_2min"):
             raise ValueError("exposure_policy must be 'from_fits' or 'assume_2min'.")
         if self.bls_period_bands < 1:
