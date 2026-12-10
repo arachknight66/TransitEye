@@ -852,3 +852,26 @@ corrective. Bundles stay at schema version 3 and older bundles remain readable.
 - CI: notebooks are excluded from the ruff gate and the test job no longer waits for lint, so a lint
   failure cannot hide test results. Verified locally: `ruff check .` clean; 274 tests pass.
 - Imported the previously uncommitted local four-class triage work unchanged.
+
+### M2 (pulled forward): physical duration grid (2026-12-10)
+
+Change record (search policy; approved in the 2026-12-10 product plan):
+
+- `run_bls(duration_policy="physical")` searches six log period bands. Each band's longest duration
+  is 1.3 × the central circular-orbit duration for ρ★ = 0.1 g/cm³ at the band's longest period,
+  capped at 12 h and at a quarter of the band's shortest period (astropy constraint).
+- `find_candidates` searches each band on flux detrended with a window ≥ 3 × that band's longest
+  duration, picks the band with the highest SNR, and masks found events in every band.
+- The detection SNR now uses the MAD of out-of-transit cadences (`bls_snr_noise="robust_oot"`) instead
+  of the standard deviation of all cadences.
+- New `AnalysisSettings` fields (`bls_duration_policy`, `bls_period_bands`,
+  `bls_stellar_density_gcc`, `bls_snr_noise`) are recorded in result provenance and exposed on the CLI.
+  Defaults are physical/robust for new analyses. Frozen evaluation protocols pin the historical
+  global/std policy, so their reproductions are unchanged.
+- Models record the search policy their features came from. Historical bundles are assumed to be
+  global, and candidates classified under a different policy are flagged
+  `model_search_policy_mismatch`.
+- Verified: injected 8 d / 6 h / 1500 ppm box in 27 d of 2-min data. Global search: T = 1.80 h,
+  SNR 23.4. Physical search: T = 6.05 h, SNR 39.4 (the ratio matches the √(1.8/6) matched-filter
+  loss). The end-to-end service test recovers the 6 h duration. Full suite: 279 passed.
+- Open: re-run the 565-source training replay with the physical policy (needs the local archive).

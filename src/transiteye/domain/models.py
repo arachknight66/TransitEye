@@ -173,6 +173,12 @@ class AnalysisSettings:
     bls_max_duration_hours: float = 12.0
     bls_num_durations: int = 15
     bls_frequency_factor: float = 5.0
+    # "physical": log period bands whose longest duration grows as P^(1/3) (approved
+    # 2026-12-10). "global": the historical single 1.8-hour cap, kept for frozen protocols.
+    bls_duration_policy: str = "physical"
+    bls_period_bands: int = 6
+    bls_stellar_density_gcc: float = 0.1
+    bls_snr_noise: str = "robust_oot"
     seed_strategy: str = field(default="sha256(target_id,candidate_id)", init=False)
     trapezoid_exposure_days: float | None = None
     exposure_status: str = field(default="fixed_assumption_unverified", init=False)
@@ -194,6 +200,14 @@ class AnalysisSettings:
             raise ValueError("device must be auto, cpu, or cuda.")
         if not np.isfinite(self.baseline_window_days) or self.baseline_window_days <= 0:
             raise ValueError("baseline_window_days must be finite and positive.")
+        if self.bls_duration_policy not in ("global", "physical"):
+            raise ValueError("bls_duration_policy must be 'global' or 'physical'.")
+        if self.bls_period_bands < 1:
+            raise ValueError("bls_period_bands must be positive.")
+        if not np.isfinite(self.bls_stellar_density_gcc) or self.bls_stellar_density_gcc <= 0:
+            raise ValueError("bls_stellar_density_gcc must be finite and positive.")
+        if self.bls_snr_noise not in ("std", "robust_oot"):
+            raise ValueError("bls_snr_noise must be 'std' or 'robust_oot'.")
         if self.bootstrap_replicates < 1:
             raise ValueError("bootstrap_replicates must be positive.")
         if self.quality_mask < 0:

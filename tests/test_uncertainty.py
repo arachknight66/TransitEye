@@ -371,6 +371,9 @@ def test_training_and_inference_use_same_candidate_features(tmp_path: Path) -> N
         analysis_settings=AnalysisSettings(
             max_candidates=1, snr_threshold=1.5, screen_snr_threshold=0.0,
             device="auto", bootstrap_replicates=10,
+            # The historical training extractor searches with the legacy policy; parity requires
+            # inference to use the same search policy as training.
+            bls_duration_policy="global", bls_snr_noise="std",
         ),
     )
     assert result.candidates and model.features is not None

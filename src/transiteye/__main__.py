@@ -55,6 +55,8 @@ def _settings_from_args(args: argparse.Namespace) -> AnalysisSettings:
         bls_max_duration_hours=args.bls_max_duration_hours,
         bls_num_durations=args.bls_num_durations,
         bls_frequency_factor=args.bls_frequency_factor,
+        bls_duration_policy=args.bls_duration_policy,
+        bls_snr_noise=args.bls_snr_noise,
         trapezoid_exposure_days=(args.exposure_seconds / 86400.0 if args.exposure_seconds is not None else None),
     )
 
@@ -72,6 +74,14 @@ def _add_analysis_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--bls-max-duration-hours", type=float, default=12.0)
     parser.add_argument("--bls-num-durations", type=int, default=15)
     parser.add_argument("--bls-frequency-factor", type=float, default=5.0)
+    parser.add_argument(
+        "--bls-duration-policy", choices=("physical", "global"), default="physical",
+        help="physical: durations grow with period as P^(1/3); global: historical 1.8 h cap",
+    )
+    parser.add_argument(
+        "--bls-snr-noise", choices=("robust_oot", "std"), default="robust_oot",
+        help="noise estimate for the BLS detection SNR",
+    )
 
 
 def _analyze_fits(args: argparse.Namespace) -> int:
