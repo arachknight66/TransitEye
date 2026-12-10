@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "catalog": "ExoFOP-TESS",
+  "catalog_sha256": "d7b12ec7e2fd1c59850eff41a6aee19714294afd14d9a734c4f3f0fa4e70c786",
+  "events": [
+    {
+      "tic": "144138509",
+      "toi": "729.01",
+      "sector": 9,
+      "filename": "tess2019058134432-s0009-0000000144138509-0139-s_lc.fits",
+      "label": "other_artifact",
+      "evidence": "likely asteroid based on difference image in s9; no additional events; retired as TFOP FA",
+      "epoch_bjd": 2458564.817795,
+      "period_days": null,
+      "scope": "single_catalog_epoch",
+      "label_kind": "catalog_event_proxy",
+      "partition": "train",
+      "sha256": "063ae70fc0b699398b0697e63dc8b1af04f5303ad36aca1a13260faa696bc84b"
+    },
+    {
+      "tic": "198457103",
+      "toi": "1488.01",
+      "sector": 14,
+      "filename": "tess2019198215352-s0014-0000000198457103-0150-s_lc.fits",
+      "label": "stellar_variability",
+      "evidence": "rapid rotator; TFOP FA; retired as SV",
+      "epoch_bjd": 2458683.442832,
+      "period_days": 0.47210541855643,
+      "scope": "periodic_signal",
+      "label_kind": "catalog_event_proxy",
+      "partition": "train",
+      "sha256": "a2c925c75cce83f18df28f89efe5e787a03dfebeb8c47f1d223235c8e0d9a4e3"
+    }
+  ]
+}

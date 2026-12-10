@@ -12,14 +12,18 @@ from pathlib import Path
 from typing import Any
 
 from transiteye import __version__
-from transiteye.characterization.fitting import RefinedCandidate, refine_candidate
+from transiteye.characterization.fitting import (
+    RefinedCandidate,
+    crowding_correction_factor,
+    refine_candidate,
+)
 from transiteye.characterization.uncertainty import (
     compute_parameter_intervals,
     compute_red_noise_snr,
 )
-from transiteye.classification.models import ModelBundle
+from transiteye.classification.models import ModelBundle, feature_pipeline_mismatch
 from transiteye.config import AppConfig, default_config, ensure_workspace
-from transiteye.detection.peaks import find_candidates
+from transiteye.detection.peaks import find_candidates, research_candidate
 from transiteye.domain.models import (
     AnalysisResult,
     AnalysisSettings,
@@ -153,7 +157,8 @@ def analyze_light_curve(
 
     # 2. Pass 1 Detrending
     dual_p1 = two_pass_detrend(
-        prepared, baseline_window_days=settings.baseline_window_days, device=device
+        prepared, baseline_window_days=settings.baseline_window_days, device=device,
+        estimator=settings.detrend_estimator,
     )
 
     _progress("searching_candidates", 45)
@@ -170,6 +175,14 @@ def analyze_light_curve(
         max_duration_hours=settings.bls_max_duration_hours,
         num_durations=settings.bls_num_durations,
         frequency_factor=settings.bls_frequency_factor,
+        duration_policy=settings.bls_duration_policy,
+        num_period_bands=settings.bls_period_bands,
+        stellar_density_gcc=settings.bls_stellar_density_gcc,
+        snr_noise=settings.bls_snr_noise,
+        band_detrender=lambda window: two_pass_detrend(
+            prepared, baseline_window_days=window, device=device,
+            estimator=settings.detrend_estimator,
+        ).detrended_flux,
     )
 
     if not detection.candidates:
@@ -199,13 +212,33 @@ def analyze_light_curve(
         baseline_window_days=settings.baseline_window_days,
         candidate_events=candidate_tuples,
         device=device,
+        estimator=settings.detrend_estimator,
     )
+
+    # 4b. Re-search each candidate on the transit-masked pass-2 flux (physical policy only;
+    # the historical global policy refined pass-1 parameters directly).
+    if settings.bls_duration_policy == "physical":
+        researched = tuple(
+            research_candidate(
+                cand, dual_final.prepared.time_days, dual_final.detrended_flux,
+                dual_final.prepared.flux_error_normalized, snr_noise=settings.bls_snr_noise,
+            )
+            for cand in detection.candidates
+        )
+        detection = replace(detection, candidates=researched)
 
     _progress("characterizing_and_uncertainty", 75)
 
     # 5. Candidate refinement, Red-noise SNR, Block-bootstrap, and Empirical Significance
     crowdsap_str = light_curve.metadata.get("crowdsap")
-    crowdsap = float(crowdsap_str) if crowdsap_str and crowdsap_str != "None" else None
+    try:
+        crowdsap_value = (
+            float(crowdsap_str) if crowdsap_str and crowdsap_str != "None" else None
+        )
+    except (TypeError, ValueError):
+        crowdsap_value = None
+    # PDCSAP depths are already crowding-corrected; only SAP depths receive the correction.
+    crowdsap = crowding_correction_factor(light_curve.flux_kind, crowdsap_value)
     teff = stellar_temperature(light_curve)
 
     refined_list: list[RefinedCandidate] = []
@@ -220,6 +253,19 @@ def analyze_light_curve(
     failed_candidates: list[Candidate] = []
 
     active_model = model_bundle
+    # Models record the search policy their training features came from; historical bundles
+    # predate the physical policy and were trained with the global 1.8-hour duration cap.
+    pipeline_mismatch = (
+        feature_pipeline_mismatch(model_bundle.metadata, settings) if model_bundle is not None else {}
+    )
+    model_policy_mismatch = "bls_duration_policy" in pipeline_mismatch
+    if pipeline_mismatch:
+        logger.warning(
+            "Model features were computed with %s but this analysis uses %s; classifier inputs "
+            "may be out of distribution.",
+            {k: v[0] for k, v in pipeline_mismatch.items()},
+            {k: v[1] for k, v in pipeline_mismatch.items()},
+        )
 
     for cand in detection.candidates:
         pass1_snr = float(cand.detection_snr or 0.0)
@@ -322,7 +368,8 @@ def analyze_light_curve(
             duration_hours=refined.duration_hours,
             depth_ppm=refined.measured_depth_ppm,
             observed_event_count=cand.observed_event_count,
-            detection_snr=red_snr,
+            detection_snr=cand.detection_snr,
+            red_noise_snr=red_snr,
             search_significance=emp_sig,
             aliases_days=cand.aliases_days,
             flags=cand.flags,
@@ -338,6 +385,12 @@ def analyze_light_curve(
         vetting_map[cand.candidate_id] = evidence
         if evidence.centroid_shift_sigma is None:
             missing_reasons[f"{cand.candidate_id}.centroid_shift"] = MissingReason.SOURCE_DATA_MISSING
+        if crowdsap is None:
+            missing_reasons[f"{cand.candidate_id}.dilution_corrected_depth"] = (
+                MissingReason.NOT_APPLICABLE
+                if light_curve.flux_kind.strip().upper() != "SAP_FLUX"
+                else MissingReason.SOURCE_DATA_MISSING
+            )
         if evidence.crowdsap is None:
             missing_reasons[f"{cand.candidate_id}.crowdsap"] = MissingReason.SOURCE_DATA_MISSING
         if evidence.sap_to_pdcsap_depth_ratio is None:
@@ -352,6 +405,15 @@ def analyze_light_curve(
             )
         else:
             classification = active_model.predict(features, source_assessment=evidence.assessment)
+            extra_flags = []
+            if pipeline_mismatch:
+                extra_flags.append("model_pipeline_mismatch")
+            if model_policy_mismatch:
+                extra_flags.append("model_search_policy_mismatch")
+            new_flags = [f for f in extra_flags if f not in updated_cand.flags]
+            if new_flags:
+                updated_cand = replace(updated_cand, flags=(*updated_cand.flags, *new_flags))
+                updated_candidates[-1] = updated_cand
         classifications_map[cand.candidate_id] = classification
 
     _progress("writing_result_bundle", 90)

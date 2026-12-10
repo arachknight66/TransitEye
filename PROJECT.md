@@ -485,3 +485,7 @@ ephemerides may be used only for candidate-to-catalog label checks, never as inp
 
 The additional v2 collections may be incorporated into that development-only experiment with the
 same group identities, reserved-partition exclusions, label checks and four-class limitations.
+
+The November 21 real-transit expansion is a separate training-only intake. New same-sector ExoFOP/SPOC observations must pass the existing blind event match. Existing partitions and evaluation artifacts retain their original assignments.
+
+The four-class triage experiment may retain multiple independently detected sector observations per star. Give each training star equal aggregate weight. Catalog V and IS records enter a review queue pending sector-specific evidence and conflict review. Historical binary artifacts retain their original interpretation.

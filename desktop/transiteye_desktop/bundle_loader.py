@@ -41,6 +41,7 @@ class LoadedCandidate:
     tpf_stamp: np.ndarray | None = None
     tpf_diff: np.ndarray | None = None
     raw_data: dict[str, Any] = field(default_factory=dict)
+    red_noise_snr: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,6 +234,12 @@ def load_result_bundle(bundle_dir: Path | str) -> LoadedBundle:
                     phase_coverage=float(row.get("phase_coverage") or 0.0),
                     aliases_days=aliases_list,
                     detection_snr=float(row.get("detection_snr") or 0.0),
+                    red_noise_snr=(
+                        float(row["red_noise_snr"])
+                        if row.get("red_noise_snr") is not None
+                        and np.isfinite(float(row["red_noise_snr"]))
+                        else None
+                    ),
                     search_significance=sig_val,
                     predicted_class=str(row.get("predicted_class", "none")),
                     calibrated_confidence=cal_conf,

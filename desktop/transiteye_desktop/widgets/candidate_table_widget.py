@@ -30,7 +30,7 @@ class CandidateTableWidget(QWidget):
         "Dil. Depth (ppm)",
         "Duration (h)",
         "Events",
-        "SNR",
+        "SNR (BLS / red)",
         "Significance",
         "Morphology Class",
         "Calibrated Conf",
@@ -76,7 +76,11 @@ class CandidateTableWidget(QWidget):
                 QTableWidgetItem(dil_str),
                 QTableWidgetItem(f"{c.duration_hours:.2f}"),
                 QTableWidgetItem(str(c.observed_event_count)),
-                QTableWidgetItem(f"{c.detection_snr:.1f}"),
+                QTableWidgetItem(
+                    f"{c.detection_snr:.1f} / {c.red_noise_snr:.1f}"
+                    if c.red_noise_snr is not None
+                    else f"{c.detection_snr:.1f}"
+                ),
                 QTableWidgetItem(
                     f"{c.search_significance:.3f}" if c.search_significance is not None else "--"
                 ),
