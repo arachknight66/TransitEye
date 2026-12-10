@@ -141,6 +141,13 @@ class Candidate:
     implied_stellar_density_gcc: float | None = None
     stellar_density_z: float | None = None
     companion_radius_rearth: float | None = None
+    # Odd/even template-depth difference as a Gaussian-equivalent z (per-event errors, Welch
+    # degrees of freedom), and the deepest box dip outside the primary at any phase: depth, SNR
+    # against the empirical phase-to-phase spread, and phase (0 = primary).
+    odd_even_depth_z: float | None = None
+    secondary_depth_ppm: float | None = None
+    secondary_snr: float | None = None
+    secondary_phase: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +205,8 @@ class AnalysisSettings:
     # Profile-likelihood stellar-density diagnostic for candidates at or above this detection
     # SNR (about 1-5 s each). None disables it (frozen protocols).
     density_diagnostic_min_snr: float | None = 10.0
+    # Odd/even and full-phase secondary-eclipse diagnostics (False in frozen protocols).
+    eclipse_diagnostics: bool = True
     seed_strategy: str = field(default="sha256(target_id,candidate_id)", init=False)
     trapezoid_exposure_days: float | None = None
     exposure_status: str = field(default="fixed_assumption_unverified", init=False)

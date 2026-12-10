@@ -187,6 +187,18 @@ def write_result_bundle(
         "companion_radius_rearth": [
             result_candidates[c.candidate.candidate_id].companion_radius_rearth for c in refined_candidates
         ],
+        "odd_even_depth_z": [
+            result_candidates[c.candidate.candidate_id].odd_even_depth_z for c in refined_candidates
+        ],
+        "secondary_depth_ppm": [
+            result_candidates[c.candidate.candidate_id].secondary_depth_ppm for c in refined_candidates
+        ],
+        "secondary_snr": [
+            result_candidates[c.candidate.candidate_id].secondary_snr for c in refined_candidates
+        ],
+        "secondary_phase": [
+            result_candidates[c.candidate.candidate_id].secondary_phase for c in refined_candidates
+        ],
         "ingress_fraction": [float(c.ingress_fraction) for c in refined_candidates],
         "chi2_reduced": [float(c.chi2_reduced) for c in refined_candidates],
         "bic": [float(c.bic) for c in refined_candidates],
@@ -288,6 +300,10 @@ def write_result_bundle(
             ("implied_stellar_density_gcc", pa.float64()),
             ("stellar_density_z", pa.float64()),
             ("companion_radius_rearth", pa.float64()),
+            ("odd_even_depth_z", pa.float64()),
+            ("secondary_depth_ppm", pa.float64()),
+            ("secondary_snr", pa.float64()),
+            ("secondary_phase", pa.float64()),
             ("ingress_fraction", pa.float64()),
             ("chi2_reduced", pa.float64()),
             ("bic", pa.float64()),
@@ -331,6 +347,10 @@ def write_result_bundle(
             "implied_stellar_density_gcc": candidate.implied_stellar_density_gcc,
             "stellar_density_z": candidate.stellar_density_z,
             "companion_radius_rearth": candidate.companion_radius_rearth,
+            "odd_even_depth_z": candidate.odd_even_depth_z,
+            "secondary_depth_ppm": candidate.secondary_depth_ppm,
+            "secondary_snr": candidate.secondary_snr,
+            "secondary_phase": candidate.secondary_phase,
             "aliases_days": list(candidate.aliases_days),
             "flags": list(candidate.flags),
             "predicted_class": "none",

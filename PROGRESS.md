@@ -999,3 +999,32 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   now keeps RADIUS.
 - Open: the catalogue error is a default (0.1 dex in logg, 10% in R) until TIC errors are read;
   coverage must be re-measured on real light curves (Ledger A hosts) and at 10/30-min cadence.
+
+### M3: odd/even and full-phase secondary eclipse (2026-12-10)
+
+- New `diagnostics/eclipse.py`. Both tests use errors measured from the light curve, because the
+  noise at transit time scales is correlated.
+  - Odd/even: the fitted trapezoid template's amplitude is fitted to every event. Each parity's
+    error is the scatter of its event depths over √n (white noise as a floor). Welch–Satterthwaite
+    degrees of freedom convert t to a Gaussian-equivalent z, because 3–4 events per parity give
+    heavy tails.
+  - Secondary: a box of the primary duration is scanned over all phases outside the primary. The
+    depth error is the robust spread of box depths over the trial phases (so it includes red
+    noise), and the threshold is 1% search-wide for P/T independent phases.
+  - Planetary limit on a secondary: k² [(R*/a)² + B(800 nm, T_day)/B(800 nm, T_eff)] with
+    albedo 1 and a non-redistributing day side, T_day = T_eff √(R*/a) (2/3)^¼. It is 169 ppm for
+    a hot Jupiter at a/R* = 8 around a Sun.
+- Calibration on injections (27 d, 2-min cadence, 1,000 ppm white noise, ±300 ppm AR(1) red noise
+  with a 1.2 h correlation time, 60 seeds each):
+  - Odd/even z for a planet: standard deviation 0.81 (white) and 0.99 (red), |z| > 3 in 0–2%.
+    A 4,000/3,000 ppm binary: |z| > 3 in 100%. A 4,000/3,600 ppm binary in red noise: 10% (the
+    honest power limit for a 10% difference over 7 events).
+  - Secondary false detections: 2/60 white and 1/60 red (nominal 1%). Detected 30/30 at
+    phase 0.5 (2,000 ppm) and at phase 0.37 (1,000 ppm, eccentric), with the phase recovered to
+    ±0.003. A 150 ppm planetary occultation was found 18/30 times and stays under the planet limit.
+- Observed behaviour: a binary with a 4,000 ppm primary and a 2,000 ppm secondary at phase 0.5 is
+  found by the blind search at P/2 (dips every P/2). The odd/even test then flags it
+  (z ≈ −7 to −9), and the new `true_period_may_be_double` flag says so.
+- Setting `eclipse_diagnostics = True`; frozen protocols set False. Full suite: 325 passed.
+- Open: the secondary box uses the primary's duration. An eccentric secondary can be shorter or
+  longer, so a duration scan (with its added trials) is the next refinement.
