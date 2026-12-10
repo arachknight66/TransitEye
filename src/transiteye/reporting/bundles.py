@@ -199,6 +199,15 @@ def write_result_bundle(
         "secondary_phase": [
             result_candidates[c.candidate.candidate_id].secondary_phase for c in refined_candidates
         ],
+        "centroid_source_offset_arcsec": [
+            result_candidates[c.candidate.candidate_id].centroid_source_offset_arcsec for c in refined_candidates
+        ],
+        "centroid_source_offset_sigma_arcsec": [
+            result_candidates[c.candidate.candidate_id].centroid_source_offset_sigma_arcsec for c in refined_candidates
+        ],
+        "centroid_shift_z": [
+            result_candidates[c.candidate.candidate_id].centroid_shift_z for c in refined_candidates
+        ],
         "ingress_fraction": [float(c.ingress_fraction) for c in refined_candidates],
         "chi2_reduced": [float(c.chi2_reduced) for c in refined_candidates],
         "bic": [float(c.bic) for c in refined_candidates],
@@ -304,6 +313,9 @@ def write_result_bundle(
             ("secondary_depth_ppm", pa.float64()),
             ("secondary_snr", pa.float64()),
             ("secondary_phase", pa.float64()),
+            ("centroid_source_offset_arcsec", pa.float64()),
+            ("centroid_source_offset_sigma_arcsec", pa.float64()),
+            ("centroid_shift_z", pa.float64()),
             ("ingress_fraction", pa.float64()),
             ("chi2_reduced", pa.float64()),
             ("bic", pa.float64()),
@@ -351,6 +363,9 @@ def write_result_bundle(
             "secondary_depth_ppm": candidate.secondary_depth_ppm,
             "secondary_snr": candidate.secondary_snr,
             "secondary_phase": candidate.secondary_phase,
+            "centroid_source_offset_arcsec": candidate.centroid_source_offset_arcsec,
+            "centroid_source_offset_sigma_arcsec": candidate.centroid_source_offset_sigma_arcsec,
+            "centroid_shift_z": candidate.centroid_shift_z,
             "aliases_days": list(candidate.aliases_days),
             "flags": list(candidate.flags),
             "predicted_class": "none",
