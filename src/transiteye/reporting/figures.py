@@ -81,7 +81,12 @@ def generate_vetting_sheet(
         else cand.get("depth_ppm", 1000.0)
     )
     dil_depth_ppm = cand.get("dilution_corrected_depth_ppm")
-    snr = float(cand.get("detection_snr", 0.0))
+    red_snr = cand.get("red_noise_snr")
+    snr = float(
+        red_snr
+        if red_snr is not None and np.isfinite(float(red_snr))
+        else cand.get("detection_snr", 0.0)
+    )
     sig = cand.get("search_significance")
     pred_cls = str(cand.get("predicted_class", "unknown"))
     conf = cand.get("calibrated_confidence")
@@ -205,7 +210,7 @@ def generate_vetting_sheet(
         f"• Epoch (T0):          {epoch:.4f} BJD-2457000\n"
         f"• Measured Depth:      {depth_ppm:.1f} ppm (Dilution-corr: {dil_str})\n"
         f"• Transit Duration:    {dur_h:.2f} hours\n"
-        f"• Detection SNR:       {snr:.1f}\n"
+        f"• Red-noise SNR:       {snr:.1f}\n"
         f"• Search Significance: {sig_text}\n"
         f"• Morphology Class:    {pred_cls.upper()} ({conf_text})\n"
         f"• Abstention:          {'YES' if abstained else 'NO'}\n"

@@ -346,6 +346,20 @@ def compute_phase_coverage(
     return float(occupied / n_bins)
 
 
+def crowding_correction_factor(flux_kind: str, crowdsap: float | None) -> float | None:
+    """Return the CROWDSAP factor to divide into a measured depth, or None if inapplicable.
+
+    SPOC PDCSAP flux has already been corrected for crowding (CROWDSAP) and the aperture flux
+    fraction (FLFRCSAP). Dividing its depths by CROWDSAP again would double-correct, so the
+    correction applies only to simple-aperture (SAP) flux.
+    """
+    if flux_kind.strip().upper() != "SAP_FLUX":
+        return None
+    if crowdsap is None or not np.isfinite(crowdsap) or not 0.0 < crowdsap <= 1.0:
+        return None
+    return float(crowdsap)
+
+
 def refine_candidate(
     candidate: Candidate,
     time_days: NDArray[np.float64],

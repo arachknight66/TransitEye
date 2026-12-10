@@ -129,6 +129,9 @@ class Candidate:
     search_significance: float | None
     aliases_days: tuple[float, ...] = ()
     flags: tuple[str, ...] = ()
+    # Pont et al. (2006) red-noise SNR of the refined candidate. ``detection_snr`` remains the
+    # white-noise BLS statistic that gated the search; the two are never interchangeable.
+    red_noise_snr: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

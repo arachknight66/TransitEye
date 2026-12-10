@@ -261,3 +261,30 @@ def test_tune_abstention_thresholds_logic() -> None:
     tau_c, tau_m = tune_abstention_thresholds(y_true, y_probs, min_coverage=0.5)
     assert 0.0 <= tau_c <= 1.0
     assert 0.0 <= tau_m <= 1.0
+
+
+def test_predict_rejects_class_count_mismatch():
+    """A model trained for another class set must fail loudly, not return uniform probabilities."""
+    from sklearn.ensemble import RandomForestClassifier
+
+    from transiteye.classification.models import (
+        MORPHOLOGY_FEATURE_NAMES,
+        ModelBundle,
+        ModelMetadata,
+    )
+
+    names = MORPHOLOGY_FEATURE_NAMES
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(30, len(names)))
+    y = np.arange(30) % 3  # only three classes
+    est = RandomForestClassifier(n_estimators=5, random_state=0).fit(x, y)
+    meta = ModelMetadata(
+        model_id="three_class", estimator_name="rf", feature_names=names,
+        imputation_medians={}, train_manifest_id="t", code_version="t",
+        training_sample_count=30, synthetic_sample_count=0, cv_macro_f1=0.0,
+        cv_metrics_per_class={}, tau_conf=0.0, tau_margin=0.0,
+        feature_min_bounds={}, feature_max_bounds={},
+    )
+    bundle = ModelBundle(metadata=meta, estimator=est)
+    with pytest.raises(ValueError, match="do not match|class"):
+        bundle.predict(dict.fromkeys(names, 0.0))
