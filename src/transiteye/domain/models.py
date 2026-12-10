@@ -184,6 +184,11 @@ class AnalysisSettings:
     bls_snr_noise: str = "robust_oot"
     # One biweight estimator on CPU and GPU; "wotan_legacy" reproduces historical results.
     detrend_estimator: str = "transiteye_biweight_v1"
+    # Soft-L1 scale of the trapezoid and batman fits in noise sigmas; None = historical constants.
+    fit_robust_scale_sigma: float | None = 3.0
+    # "from_fits": integrate fitted models over the product's INT_TIME * NUM_FRM exposure.
+    # "assume_2min": the historical fixed 2-minute assumption, kept for frozen protocols.
+    exposure_policy: str = "from_fits"
     seed_strategy: str = field(default="sha256(target_id,candidate_id)", init=False)
     trapezoid_exposure_days: float | None = None
     exposure_status: str = field(default="fixed_assumption_unverified", init=False)
@@ -209,6 +214,12 @@ class AnalysisSettings:
             raise ValueError("bls_duration_policy must be 'global' or 'physical'.")
         if self.detrend_estimator not in ("transiteye_biweight_v1", "wotan_legacy"):
             raise ValueError("detrend_estimator must be transiteye_biweight_v1 or wotan_legacy.")
+        if self.fit_robust_scale_sigma is not None and (
+            not np.isfinite(self.fit_robust_scale_sigma) or self.fit_robust_scale_sigma <= 0
+        ):
+            raise ValueError("fit_robust_scale_sigma must be finite and positive, or None.")
+        if self.exposure_policy not in ("from_fits", "assume_2min"):
+            raise ValueError("exposure_policy must be 'from_fits' or 'assume_2min'.")
         if self.bls_period_bands < 1:
             raise ValueError("bls_period_bands must be positive.")
         if not np.isfinite(self.bls_stellar_density_gcc) or self.bls_stellar_density_gcc <= 0:
@@ -269,6 +280,9 @@ class AnalysisResult:
     model_sha256: str | None = None
     candidate_errors: Mapping[str, str] = field(default_factory=dict)
     candidate_seeds: Mapping[str, int] = field(default_factory=dict)
+    # Exposure over which fitted transit models were integrated, and where it came from.
+    fit_exposure_days: float | None = None
+    fit_exposure_source: str | None = None
 
     def __post_init__(self) -> None:
         candidate_ids = {candidate.candidate_id for candidate in self.candidates}
