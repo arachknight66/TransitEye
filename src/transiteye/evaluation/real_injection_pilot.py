@@ -39,7 +39,7 @@ def _assumed_settings(config: dict[str, Any]) -> AnalysisSettings:
     """Use the recorded unverified fallback, not an asserted measured exposure."""
     if float(config["exposure_minutes_assumed"]) != 2.0:
         raise ValueError("real-substrate pilot currently supports only the unverified two-minute fallback")
-    return AnalysisSettings(**config["analysis"])
+    return AnalysisSettings(**{"bls_duration_policy": "global", "bls_snr_noise": "std", **config["analysis"]})
 
 
 def _sha256(path: Path) -> str:

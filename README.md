@@ -67,10 +67,14 @@ integration. The trapezoid uses an exact boxcar integral; the physical model use
 samples. Physical-model convergence and interval coverage remain to be verified before making
 scientific accuracy claims.
 
-The default period search stops at half the observed time baseline. The current duration grid also
-caps its longest tested transit at one quarter of the minimum searched period; with the default
-0.3-day minimum, this is 1.8 hours. A no-candidate result cannot rule out signals outside those
-search limits. Both limitations need scientific validation before changing default search policy.
+The default period search stops at half the observed time baseline. Since 2026-12-10 the search
+splits the period range into six logarithmic bands. Each band tests durations up to 1.3 times the
+central transit duration of a circular orbit around a low-density (0.1 g/cm³) star at that band's
+longest period, so the longest tested duration grows as P^(1/3), up to 12 hours. Each band is
+searched on flux detrended with a window of at least three times its longest duration. The
+historical single cap (one quarter of the minimum period, 1.8 hours by default) remains available
+with `--bls-duration-policy global` and is still used by frozen evaluation protocols. A
+no-candidate result cannot rule out signals outside the search limits.
 The desktop's “Search periods” controls let you choose a different range before analysis; these
 settings are saved with a desktop session and used by new desktop batch jobs. Desktop single-target
 and batch runs use the backend's default SNR threshold of 6.0. A longer search may contain too few

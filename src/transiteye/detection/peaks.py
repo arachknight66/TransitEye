@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 
 import numpy as np
 from astropy.timeseries import BoxLeastSquares
+from numpy.typing import NDArray
 
-from transiteye.detection.bls import BlsPeriodogram, run_bls
+from transiteye.detection.bls import BlsPeriodogram, physical_period_bands, run_bls
 from transiteye.detection.variability import VariabilitySummary, run_variability_search
 from transiteye.domain.models import Candidate
 from transiteye.preprocessing.detrend import DualLightCurve
@@ -34,6 +36,12 @@ def find_candidates(
     max_duration_hours: float = 12.0,
     num_durations: int = 15,
     frequency_factor: float = 5.0,
+    *,
+    duration_policy: str = "global",
+    num_period_bands: int = 6,
+    stellar_density_gcc: float = 0.1,
+    snr_noise: str = "std",
+    band_detrender: Callable[[float], NDArray[np.float64]] | None = None,
 ) -> DetectionResult:
     """Search a light curve for periodic transit/eclipse candidates and stellar variability.
 
@@ -85,23 +93,68 @@ def find_candidates(
         device=device,
     )
 
-    # 2. Run primary BLS search
-    primary_bls = run_bls(
-        time_days,
-        flux_detrended,
-        flux_err=flux_err,
-        device=device,
-        min_period=min_period,
-        max_period=max_period,
-        min_duration_hours=min_duration_hours,
-        max_duration_hours=max_duration_hours,
-        num_durations=num_durations,
-        oversample=frequency_factor,
+    # 2. Define the searched (period range, detrended flux, longest duration) bands.
+    # "global" is the historical single search on the pass-1 detrended flux. "physical" splits
+    # the period range into log bands whose longest duration grows as P^(1/3); each band is
+    # searched on flux detrended with a window of at least three times its longest duration,
+    # so the detrender cannot absorb the transits that band is looking for.
+    resolved_max_period = (
+        max_period if max_period is not None else max(min_period + 0.1, 0.5 * baseline)
     )
+    if duration_policy == "physical":
+        if band_detrender is None:
+            raise ValueError("The physical duration policy requires a band_detrender.")
+        bands = physical_period_bands(
+            min_period, resolved_max_period, min_duration_hours / 24.0,
+            max_duration_hours / 24.0, num_period_bands, stellar_density_gcc,
+        )
+        window_cache: dict[float, NDArray[np.float64]] = {}
+        searches: list[tuple[float, float, float, NDArray[np.float64]]] = []
+        for low, high, longest_days in bands:
+            window = round(max(dual_light_curve.window_days, 3.0 * longest_days), 6)
+            if window not in window_cache:
+                window_cache[window] = np.asarray(band_detrender(window), dtype=np.float64)
+            searches.append((low, high, longest_days * 24.0, np.copy(window_cache[window])))
+    elif duration_policy == "global":
+        searches = [(min_period, max_period, max_duration_hours, np.copy(flux_detrended))]
+    else:
+        raise ValueError("duration_policy must be 'global' or 'physical'.")
+
+    def _search() -> tuple[BlsPeriodogram, NDArray[np.float64]]:
+        results: list[tuple[BlsPeriodogram, NDArray[np.float64]]] = []
+        for low, high, longest_hours, flux in searches:
+            try:
+                results.append((
+                    run_bls(
+                        time_days, flux, flux_err=flux_err, device=device,
+                        min_period=low, max_period=high,
+                        min_duration_hours=min_duration_hours,
+                        max_duration_hours=longest_hours, num_durations=num_durations,
+                        oversample=frequency_factor, snr_noise=snr_noise,
+                    ),
+                    flux,
+                ))
+            except ValueError:
+                if len(searches) == 1:
+                    raise
+        if not results:
+            raise ValueError("No trial periods fall within the requested BLS search range.")
+        best, best_flux = max(results, key=lambda item: item[0].best_snr)
+        if len(results) == 1:
+            return best, best_flux
+        # Merged periodogram for display; best_* and SDE come from the winning band, because
+        # powers computed on differently detrended fluxes are not on a common scale.
+        merged = {
+            name: np.concatenate([getattr(r, name) for r, _ in results])
+            for name in ("periods", "powers", "durations", "depths", "transit_times")
+        }
+        order = np.argsort(merged["periods"], kind="stable")
+        return replace(best, **{name: values[order] for name, values in merged.items()}), best_flux
+
+    primary_bls, curr_flux = _search()
 
     candidates: list[Candidate] = []
     residual_bls: list[BlsPeriodogram] = []
-    curr_flux = np.copy(flux_detrended)
     masked_mask = np.zeros(length, dtype=np.bool_)
 
     curr_bls = primary_bls
@@ -166,23 +219,13 @@ def find_candidates(
         in_transit = np.abs(phase) <= (0.75 * dur_days)
         masked_mask |= in_transit
 
-        # Replace in-transit cadences in curr_flux with local out-of-transit median (1.0)
-        curr_flux[in_transit] = 1.0
+        # Replace in-transit cadences with the out-of-transit level (1.0) in every band
+        for _, _, _, flux in searches:
+            flux[in_transit] = 1.0
 
         # Run residual BLS
         if np.count_nonzero(~masked_mask) >= 100:
-            next_bls = run_bls(
-                time_days,
-                curr_flux,
-                flux_err=flux_err,
-                device=device,
-                min_period=min_period,
-                max_period=max_period,
-                min_duration_hours=min_duration_hours,
-                max_duration_hours=max_duration_hours,
-                num_durations=num_durations,
-                oversample=frequency_factor,
-            )
+            next_bls, curr_flux = _search()
             residual_bls.append(next_bls)
             curr_bls = next_bls
         else:

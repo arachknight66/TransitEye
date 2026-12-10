@@ -174,6 +174,13 @@ def analyze_light_curve(
         max_duration_hours=settings.bls_max_duration_hours,
         num_durations=settings.bls_num_durations,
         frequency_factor=settings.bls_frequency_factor,
+        duration_policy=settings.bls_duration_policy,
+        num_period_bands=settings.bls_period_bands,
+        stellar_density_gcc=settings.bls_stellar_density_gcc,
+        snr_noise=settings.bls_snr_noise,
+        band_detrender=lambda window: two_pass_detrend(
+            prepared, baseline_window_days=window, device=device
+        ).detrended_flux,
     )
 
     if not detection.candidates:
@@ -231,6 +238,20 @@ def analyze_light_curve(
     failed_candidates: list[Candidate] = []
 
     active_model = model_bundle
+    # Models record the search policy their training features came from; historical bundles
+    # predate the physical policy and were trained with the global 1.8-hour duration cap.
+    model_search_policy = (
+        getattr(getattr(model_bundle, "metadata", None), "extra", {}) or {}
+    ).get("bls_duration_policy", "global") if model_bundle is not None else None
+    model_policy_mismatch = (
+        model_search_policy is not None and model_search_policy != settings.bls_duration_policy
+    )
+    if model_policy_mismatch:
+        logger.warning(
+            "Model was trained with BLS duration policy %r but analysis uses %r; "
+            "classifier inputs may be out of distribution.",
+            model_search_policy, settings.bls_duration_policy,
+        )
 
     for cand in detection.candidates:
         pass1_snr = float(cand.detection_snr or 0.0)
@@ -370,6 +391,11 @@ def analyze_light_curve(
             )
         else:
             classification = active_model.predict(features, source_assessment=evidence.assessment)
+            if model_policy_mismatch and "model_search_policy_mismatch" not in updated_cand.flags:
+                updated_cand = replace(
+                    updated_cand, flags=(*updated_cand.flags, "model_search_policy_mismatch")
+                )
+                updated_candidates[-1] = updated_cand
         classifications_map[cand.candidate_id] = classification
 
     _progress("writing_result_bundle", 90)
