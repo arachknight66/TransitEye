@@ -17,6 +17,14 @@ used for the run, including batch CPU spillover.
 `fit_exposure_days` and `fit_exposure_source` (added 2026-12-10, nullable, absent in older bundles)
 record the exposure over which fitted transit models were integrated: `INT_TIME*NUM_FRM` from the
 product, `user_supplied`, `assumed_2min` (legacy policy), or `assumed_2min_missing_metadata`.
+Candidates may carry three nullable stellar-density fields (added 2026-12-10, absent in older
+bundles; also Parquet columns): `implied_stellar_density_gcc`, the host density implied by the
+limb-darkened transit shape for a circular orbit and a dark companion; `stellar_density_z`,
+ln(rho_obs / rho_catalogue) divided by its 1-sigma error (profile-likelihood half-width combined
+with the catalogue logg/radius error); and `companion_radius_rearth`, k * R* (dilution-corrected for
+SAP flux). They are computed for candidates with `detection_snr` >= `density_diagnostic_min_snr`
+when the product has LOGG and RADIUS. Related flags: `stellar_density_inconsistent` (|z| > 3),
+`grazing_geometry` (b > 1 - k) and `companion_too_large_for_planet` (> 24.7 R_Earth = 2.2 R_Jup).
 `candidate_seeds` maps successfully processed candidates to a deterministic seed; the seed is used
 for bootstrap refits when that stage runs, and recorded even when fast screening skips it.
 Schema-v3 bundles also contain `integrity.json`, recording SHA-256 checksums of the three data files.
