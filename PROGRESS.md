@@ -875,3 +875,20 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   SNR 23.4. Physical search: T = 6.05 h, SNR 39.4 (the ratio matches the √(1.8/6) matched-filter
   loss). The end-to-end service test recovers the 6 h duration. Full suite: 279 passed.
 - Open: re-run the 565-source training replay with the physical policy (needs the local archive).
+
+### M1: one biweight estimator on CPU and GPU (2026-12-10)
+
+- New `preprocessing/biweight.py` defines `transiteye_biweight_v1`: an iterated Tukey biweight with
+  C = 5, a 1e-6 × MAD tolerance, a window truncated at segment edges, and masked cadences excluded.
+  The CPU path uses Numba (already installed as a wotan dependency). The CUDA path finds the median
+  and MAD by bisection, so it no longer needs a 2048-value buffer or subsampling, then runs the same
+  iteration.
+- `AnalysisSettings.detrend_estimator` defaults to `transiteye_biweight_v1`. `wotan_legacy` keeps the
+  historical paths, which disagree between devices (CPU iterated with c = 5 and edge cutoff; GPU one
+  step with c = 6 and subsampling). Frozen protocols pin `wotan_legacy`.
+- Verified: the CPU result equals a literal NumPy transcription of the definition to 1e-12. A Python
+  mirror of the kernel's bisection gives medians and MADs identical to `np.median`. Agreement with
+  wotan's biweight is about 5e-6 in flux. A masked 1% transit keeps its depth to 1e-6.
+- Not verified here: compiling and running the CUDA kernel. No GPU is available in this environment.
+  The first GPU run must pass `tests/test_biweight_v1.py` plus a CPU/GPU comparison on real data.
+- Full suite: 288 passed.

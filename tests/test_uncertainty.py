@@ -374,6 +374,7 @@ def test_training_and_inference_use_same_candidate_features(tmp_path: Path) -> N
             # The historical training extractor searches with the legacy policy; parity requires
             # inference to use the same search policy as training.
             bls_duration_policy="global", bls_snr_noise="std",
+            detrend_estimator="wotan_legacy",
         ),
     )
     assert result.candidates and model.features is not None

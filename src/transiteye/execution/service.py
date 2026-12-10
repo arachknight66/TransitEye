@@ -157,7 +157,8 @@ def analyze_light_curve(
 
     # 2. Pass 1 Detrending
     dual_p1 = two_pass_detrend(
-        prepared, baseline_window_days=settings.baseline_window_days, device=device
+        prepared, baseline_window_days=settings.baseline_window_days, device=device,
+        estimator=settings.detrend_estimator,
     )
 
     _progress("searching_candidates", 45)
@@ -179,7 +180,8 @@ def analyze_light_curve(
         stellar_density_gcc=settings.bls_stellar_density_gcc,
         snr_noise=settings.bls_snr_noise,
         band_detrender=lambda window: two_pass_detrend(
-            prepared, baseline_window_days=window, device=device
+            prepared, baseline_window_days=window, device=device,
+            estimator=settings.detrend_estimator,
         ).detrended_flux,
     )
 
@@ -210,6 +212,7 @@ def analyze_light_curve(
         baseline_window_days=settings.baseline_window_days,
         candidate_events=candidate_tuples,
         device=device,
+        estimator=settings.detrend_estimator,
     )
 
     _progress("characterizing_and_uncertainty", 75)

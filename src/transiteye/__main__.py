@@ -57,6 +57,7 @@ def _settings_from_args(args: argparse.Namespace) -> AnalysisSettings:
         bls_frequency_factor=args.bls_frequency_factor,
         bls_duration_policy=args.bls_duration_policy,
         bls_snr_noise=args.bls_snr_noise,
+        detrend_estimator=args.detrend_estimator,
         trapezoid_exposure_days=(args.exposure_seconds / 86400.0 if args.exposure_seconds is not None else None),
     )
 
@@ -81,6 +82,11 @@ def _add_analysis_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--bls-snr-noise", choices=("robust_oot", "std"), default="robust_oot",
         help="noise estimate for the BLS detection SNR",
+    )
+    parser.add_argument(
+        "--detrend-estimator", choices=("transiteye_biweight_v1", "wotan_legacy"),
+        default="transiteye_biweight_v1",
+        help="biweight definition; wotan_legacy reproduces historical results",
     )
 
 

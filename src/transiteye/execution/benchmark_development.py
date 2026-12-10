@@ -73,7 +73,7 @@ def run(config_path: Path, manifest_path: Path, output_dir: Path) -> BenchmarkRe
         indent=2, sort_keys=True) + "\n")
     if any(row["error"] is not None for row in audit):
         raise ValueError("benchmark preflight failed; see preflight.json for every input")
-    settings = AnalysisSettings(**{"bls_duration_policy": "global", "bls_snr_noise": "std", **config["analysis"]}, device=config["device"])
+    settings = AnalysisSettings(**{"bls_duration_policy": "global", "bls_snr_noise": "std", "detrend_estimator": "wotan_legacy", **config["analysis"]}, device=config["device"])
     workspace = output_dir / "workspace"
     app_config = AppConfig(version="1", workspace=WorkspaceConfig(
         root=workspace, cache_directory=workspace / "cache", results_directory=workspace / "results"),

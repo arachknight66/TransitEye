@@ -179,6 +179,8 @@ class AnalysisSettings:
     bls_period_bands: int = 6
     bls_stellar_density_gcc: float = 0.1
     bls_snr_noise: str = "robust_oot"
+    # One biweight estimator on CPU and GPU; "wotan_legacy" reproduces historical results.
+    detrend_estimator: str = "transiteye_biweight_v1"
     seed_strategy: str = field(default="sha256(target_id,candidate_id)", init=False)
     trapezoid_exposure_days: float | None = None
     exposure_status: str = field(default="fixed_assumption_unverified", init=False)
@@ -202,6 +204,8 @@ class AnalysisSettings:
             raise ValueError("baseline_window_days must be finite and positive.")
         if self.bls_duration_policy not in ("global", "physical"):
             raise ValueError("bls_duration_policy must be 'global' or 'physical'.")
+        if self.detrend_estimator not in ("transiteye_biweight_v1", "wotan_legacy"):
+            raise ValueError("detrend_estimator must be transiteye_biweight_v1 or wotan_legacy.")
         if self.bls_period_bands < 1:
             raise ValueError("bls_period_bands must be positive.")
         if not np.isfinite(self.bls_stellar_density_gcc) or self.bls_stellar_density_gcc <= 0:
