@@ -1028,3 +1028,31 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - Setting `eclipse_diagnostics = True`; frozen protocols set False. Full suite: 325 passed.
 - Open: the secondary box uses the primary's duration. An eccentric secondary can be shorter or
   longer, so a duration scan (with its added trials) is the next refinement.
+
+### M5 groundwork: leakage-free hybrid random forest (2026-12-10)
+
+- New `classification/hybrid.py` (no PyTorch import). The final classifier is a random forest
+  over three named blocks: the registered engineered features, seven dimensionless physics
+  diagnostics (`PHYSICS_FEATURE_NAMES`: density z, |odd/even z|, secondary SNR, secondary/primary
+  depth, log10 companion radius, |secondary phase − 0.5|, centroid shift z), and a learned
+  sequence embedding (the CNN penultimate layer, supplied through a `fit`/`transform` protocol).
+- Stacking leak and how it is closed. An embedding trained on a row's label carries the label
+  into the forest (Wolpert 1992). Training rows get out-of-fold embeddings grouped by star
+  (`out_of_fold_embeddings`), and scores come from grouped nested CV (`nested_hybrid_cv`): every
+  outer fold rebuilds the inner out-of-fold embeddings and the held-out embedder from the outer
+  training rows only. A shared single fold assignment is not sufficient, because the embedders
+  that produced the forest's training features were trained on the outer validation rows.
+- Measured on pure-noise labels (80 stars × 3 sectors, 10 seeds) with a 1-nearest-neighbour
+  "memoriser" embedder, which mimics an over-fit CNN: in-sample embedding then grouped CV gives
+  macro-F1 1.000 ± 0.000; the nested protocol gives 0.396 ± 0.033, at or below chance (0.5). The
+  shortfall below 0.5 is the known pessimistic bias of cross-validation under the null (holding
+  out a fold shifts the training class balance the other way), so the nested estimate errs
+  conservative.
+- Missing diagnostics stay NaN and the forest (scikit-learn ≥ 1.4) routes them at each split, so
+  "not computed" (for example, below the density SNR gate) is learnt as information. A test checks
+  that a diagnostic present for only one class separates it perfectly.
+- `default_forest`: 500 trees, `min_samples_leaf=2`, `max_features="sqrt"`,
+  `class_weight="balanced_subsample"`. Training and the shipped bundle are not changed yet.
+- Next: a CNN `Embedder` wrapper in the optional sequence workflow, `physics` block extraction in
+  the training cohort, the Colab notebook running `nested_hybrid_cv` with block ablations, and the
+  retrain that records the new feature pipeline. Tests: 6 new.
