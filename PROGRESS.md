@@ -868,9 +868,12 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   `bls_stellar_density_gcc`, `bls_snr_noise`) are recorded in result provenance and exposed on the CLI.
   Defaults are physical/robust for new analyses. Frozen evaluation protocols pin the historical
   global/std policy, so their reproductions are unchanged.
-- Models record the search policy their features came from. Historical bundles are assumed to be
-  global, and candidates classified under a different policy are flagged
-  `model_search_policy_mismatch`.
+- Models record the feature pipeline their features came from in
+  `metadata.extra["feature_pipeline"]` (search policy and detrending estimator; review fix: the
+  training path previously recorded nothing, so every new model would have been flagged).
+  Models without it are assumed historical (global, wotan_legacy). Candidates classified under a
+  different pipeline are flagged `model_pipeline_mismatch`, plus `model_search_policy_mismatch`
+  when the search policy differs.
 - Verified: injected 8 d / 6 h / 1500 ppm box in 27 d of 2-min data. Global search: T = 1.80 h,
   SNR 23.4. Physical search: T = 6.05 h, SNR 39.4 (the ratio matches the √(1.8/6) matched-filter
   loss). The end-to-end service test recovers the 6 h duration. Full suite: 279 passed.

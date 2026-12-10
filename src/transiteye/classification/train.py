@@ -23,6 +23,7 @@ from transiteye.classification.calibration import (
     tune_abstention_thresholds,
 )
 from transiteye.classification.models import (
+    HISTORICAL_FEATURE_PIPELINE,
     MORPHOLOGY_FEATURE_NAMES,
     TARGET_MORPHOLOGY_CLASSES,
     ModelBundle,
@@ -218,6 +219,9 @@ def train_and_select_classifier(
             "cv_comparison": cv_comparison,
             "brier_score": brier_score,
             "ece": ece,
+            # The pipeline these features came from (_extract_lc_feature_vector uses the search
+            # and detrending defaults), so inference can detect a mismatch.
+            "feature_pipeline": dict(HISTORICAL_FEATURE_PIPELINE),
         },
     )
 
