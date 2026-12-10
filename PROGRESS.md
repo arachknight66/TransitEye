@@ -18,6 +18,8 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
 
 ## Completed
 
+- [x] On 2026-11-22 Colab checked 1,792 Astronet-Triage sector products, verified 1,713 QLP FITS files and recorded 79 failures. After prior-source and mixed-label exclusions, 803 variability and 707 instrumental-artifact stars each have a distinct verified FITS and published event label. The Drive ledger and cohort locations are recorded in [the acquisition manifest](manifests/astronet_qlp_acquisition.v1.json). Blind event recovery and four-class fitting remain open.
+
 - [x] Downloaded and verified the full Kaggle Kepler Labelled Time Series Data v3 archive and
   both CSVs on 2026-11-18. The archive and CSVs occupy 334 MiB on disk in the ignored workspace
   at `.transiteye-workspace/data/kaggle_kepler_labelled/`.
@@ -289,6 +291,20 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
   remains unchanged.
 
 ## In Progress
+
+- [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
+
+- [x] Cross-matched Gaia DR2 Cepheid, RR Lyrae and rotational modulation periods against TESS-SVC. Of 34 local verified files with agreement, five were excluded by the prior-source screen. On the remaining 29, a blind Lomb–Scargle search recovered the Gaia period within 1% (14 Cepheids, eight RR Lyrae, seven rotation candidates). All 29 original FITS were reacquired and checksum-verified on Colab. These are period-corroborated review records, pending candidate-level matching for the four-class experiment.
+
+- [x] Imported all 84,046 TESS-SVC v1.0 stars into the Drive notebook. Using only literal numeric sector codes, 1,833 existing Colab development stars match by TIC and sector. The local 50,000-product archive yielded 8,831 distinct same-sector matches across 13 sectors (16,996,642,560 bytes). All 8,831 passed file-size, SHA-256, TIC, sector and usable-flux checks. The separate review manifest and portable Colab acquisition notebook are in the external tess_svc_v1 data folder. No new training labels were assigned.
+
+- [~] Expand the public real-FITS review cohort on Colab using Astronet-Triage-v2 training sources. Preserve the broad J disposition and record VSX position and period corroboration separately. The 1,510-source extraction finished with 329 development matches. Training counts are 2,115 transit-like, 2,482 eclipse-like, 244 variability and 17 artifact. The four-class fit requires 500 distinct matched training stars per class.
+
+- [~] Run the Colab four-class development experiment. Match the verified QLP sector events with the blind TransitEye detector, retain all failures, and combine recovered sequences with the expanded binary cohort. Report training support and the QLP/SPOC confound.
+
+- [~] Build the four-class Colab cohort. Inventory real variability and instrumental-signal events, record conflicting follow-up evidence, and preserve an explicit review queue before admitting new labels.
+
+- [~] Expand real transit-like training cases beyond 2,000 distinct event-matched training TICs. Audit frozen training inputs and inventory additional catalog-supported SPOC observations before changing any model or partitions.
 
 - [~] Lookup acquisition integrity follow-up: persist verified per-product SHA-256 receipts
   outside the frozen discovery manifest, require receipt checks on cache reuse and inspection,
@@ -815,3 +831,84 @@ Staged 21,148 development product records across 6,255 sources for the raw-FITS
 training notebook. Verified the notebook structure and code-cell syntax, and read,
 quality-filtered and detrended a checksummed sector 1 observation for TIC 24704862
 from the staged folder. Full extraction and model training on Colab remain pending.
+
+The initial expansion intake verified 2,124 original training-source FITS files, including 680 previously matched sources. The additional intake contains 1,802 distinct training-only TICs after cross-checking the existing cohort, historical partitions and EB catalogs. Acquisition and event matching are running in the external transit_expansion_intake_v1 directory. Expanded training is pending.
+
+Added two training-partition catalog event proxies in tess_vetting_event_labels.v1.json. Downloaded the corresponding original SPOC files, checked TIC and sector headers, recorded SHA-256, and verified quality-zero finite PDCSAP samples within one minute of both catalog epochs. Other sectors and ambiguous events remain unlabeled.
+
+### M0 stabilisation (2026-12-10)
+
+Change record (per AGENTS.md change control): two result-contract changes, both additive or
+corrective. Bundles stay at schema version 3 and older bundles remain readable.
+
+- `Candidate.red_noise_snr` and a nullable `red_noise_snr` Parquet column were added. `detection_snr`
+  is no longer overwritten by the red-noise SNR after refinement; it keeps the white-noise BLS value
+  that gated the search. Reason: one field held two statistics depending on pipeline stage.
+- `dilution_corrected_depth_ppm` is now produced only for SAP flux. SPOC PDCSAP is already corrected
+  for crowding, so dividing PDCSAP depths by CROWDSAP double-corrected them. PDCSAP results record
+  `dilution_corrected_depth: not_applicable`. Historical frozen evaluation scripts are unchanged.
+- `ModelBundle.predict` now raises when a model returns a different number of classes or uses
+  non-index class labels, instead of silently returning uniform probabilities.
+- CI: notebooks are excluded from the ruff gate and the test job no longer waits for lint, so a lint
+  failure cannot hide test results. Verified locally: `ruff check .` clean; 274 tests pass.
+- Imported the previously uncommitted local four-class triage work unchanged.
+
+### M2 (pulled forward): physical duration grid (2026-12-10)
+
+Change record (search policy; approved in the 2026-12-10 product plan):
+
+- `run_bls(duration_policy="physical")` searches six log period bands. Each band's longest duration
+  is 1.3 × the central circular-orbit duration for ρ★ = 0.1 g/cm³ at the band's longest period,
+  capped at 12 h and at a quarter of the band's shortest period (astropy constraint).
+- `find_candidates` searches each band on flux detrended with a window ≥ 3 × that band's longest
+  duration, picks the band with the highest SNR, and masks found events in every band.
+- The detection SNR now uses the MAD of out-of-transit cadences (`bls_snr_noise="robust_oot"`) instead
+  of the standard deviation of all cadences.
+- New `AnalysisSettings` fields (`bls_duration_policy`, `bls_period_bands`,
+  `bls_stellar_density_gcc`, `bls_snr_noise`) are recorded in result provenance and exposed on the CLI.
+  Defaults are physical/robust for new analyses. Frozen evaluation protocols pin the historical
+  global/std policy, so their reproductions are unchanged.
+- Models record the feature pipeline their features came from in
+  `metadata.extra["feature_pipeline"]` (search policy and detrending estimator; review fix: the
+  training path previously recorded nothing, so every new model would have been flagged).
+  Models without it are assumed historical (global, wotan_legacy). Candidates classified under a
+  different pipeline are flagged `model_pipeline_mismatch`, plus `model_search_policy_mismatch`
+  when the search policy differs.
+- Verified: injected 8 d / 6 h / 1500 ppm box in 27 d of 2-min data. Global search: T = 1.80 h,
+  SNR 23.4. Physical search: T = 6.05 h, SNR 39.4 (the ratio matches the √(1.8/6) matched-filter
+  loss). The end-to-end service test recovers the 6 h duration. Full suite: 279 passed.
+- Open: re-run the 565-source training replay with the physical policy (needs the local archive).
+
+### M1: one biweight estimator on CPU and GPU (2026-12-10)
+
+- New `preprocessing/biweight.py` defines `transiteye_biweight_v1`: an iterated Tukey biweight with
+  C = 5, a 1e-6 × MAD tolerance, a window truncated at segment edges, and masked cadences excluded.
+  The CPU path uses Numba (already installed as a wotan dependency). The CUDA path finds the median
+  and MAD by bisection, so it no longer needs a 2048-value buffer or subsampling, then runs the same
+  iteration.
+- `AnalysisSettings.detrend_estimator` defaults to `transiteye_biweight_v1`. `wotan_legacy` keeps the
+  historical paths, which disagree between devices (CPU iterated with c = 5 and edge cutoff; GPU one
+  step with c = 6 and subsampling). Frozen protocols pin `wotan_legacy`.
+- Verified: the CPU result equals a literal NumPy transcription of the definition to 1e-12. A Python
+  mirror of the kernel's bisection gives medians and MADs identical to `np.median`. Agreement with
+  wotan's biweight is about 5e-6 in flux. A masked 1% transit keeps its depth to 1e-6.
+- Not verified here: compiling and running the CUDA kernel. No GPU is available in this environment.
+  The first GPU run must pass `tests/test_biweight_v1.py` plus a CPU/GPU comparison on real data.
+- Full suite: 288 passed.
+
+### M1/M2: pass-2 re-search and the Ledger A harness (2026-12-10)
+
+- `detection.peaks.research_candidate` reruns a local box search (±2% in period, durations from T/3
+  to 3T) on the transit-masked pass-2 flux. Under the physical policy, its period, epoch, duration
+  and depth replace the pass-1 values before fitting. `detection_snr` keeps the admitting value.
+- `evaluation/transfer_function.py` (Ledger A) injects exposure-integrated trapezoids into hosts
+  and reports, per injection: search retention (the unmasked band window the blind search sees),
+  measurement retention (known events masked, pass-2 window), and blind recovery with alias matching.
+  The gate is applied to measurement retention.
+- First synthetic result (3 spotted hosts, 4,000 ppm rotation at P_rot = 4 d, 2,000 ppm injections at
+  P = 3 and 8 d): measurement retention is 1.00 for T = 1–10 h (gate passes). Search retention is
+  0.97, 0.90, 0.76 and 0.54 at T = 1, 3, 6 and 10 h. The biweight is robust to outliers but not to
+  long dips, so active stars lose detection SNR for long transits. This motivates the M7 GP and
+  prewhitening detrenders, which must improve search retention on real hosts.
+- Still needed: run Ledger A on real quiet and active TESS hosts from the local archive (needs the
+  data on your machine) and record the retention map in the release.

@@ -32,6 +32,18 @@ MORPHOLOGY_FEATURE_NAMES: tuple[str, ...] = tuple(
 )
 
 
+def _check_class_order(predictor: Any, class_count: int) -> None:
+    """Require estimator class labels to be the integer indices of TARGET_MORPHOLOGY_CLASSES."""
+    labels = getattr(predictor, "classes_", None)
+    if labels is None:
+        return
+    if not np.array_equal(np.asarray(labels), np.arange(class_count)):
+        raise ValueError(
+            f"Model class labels {list(labels)} do not match the expected indices "
+            f"0..{class_count - 1} of the morphology classes."
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class ModelMetadata:
     """Metadata tracking training provenance, hyperparameters, and abstention policies."""
@@ -93,16 +105,19 @@ class ModelBundle:
                     break
 
         # Predict calibrated probabilities
-        if self.calibrator is not None:
-            raw_probs = self.calibrator.predict_proba(x_2d)[0]
-        else:
-            raw_probs = self.estimator.predict_proba(x_2d)[0]
-
-        # Map probabilities to Target Classes
+        predictor = self.calibrator if self.calibrator is not None else self.estimator
         classes = list(TARGET_MORPHOLOGY_CLASSES)
-        if len(raw_probs) != len(classes):
-            # Fall back to uniform if class length mismatches
-            raw_probs = np.full(len(classes), 1.0 / len(classes))
+        _check_class_order(predictor, len(classes))
+        raw_probs = np.asarray(predictor.predict_proba(x_2d)[0], dtype=np.float64)
+
+        # A width mismatch means the bundle was trained for a different class set. Returning
+        # uniform probabilities would disguise a broken model as a cautious one.
+        if raw_probs.shape != (len(classes),) or not np.all(np.isfinite(raw_probs)):
+            raise ValueError(
+                f"Model {self.metadata.model_id!r} returned {raw_probs.shape[0]} class "
+                f"probabilities; expected {len(classes)} in the order "
+                f"{[c.value for c in classes]}."
+            )
 
         # Normalize probabilities sum to 1.0
         prob_sum = float(np.sum(raw_probs))
@@ -234,3 +249,24 @@ class ModelBundle:
             metadata=metadata, estimator=estimator, calibrator=calibrator,
             artifact_sha256=model_fingerprint(bundle_dir),
         )
+
+
+# Feature-pipeline settings that change classifier inputs, with the values every model trained
+# before they were recorded used. A model's metadata.extra["feature_pipeline"] overrides them.
+HISTORICAL_FEATURE_PIPELINE: dict[str, object] = {
+    "bls_duration_policy": "global",
+    "detrend_estimator": "wotan_legacy",
+}
+
+
+def feature_pipeline_mismatch(metadata: object, settings: object) -> dict[str, tuple[object, object]]:
+    """Return {setting: (model value, analysis value)} for every pipeline setting that differs."""
+    extra = getattr(metadata, "extra", None) or {}
+    recorded = extra.get("feature_pipeline") or {}
+    out: dict[str, tuple[object, object]] = {}
+    for key, historical in HISTORICAL_FEATURE_PIPELINE.items():
+        model_value = recorded.get(key, extra.get(key, historical))
+        analysis_value = getattr(settings, key)
+        if model_value != analysis_value:
+            out[key] = (model_value, analysis_value)
+    return out
