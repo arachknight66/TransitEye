@@ -249,3 +249,26 @@ class ModelBundle:
             metadata=metadata, estimator=estimator, calibrator=calibrator,
             artifact_sha256=model_fingerprint(bundle_dir),
         )
+
+
+# Feature-pipeline settings that change classifier inputs, with the values every model trained
+# before they were recorded used. A model's metadata.extra["feature_pipeline"] overrides them.
+HISTORICAL_FEATURE_PIPELINE: dict[str, object] = {
+    "bls_duration_policy": "global",
+    "detrend_estimator": "wotan_legacy",
+    "fit_robust_scale_sigma": None,
+    "exposure_policy": "assume_2min",
+}
+
+
+def feature_pipeline_mismatch(metadata: object, settings: object) -> dict[str, tuple[object, object]]:
+    """Return {setting: (model value, analysis value)} for every pipeline setting that differs."""
+    extra = getattr(metadata, "extra", None) or {}
+    recorded = extra.get("feature_pipeline") or {}
+    out: dict[str, tuple[object, object]] = {}
+    for key, historical in HISTORICAL_FEATURE_PIPELINE.items():
+        model_value = recorded.get(key, extra.get(key, historical))
+        analysis_value = getattr(settings, key)
+        if model_value != analysis_value:
+            out[key] = (model_value, analysis_value)
+    return out
