@@ -1102,9 +1102,9 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 ### Colab: extract on CPU, train on GPU (2026-12-11)
 
 - First Colab run (bundle `e216d033`, code `eb50de1`): the Drive dataset is complete and verified
-  (21,146/21,146 present, SHA-256 checked). Extraction ran on a GPU runtime at about 6 source
-  groups per minute with 2 workers: 1,127 of 6,255 groups after ~12 h of wall time, so about
-  14 more hours of GPU time would have been spent on CPU-bound detrending and BLS.
+  (21,146/21,146 present, SHA-256 checked). Extraction ran on a GPU runtime with 2 workers at
+  about 330 source groups per active hour (checkpoint timestamps; the session was idle overnight):
+  1,127 of 6,255 groups, so about 16 more GPU-hours would have gone to CPU-bound detrending and BLS.
 - `train_labeled_candidate_sequence` takes `checkpoint_dir` and `extract_only`. The notebook
   keeps checkpoints in `TransitEye-training-results/candidate_checkpoints/<manifest hash>`, which
   no longer depends on the runtime's package versions, migrates earlier checkpoints, and extracts
