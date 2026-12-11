@@ -358,12 +358,21 @@ def train_labeled_candidate_sequence(
     maximum_epochs: int = 100,
     batch_size: int = 32,
     device: str = "cuda",
+    checkpoint_dir: Path | None = None,
+    extract_only: bool = False,
 ) -> dict[str, Any]:
-    """Extract matched development candidates, baseline, then train the binary CNN."""
-    if device == "cuda" and not torch.cuda.is_available():
+    """Extract matched development candidates, baseline, then train the binary CNN.
+
+    Candidate extraction is CPU work and dominates the run time; only the CNN needs a GPU.
+    ``checkpoint_dir`` places the per-source extraction checkpoints outside ``output_dir`` so
+    they survive a change of runtime or package versions (each checkpoint carries the cache
+    identity of the extraction code, cohort and configuration, and a mismatching one is
+    recomputed). ``extract_only`` stops after extraction and returns the matching summary.
+    """
+    if not extract_only and device == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but not available; explicitly select CPU to continue")
-    if not 1 <= workers <= 8 or maximum_epochs < 1 or batch_size < 1:
-        raise ValueError("workers must be 1..8; epoch count and batch size must be positive")
+    if not 1 <= workers <= 64 or maximum_epochs < 1 or batch_size < 1:
+        raise ValueError("workers must be 1..64; epoch count and batch size must be positive")
     manifest_bytes = manifest_path.read_bytes()
     manifest = json.loads(manifest_bytes)
     manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
@@ -403,8 +412,8 @@ def train_labeled_candidate_sequence(
     if len(tasks) == 0:
         raise ValueError("No train/calibration/selection source groups remain")
     output_dir.mkdir(parents=True, exist_ok=True)
-    checkpoint_dir = output_dir / "candidate_checkpoints"
-    checkpoint_dir.mkdir(exist_ok=True)
+    checkpoint_dir = checkpoint_dir if checkpoint_dir is not None else output_dir / "candidate_checkpoints"
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
     extraction_identity = hashlib.sha256(
         (inspect.getsource(_extract_source_group)
          + inspect.getsource(_candidate_matches_event)
@@ -494,6 +503,8 @@ def train_labeled_candidate_sequence(
     (output_dir / "candidate_matching_summary.json").write_text(
         json.dumps(matching_summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
+    if extract_only:
+        return matching_summary
     if not usable:
         raise RuntimeError("No development candidates matched catalog events; see candidate_matching_results.parquet")
 
