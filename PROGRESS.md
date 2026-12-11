@@ -1098,3 +1098,20 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   member and pins the development manifest hash (`ba91ffc9…`), and each training result records the
   bundle hash. Verified: 40/40 sampled local FITS match their manifest SHA-256 and TIC/sector
   headers; a simulated corrupt download is rejected and a rerun resumes. Tests: 4 new.
+
+### Colab: extract on CPU, train on GPU (2026-12-11)
+
+- First Colab run (bundle `e216d033`, code `eb50de1`): the Drive dataset is complete and verified
+  (21,146/21,146 present, SHA-256 checked). Extraction ran on a GPU runtime with 2 workers at
+  about 330 source groups per active hour (checkpoint timestamps; the session was idle overnight):
+  1,127 of 6,255 groups, so about 16 more GPU-hours would have gone to CPU-bound detrending and BLS.
+- `train_labeled_candidate_sequence` takes `checkpoint_dir` and `extract_only`. The notebook
+  keeps checkpoints in `TransitEye-training-results/candidate_checkpoints/<manifest hash>`, which
+  no longer depends on the runtime's package versions, migrates earlier checkpoints, and extracts
+  only on a CPU runtime (all cores) before training on a GPU runtime.
+- The extraction cache identity is unchanged (`aa808644…`, recomputed from both the old bundle and
+  this code), so the 1,127 existing checkpoints stay valid.
+- Observed so far: ~70% of extracted groups give a candidate matched to the catalogue event; the
+  rest are "no_candidate_match" (the blind search did not recover the catalogued signal). The
+  classifier therefore learns P(class | candidate detected and matched), the same conditioning it
+  meets at inference, but it sees only the detectable part of each class.
