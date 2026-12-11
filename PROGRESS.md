@@ -1115,3 +1115,24 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   rest are "no_candidate_match" (the blind search did not recover the catalogued signal). The
   classifier therefore learns P(class | candidate detected and matched), the same conditioning it
   meets at inference, but it sees only the detectable part of each class.
+
+### Local CPU extraction complete (2026-12-11)
+
+- All 6,255 source groups were extracted on a local Ryzen 5 7235HS (7 workers) in 4 h 08 min
+  (~25 groups/min), with 0 worker failures and every checkpoint at cache identity `aa808644…`.
+  Archive `candidate_checkpoints_ba91ffc98c60b9a0.zip`: 6,255 flat JSON members, sha256 `d496d11a…`.
+  The Drive connector caps uploads at ~7 MB, so it is stored as four deterministic parts
+  (`.part1of4.zip` … `.part4of4.zip`); the notebook imports either form and refuses a partial set.
+  The round trip was checked byte-for-byte against the single archive.
+- Matching outcome: 3,940 matched / 2,315 no_candidate_match (63.0%). By class: eclipse-like
+  3,208/3,690 (86.9%), transit-like 732/2,565 (28.5%). Matched positives per partition:
+  train 2,482 EB-like / 680 transit-like; selection 356 / 30; calibration 370 / 22.
+- The earlier "~70% matched" figure was an ordering artefact of the first ~1,100 groups. The
+  match rate drifted through the run (transit-like 15% in the first 1,500 groups, 30% after),
+  which is not explained by sectors per source (transit-like: 1 sector 31%, 2 19%, 3 26%,
+  4–7 28%, ≥8 45%); the manifest order, which groups targets by catalogue, is the likely cause.
+- Consequence: the transit class is heavily censored by detection. Only 30 selection and
+  22 calibration transit positives exist, so transit-class F1 and calibration from this run carry
+  wide binomial uncertainty and must be reported with intervals. Before claims about transit
+  recovery, diagnose the 71% non-match (depth below the BLS floor, detrending window vs duration,
+  or matching tolerances on period/epoch).
