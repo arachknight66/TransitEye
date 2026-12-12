@@ -31,7 +31,12 @@ passes and `PROGRESS.md` records the evidence.
 - [ ] Add a typed, editable processing pipeline and desktop controls with original data retained;
   compare experimental Fourier/wavelet branches against the baseline using injection recovery.
 - [ ] Run an isolated TESS candidate-level random-forest/PyTorch/Keras comparison with exact
-  source grouping and model compatibility metadata. Kepler morphology stays unavailable until a
+  source grouping and model compatibility metadata. 2026-12-12: the multi-view CNN and the
+  hybrid forest (measured scalars + CNN log-odds) were compared with the tuned single-window
+  CNN on the 778 development held-out stars under a frozen protocol (PROGRESS, "Multi-view
+  CNN and hybrid forest"); the improvement is consistent but not significant with 52 transits.
+  Next: host parameters from Gaia for stars without TIC values (removes a missingness
+  shortcut), a fresh independent holdout, and integrating the duration fix into the detector. Kepler morphology stays unavailable until a
   separately frozen, event-supported cohort exists. Existing R4 release gates remain open.
 
 The prior phase gates must be revalidated because the legacy evaluator has label-conditioned features

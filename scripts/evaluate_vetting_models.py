@@ -122,7 +122,10 @@ def summarise(name: str, seeds: np.ndarray, y: np.ndarray, split: np.ndarray, rn
         "strata": {},
     }
     for stratum, values in strata.items():
-        edges = np.unique(np.quantile(values, [0, 1 / 3, 2 / 3, 1])) if stratum != "sectors" else None
+        # Tercile edges of the transit-like stars, so each bin holds transits to score.
+        edges = np.unique(np.quantile(values[transit], [0, 1 / 3, 2 / 3, 1])) if stratum != "sectors" else None
+        if edges is not None:
+            edges[0], edges[-1] = min(edges[0], values.min()), max(edges[-1], values.max())
         groups = (
             {"1 sector": values == 1, "2+ sectors": values >= 2}
             if stratum == "sectors"
@@ -130,7 +133,8 @@ def summarise(name: str, seeds: np.ndarray, y: np.ndarray, split: np.ndarray, rn
         )
         out["strata"][stratum] = {
             label: {"stars": int(m.sum()), "transits": int((m & transit).sum()), "macro_f1": macro_f1(y[m], pred[m]),
-                    "accuracy": float(np.mean(pred[m] == y[m]))}
+                    "transit_recall": [int(np.sum(pred[m & transit] == 0)), int((m & transit).sum())],
+                    "eclipse_recall": [int(np.sum(pred[m & ~transit] == 1)), int((m & ~transit).sum())]}
             for label, m in groups.items() if m.any()
         }
     return out
