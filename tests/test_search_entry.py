@@ -91,3 +91,19 @@ def test_cli_parses_known_ephemerides():
         _known_ephemeris("1500.5,-3,2")
     with pytest.raises(argparse.ArgumentTypeError):
         _known_ephemeris("nonsense")
+
+
+def test_pass_two_research_respects_the_search_duration_ceiling():
+    from dataclasses import replace
+
+    from transiteye.detection.peaks import research_candidate
+
+    light_curve, _ = _light_curve()
+    prepared = _prepared(light_curve)
+    search = blind_search(prepared, SETTINGS, device="cpu")
+    candidate = replace(search.detection.candidates[0], period_days=6.45, duration_hours=11.0)
+    pass2, _ = characterisation_pass(prepared, search.detection, SETTINGS)
+    bounded = research_candidate(candidate, pass2.prepared.time_days, pass2.detrended_flux,
+                                 pass2.prepared.flux_error_normalized, max_duration_hours=12.0)
+    # astropy's fast BLS quantises durations to its bin width (about 1% here).
+    assert bounded.duration_hours <= 12.0 * 1.02

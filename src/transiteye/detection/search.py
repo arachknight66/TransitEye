@@ -106,6 +106,7 @@ def characterisation_pass(
             research_candidate(
                 candidate, pass2.prepared.time_days, pass2.detrended_flux,
                 pass2.prepared.flux_error_normalized, snr_noise=settings.bls_snr_noise,
+                max_duration_hours=settings.bls_max_duration_hours,
             )
             for candidate in detection.candidates
         ))
