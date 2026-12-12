@@ -181,3 +181,18 @@ def test_block_validation_and_fold_requirements() -> None:
                          block_sets=[("embedding",)])
     with pytest.raises(ValueError, match="at least two groups"):
         nested_hybrid_cv(blocks, np.array([0, 1, 0, 1]), ["s"] * 4)
+
+
+def test_nested_cv_records_every_rows_out_of_fold_prediction() -> None:
+    rng = np.random.default_rng(3)
+    n = 90
+    y = np.repeat([0, 1], n // 2).astype(np.int64)
+    groups = [f"TIC{i}" for i in range(n)]
+    signal = (y[:, None] + rng.normal(0, 0.5, (n, 2))).astype(np.float64)
+    tabular = FeatureBlocks({"engineered": signal}, {"engineered": ("a", "b")})
+    scores = nested_hybrid_cv(tabular, y, groups, outer_splits=3, forest_factory=_forest)
+    prediction = scores[("engineered",)].out_of_fold_prediction
+    assert prediction is not None and prediction.shape == (n,)
+    assert set(np.unique(prediction)) <= {0, 1}
+    # The pooled out-of-fold predictions are the ones the fold scores were computed from.
+    assert f1_score(y, prediction, average="macro") > 0.7
