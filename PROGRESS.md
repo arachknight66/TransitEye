@@ -1136,3 +1136,40 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   wide binomial uncertainty and must be reported with intervals. Before claims about transit
   recovery, diagnose the 71% non-match (depth below the BLS floor, detrending window vs duration,
   or matching tolerances on period/epoch).
+
+### First GPU training and grouped nested CV of the hybrid forest (2026-12-12)
+
+- Colab T4 run (results folder `6e3be5c79cb18756`, torch 2.14.1+cu130, seed 42): imported the
+  6,255 local checkpoints, trained on 3,162 matched train candidates. Selection partition (386):
+  forest on 768 bins macro-F1 0.820 (transit recall 30/30, precision 30/58); CNN 0.940 at epoch 18
+  (transit 28/30, precision 28/33), temperature 1.52. The CNN was reproduced on CPU from
+  `sequence_model_state.pt` (sha `1bce0b76…`), giving identical selection predictions.
+- The selection score is optimistic: the epoch is its argmax over 33 epochs whose scores swing
+  between 0.79 and 0.94. The calibration partition is untouched by that choice (temperature does
+  not change the argmax): macro-F1 0.901 (bootstrap 95% 0.81–0.97), transit recall 15/22
+  (Wilson 0.47–0.84), precision 15/15, eclipse recall 370/370. ECE (10 bins) 0.006–0.010.
+- `CandidateSequenceEmbedder` (new, `classification/sequence_embedder.py`) wraps the CNN as a
+  hybrid-forest embedder: the frozen recipe, with the epoch chosen on an internal stratified 15%
+  split of the rows it is fitted on (one row per TIC, so a row split is a group split).
+  `nested_hybrid_cv` now also returns each row's out-of-fold prediction.
+- `scripts/hybrid_cv_from_sequence_cache.py`: 5×3 grouped nested CV on all 3,940 matched
+  development candidates (732 transit-like, 3,208 eclipse-like; fresh holdout not present).
+  Macro-F1, fold mean ± SE (transit recall / precision):
+  - depth only (deepest bin, MAD units): 0.625 ± 0.009 (0.38 / 0.40)
+  - detection scalars (log period, duration, duty cycle, SNR, events): 0.832 ± 0.003 (0.74 / 0.72)
+  - forest on 768 bins: 0.828 ± 0.004 (0.68 / 0.76)
+  - forest on OOF CNN embedding: 0.871 ± 0.016 (0.68 / 0.93)
+  - forest on detection + embedding: 0.883 ± 0.012 (0.71 / 0.93)
+  - forest on depth + detection + embedding: 0.870 ± 0.020
+  - CNN alone, same outer folds: 0.910 ± 0.003 (0.89 / 0.82)
+- Reading: the CNN generalises at ~0.91, consistent with the calibration partition, so 0.94 was
+  partly selection luck. Depth alone does not explain the CNN (the sequence builder clips at
+  10 MAD), so it is using shape. The hybrid forest does not yet beat the CNN: its embedding
+  training rows come from inner CNNs trained on two thirds of the data and are noisier than the
+  embeddings of held-out rows, which shifts its operating point to high precision and low recall.
+  The physics block (stellar density, odd/even, secondary eclipse, centroid) is the part of the
+  hybrid design that could add information the CNN cannot see, and it is not in this cache. It
+  needs a refit pass over the FITS, which is the next step before the hybrid forest can be justified.
+- Caveats: detection scalars may partly encode catalogue provenance (the EB and planet catalogues
+  sample different periods), so their 0.83 is not purely morphology; macro-F1 at the default
+  threshold compares operating points as well as discrimination.
