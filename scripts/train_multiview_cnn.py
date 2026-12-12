@@ -86,6 +86,9 @@ def augment(batch: dict[str, torch.Tensor], cfg: dict[str, Any], gen: torch.Gene
     return batch
 
 
+DEVICE = torch.device("cpu")
+
+
 def train_predict(cfg: dict[str, Any], inputs: dict[str, np.ndarray], labels: np.ndarray, train: np.ndarray,
                   test: np.ndarray, seed: int) -> tuple[np.ndarray, MultiViewCNN]:
     torch.manual_seed(seed)
@@ -95,7 +98,7 @@ def train_predict(cfg: dict[str, Any], inputs: dict[str, np.ndarray], labels: np
     inputs = dict(inputs)
     scaled_train, scaled_test = standardise(inputs["scalars"][train], inputs["scalars"][test])
     model = MultiViewCNN(2, width=cfg["width"], embedding=cfg["embedding"], dropout=cfg["dropout"],
-                         branches=cfg["branches"], stellar_scalars=cfg["stellar"])
+                         branches=cfg["branches"], stellar_scalars=cfg["stellar"]).to(DEVICE)
     optimiser = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=cfg["wd"])
     criterion = nn.CrossEntropyLoss()
     x_train = _subset(inputs, train)
@@ -114,18 +117,20 @@ def train_predict(cfg: dict[str, Any], inputs: dict[str, np.ndarray], labels: np
         for start in range(0, len(train), cfg["batch"]):
             index = order[start:start + cfg["batch"]]
             batch = augment({name: value[index] for name, value in x_train.items()}, cfg, gen)
+            batch = {name: value.to(DEVICE, non_blocking=True) for name, value in batch.items()}
             optimiser.zero_grad(set_to_none=True)
-            criterion(model(batch), y_train[index]).backward()
+            criterion(model(batch), y_train[index].to(DEVICE)).backward()
             optimiser.step()
             schedule.step()
     model.eval()
     x_test = _subset(inputs, test)
     x_test["scalars"] = torch.from_numpy(scaled_test)
+    x_test = {name: value.to(DEVICE) for name, value in x_test.items()}
     with torch.no_grad():
         probabilities = model(x_test).softmax(1)
         if cfg["flip"]:
             probabilities = 0.5 * (probabilities + model(reverse_time(x_test)).softmax(1))
-    return probabilities.numpy(), model
+    return probabilities.cpu().numpy(), model.cpu()
 
 
 def scores(labels: np.ndarray, probabilities: np.ndarray) -> dict[str, float]:
@@ -147,8 +152,13 @@ def main() -> None:
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--seeds", type=int, default=1)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--device", default="cpu", help="cpu or cuda")
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
+    global DEVICE
+    DEVICE = torch.device(args.device)
+    if DEVICE.type == "cuda" and not torch.cuda.is_available():
+        raise SystemExit("CUDA requested but not available")
     available = configurations()
     names = args.configs or list(available)
     if args.mode == "cv":
