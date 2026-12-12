@@ -105,6 +105,18 @@ def _known_ephemeris(value: str) -> tuple[float, float, float]:
     return epoch, period, hours
 
 
+def _completeness(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.completeness import run_completeness
+
+    summary = run_completeness(
+        args.config, args.out, workers=args.workers, max_trials=args.max_trials,
+        manifest=args.manifest, archive_root=args.archive_root,
+    )
+    print(json.dumps({key: summary[key] for key in (
+        "config_sha256", "trials", "failures", "recovered", "complete")}, sort_keys=True))
+    return 0
+
+
 def _load_fap_table(path: Path | None):
     if path is None:
         return None
@@ -608,6 +620,17 @@ def build_parser() -> argparse.ArgumentParser:
         "pass-2 trend for characterisation only; the blind search never sees it (repeatable)",
     )
     analyze_fits.set_defaults(handler=_analyze_fits)
+    completeness = subparsers.add_parser(
+        "completeness",
+        help="injection-recovery completeness map over period and planet radius",
+    )
+    completeness.add_argument("--config", type=Path, required=True)
+    completeness.add_argument("--out", type=Path, required=True)
+    completeness.add_argument("--workers", type=int, default=1)
+    completeness.add_argument("--max-trials", type=int, help="run at most this many new trials")
+    completeness.add_argument("--manifest", type=Path, help="override the config's manifest path")
+    completeness.add_argument("--archive-root", type=Path, help="override the FITS archive root")
+    completeness.set_defaults(handler=_completeness)
     calibrate = subparsers.add_parser(
         "calibrate-fap", help="calibrate search-wide false-alarm probability on null light curves"
     )

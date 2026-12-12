@@ -1,0 +1,167 @@
+"""Injection-recovery completeness engine (completeness plan, Phase 2)."""
+
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+from astropy.io import fits
+
+from transiteye.evaluation.completeness import (
+    CompletenessConfig,
+    load_config,
+    match_candidate,
+    run_completeness,
+    trial_specs,
+    wilson_interval,
+)
+
+
+def test_wilson_interval_matches_reference_values():
+    # Reference: Brown, Cai & DasGupta (2001); 0/10 at 95% gives [0, 0.2775].
+    low, high = wilson_interval(0, 10, 1.959963984540054)
+    assert low == 0.0
+    assert high == pytest.approx(0.2775, abs=1e-4)
+    low, high = wilson_interval(5, 10, 1.959963984540054)
+    assert (low, high) == pytest.approx((0.2366, 0.7634), abs=1e-4)
+    assert wilson_interval(0, 0, 1.96) == (0.0, 1.0)
+
+
+def test_match_requires_period_and_epoch_and_reports_aliases():
+    candidate = {"period_days": 6.0, "epoch_days": 1.02, "duration_hours": 3.0}
+    assert match_candidate([candidate], 3.0, 1.0, 3.0) == (0, 2.0)
+    shifted = dict(candidate, epoch_days=1.5)
+    assert match_candidate([shifted], 3.0, 1.0, 3.0) == (None, None)
+    wrong = dict(candidate, period_days=4.1)
+    assert match_candidate([wrong, candidate], 3.0, 1.0, 3.0) == (1, 2.0)
+    # An epoch one full period later is the same ephemeris.
+    later = {"period_days": 3.01, "epoch_days": 4.0, "duration_hours": 3.0}
+    assert match_candidate([later], 3.0, 1.0, 3.0) == (0, 1.0)
+
+
+def _config(**changes):
+    values = dict(seed=1, period_edges_days=(1.0, 2.0, 4.0), radius_edges_rearth=(4.0, 8.0),
+                  trials_per_cell=3, max_impact_parameter=0.5, limb_darkening=(0.38, 0.21),
+                  manifest="m.json", archive_root=".", split="train", substrate_size=2)
+    values.update(changes)
+    return CompletenessConfig(**values)
+
+
+def test_trial_draws_are_deterministic_and_inside_their_cells():
+    config = _config()
+    first, second = trial_specs(config, 5), trial_specs(config, 5)
+    assert first == second
+    assert len(first) == 2 * 1 * 3
+    for spec in first:
+        low, high = config.period_edges_days[spec.period_bin:spec.period_bin + 2]
+        assert low <= spec.period_days <= high
+        assert 4.0 <= spec.radius_rearth <= 8.0
+        assert 0.0 <= spec.impact_parameter <= 0.5
+    # Adding trials to a cell does not change the existing ones.
+    more = trial_specs(_config(trials_per_cell=4), 5)
+    assert [s for s in more if s.index < 3] == first
+
+
+def test_configuration_identity_ignores_input_locations_only():
+    assert _config().identity() == _config(manifest="other.json", archive_root="/x").identity()
+    assert _config().identity() != _config(seed=2).identity()
+    with pytest.raises(ValueError):
+        _config(split="selection")
+    assert _config(split="completeness_substrate").split == "completeness_substrate"
+
+
+def _write_host(path: Path, seed: int) -> str:
+    rng = np.random.default_rng(seed)
+    time = np.arange(1000.0, 1010.0, 10.0 / 1440.0)
+    flux = 2000.0 * (1 + rng.normal(0, 3e-4, time.size))
+    columns = [
+        fits.Column(name="TIME", format="D", array=time),
+        fits.Column(name="PDCSAP_FLUX", format="D", array=flux),
+        fits.Column(name="PDCSAP_FLUX_ERR", format="D", array=np.full(time.size, 0.6)),
+        fits.Column(name="QUALITY", format="K", array=np.zeros(time.size, dtype=np.int64)),
+        fits.Column(name="CADENCENO", format="K", array=np.arange(time.size, dtype=np.int64)),
+        fits.Column(name="MOM_CENTR1", format="D", array=np.zeros(time.size)),
+        fits.Column(name="MOM_CENTR2", format="D", array=np.zeros(time.size)),
+    ]
+    table = fits.BinTableHDU.from_columns(columns)
+    table.header.update({"TIMESYS": "TDB", "BJDREFI": 2457000, "CROWDSAP": 0.99,
+                         "INT_TIME": 7.2, "NUM_FRM": 75})
+    primary = fits.PrimaryHDU()
+    primary.header.update({"TICID": 100 + seed, "SECTOR": 1, "MISSION": "TESS", "CREATOR": "test",
+                           "RADIUS": 1.0, "LOGG": 4.44, "TEFF": 5800.0})
+    fits.HDUList([primary, table]).writeto(path)
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _miniature(tmp_path: Path) -> Path:
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    products = []
+    for seed in range(3):
+        name = f"host{seed}.fits"
+        products.append({
+            "product_id": f"p{seed}", "relative_path": name, "source_group_id": f"tic-{seed}",
+            "split": "train" if seed < 2 else "selection",
+            "expected_sha256": _write_host(archive / name, seed),
+        })
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"products": products}))
+    config = tmp_path / "completeness.toml"
+    config.write_text(f"""
+seed = 7
+[grid]
+period_min_days = 1.0
+period_max_days = 3.0
+period_bins = 1
+radius_min_rearth = 6.0
+radius_max_rearth = 12.0
+radius_bins = 2
+trials_per_cell = 2
+[injection]
+max_impact_parameter = 0.5
+limb_darkening = [0.38, 0.21]
+[substrate]
+manifest = "{manifest}"
+archive_root = "{archive}"
+split = "train"
+size = 2
+[analysis]
+max_candidates = 2
+snr_threshold = 7.0
+screen_snr_threshold = 5.0
+device = "cpu"
+""")
+    return config
+
+
+def test_miniature_map_is_reproducible_resumable_and_recovers_large_planets(tmp_path):
+    config_path = _miniature(tmp_path)
+    first = run_completeness(config_path, tmp_path / "a", workers=1)
+    second = run_completeness(config_path, tmp_path / "b", workers=2)
+    assert (tmp_path / "a" / "completeness.json").read_bytes() == \
+        (tmp_path / "b" / "completeness.json").read_bytes()
+    assert first == second
+    assert first["complete"] and first["trials"] == 4 and first["failures"] == 0
+    assert first["counted"] + first["excluded"] == 4
+    # Selection-partition products never enter the substrate.
+    substrate = json.loads((tmp_path / "a" / "substrate.json").read_text())
+    assert {h["host_id"] for h in substrate["hosts"]} == {"tic-0", "tic-1"}
+    # 6-12 Earth radii around a Sun-like star at 300 ppm noise: SNR in the hundreds.
+    assert first["recovered"] == 4
+    assert all(c["wilson95"][0] > 0.3 for c in first["cells"])
+    for name in ("completeness.png", "recovery_vs_snr.png", "trials.parquet"):
+        assert (tmp_path / "a" / name).stat().st_size > 0
+    # Resuming a complete run adds nothing and reproduces the summary.
+    again = run_completeness(config_path, tmp_path / "a", workers=1)
+    assert again == first
+    lines = sum(len(p.read_text().splitlines()) for p in (tmp_path / "a" / "trials").glob("*"))
+    assert lines == 4
+
+
+def test_config_file_in_repository_loads():
+    config = load_config(Path(__file__).resolve().parent.parent / "configs" /
+                         "completeness.v1.toml")
+    assert len(config.period_edges_days) == 9 and len(config.radius_edges_rearth) == 9
+    assert config.analysis_settings.bls_duration_policy == "physical"
+    assert config.trials_per_cell >= 50
