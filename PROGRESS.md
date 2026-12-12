@@ -1209,3 +1209,63 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   more transit-like examples (the 71% detection non-match) or new input views (a global
   phase-folded view, to see secondary eclipses), not more tuning. Ensemble weights (5 seeds,
   ~2 MB each) are stored with the training results, outside Git.
+
+### Multi-view CNN and hybrid forest, with a frozen held-out test (2026-12-12)
+
+- Request: a larger CNN that sees transit shape, depth and the other vetting evidence, then a
+  real-data test of performance and reliability. Code: `classification/multiview.py` (views),
+  `classification/multiview_model.py` (network), `evaluation/multiview_extraction.py` and
+  `scripts/extract_multiview_cache.py` (cache), `scripts/train_multiview_cnn.py` (cv/oof/final),
+  `scripts/train_vetting_forest.py`, `scripts/evaluate_vetting_models.py`,
+  `scripts/stress_test_multiview.py`. Tests: `tests/test_multiview.py`.
+- Inputs per matched candidate: global orbit (1,024 bins), local event (256, +-4 durations),
+  odd and even events (Siamese branch, parity-swap invariant), the deepest secondary dip,
+  the centroid around the event, each flux view in a depth gauge (primary = -1) and a noise gauge
+  (per-cadence sigma), plus 18 measured scalars: depth, period, duration, duty cycle, detection
+  SNR, events, odd/even z, secondary depth ratio/SNR/phase, centroid shift z, and header R*, Teff,
+  log g, implied companion radius and ln(rho_transit / rho_TIC). No catalogue field or ephemeris.
+- Two findings in the frozen detection stage: (1) the global BLS duration grid stops at
+  0.25 x 0.3 d = 1.8 h, and 3,024 of the 3,940 matched candidates sit at that cap, so the
+  duration is re-measured as the SNR-optimal box at the detected period (median 2.4 h);
+  (2) sectors years apart cannot be phase-connected with a one-sector period (the cycle count is
+  ambiguous), so each extra sector is aligned independently (box search in phase at the detected
+  period, accepted at SNR >= 7 and depth ratio within 3x). The frozen candidates were reproduced
+  exactly (period agreement 1e-6) before views were built.
+- Extraction on the laptop (7 workers, 1.5 h): 3,939 of 3,940 matched groups (one failure, too
+  few in-event cadences, train partition); 7,405 extra sectors aligned, 1,416 rejected. Cache
+  schema `multiview_candidate_views_v1`, sha256 b6f892ea…, outside Git.
+- Cross-validation inside the train partition only (5-fold, 3,161 stars, 680 transit-like):
+  measured-scalar forest 0.958 (signal scalars 0.939, stellar 0.909, raw Teff/log g/R* 0.662);
+  multi-view CNN 0.961 (3-seed ensemble 0.966); local view alone 0.924; local + scalars 0.964;
+  each single-branch removal within +-0.01 of the full model (seed noise ~0.005), so no single
+  view is indispensable once the scalars are present. Hybrid forest (scalars + the CNN's
+  out-of-fold log-odds) 0.970, log-loss 0.065. Raw out-of-fold embeddings are unusable as forest
+  features (0.49): each fold's network has its own embedding coordinates.
+- Held-out test (selection + calibration, 778 stars, 52 transit-like), protocol and model list
+  frozen before scoring (`heldout_protocol.md` with the results, outside Git):
+
+  | model | macro-F1 [95%] | transit recall | transit precision | log-loss |
+  |---|---|---|---|---|
+  | tuned single-window CNN (reference) | 0.927 [0.892, 0.960] | 48/52 | 48/59 | 0.048 |
+  | multi-view CNN | 0.940 [0.905, 0.971] | 48/52 | 48/56 | 0.044 |
+  | multi-view, local + scalars | 0.956 [0.927, 0.980] | 50/52 | 50/57 | 0.046 |
+  | multi-view, detection sector only | 0.937 [0.904, 0.966] | 49/52 | 49/59 | 0.047 |
+  | multi-view, local only | 0.883 [0.842, 0.923] | 45/52 | 45/63 | 0.073 |
+  | measured-scalar forest | 0.946 [0.915, 0.975] | 49/52 | 49/57 | 0.055 |
+  | **hybrid forest (primary)** | **0.955 [0.925, 0.980]** | 49/52 | 49/55 | **0.041** |
+
+  Hybrid vs reference: 11 stars fixed, 5 broken, McNemar p = 0.21, delta-F1 +0.028
+  [-0.009, +0.063]. The direction agrees with cross-validation, but 52 transits cannot resolve
+  it. Temperature fitted on calibration, ECE on selection after scaling 0.011–0.018 for all.
+- Stress tests of the multi-view CNN on the held-out stars: ephemeris shifts up to 8/256 of the
+  local window change <0.4% of classes; doubled noise in the noise gauge 0.5%; time reversal
+  without averaging agrees on 99.5%. Missing stellar parameters cut transit recall from 48/52 to
+  36/52: the TIC parameters are missing for 20.6% of eclipse-like but 3.0% of transit-like
+  stars, so missingness is a catalogue-selection shortcut the model learned. Dropping the
+  missing flag from the hybrid changes CV by -0.002 (post hoc). Centroids were never missing in
+  training, so that test (0.912) is out of distribution.
+- Of the hybrid's 9 held-out errors, 6 are eclipse-like labels with flat-bottomed, planet-sized
+  (6–19 R_earth), secondary-free, odd/even-consistent signals: catalogue-proxy label noise or
+  genuinely ambiguous low-mass companions, which a light curve alone cannot separate.
+- Limitations: catalogue-proxy labels; 52 held-out transits; only matched candidates (28.5% of
+  transit-like sources matched); the spent 631-source holdout was not reopened.

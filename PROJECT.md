@@ -141,6 +141,13 @@ tabular baseline on exactly the same matched development candidates before CNN f
 a two-class research artifact only; it does not train `stellar_variability` or `other_artifact`,
 change the application taxonomy, or integrate with the desktop. Catalog/event labels and candidate
 matches remain proxy evidence, not independent morphology truth.
+User-requested multi-view extension (2026-12-12): a research-only binary multi-view CNN (global,
+local, odd/even, secondary and centroid views plus measured and header stellar scalars) and a
+hybrid random forest on those scalars and the CNN's out-of-fold log-odds, trained on the same
+frozen matched development candidates, with the box duration re-measured and extra sectors
+aligned per sector. It keeps the two-class taxonomy, the partitions and the proxy-label policy,
+is not integrated into the desktop, and was evaluated once on the development held-out stars
+under a protocol frozen before scoring; the spent holdout was not reopened.
 After the model and selection procedure were frozen, the user requested the one-time final evaluation
 on this experiment's 631-source holdout. The holdout is now opened and spent. The final report is
 `.transiteye-workspace/models/labeled_candidate_sequence_v1/holdout_evaluation.json`; 364 sources
