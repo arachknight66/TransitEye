@@ -292,6 +292,36 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
 
 ## In Progress
 
+- [x] Completeness plan Phase 1: search correctness and a single search entry point
+  (2026-12-12; PLAN, "Completeness map and detection tool").
+  - `detection/search.py` holds the blind search (`blind_search`) and the characterisation pass
+    (`characterisation_pass`); `analyze_light_curve` now calls them. On a two-planet synthetic
+    light curve with three candidates the service output (every candidate field) is byte-identical
+    to main before the refactor.
+  - Known catalogue transits (`known_events`, CLI `--known-ephemeris EPOCH,PERIOD,HOURS`) are
+    added to the pass-2 trend mask only. A test shows the blind-search candidates are unchanged
+    and the pass-2 mask is a strict superset.
+  - `evaluation/physical_injection.py` injects planets in physical units: k from Rp and the TIC
+    radius, a/R* from host density by Kepler's third law, cos i = b/(a/R*), quadratic
+    limb-darkened batman model integrated over the product exposure, multiplied into the delivered
+    flux before preparation. Tests: solar density 1.41 g/cm3, a/R* = 215 at 1 yr, T14 equals the
+    Seager & Mallen-Ornelas expression, mid-transit depth matches k^2 I(mu)/<I> within 2% at
+    b = 0 and 0.5, exposure smearing conserves transit area within 1%. Limb-darkening coefficients
+    are an explicit input; a verified TESS-band table is a Phase 2 task.
+  - Ledger A on 30 real train-partition hosts (deterministic sample, SHA-verified, list in
+    `manifests/ledger_a_real_hosts.v1.json`; catalogue labels 16 transit-like and 14
+    eclipse-like, not used by the measurement), periods 3/8/15 d, durations 1–13 h, two epochs, 1000 ppm, default settings: median
+    measurement retention 0.999–1.000 at every duration; 5th percentile 0.966–0.980 overall,
+    0.940–0.964 on the active half (trend scatter above 614 ppm). The gate (median >= 0.95,
+    p5 >= 0.85) passes. Search-view retention (the flux the blind search sees) falls from 0.97 at
+    1 h to 0.73 at 8 h and 0.56 at 13 h: long transits lose about half their depth to the band
+    detrender before the search. The completeness map will measure this cost directly.
+    Result: `/mnt/project-files/transiteye-completeness/phase1/ledger_a_real_hosts.json`
+    (sha256 588a113d…).
+  - Open finding for Phase 2: on the synthetic identity test the third candidate reported a
+    39.7 h duration at P = 6.45 d, above the 12 h search maximum. The pass-2 re-search duration
+    limit must be checked before the completeness run.
+
 - [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
 
 - [x] Cross-matched Gaia DR2 Cepheid, RR Lyrae and rotational modulation periods against TESS-SVC. Of 34 local verified files with agreement, five were excluded by the prior-source screen. On the remaining 29, a blind Lomb–Scargle search recovered the Gaia period within 1% (14 Cepheids, eight RR Lyrae, seven rotation candidates). All 29 original FITS were reacquired and checksum-verified on Colab. These are period-corroborated review records, pending candidate-level matching for the four-class experiment.
