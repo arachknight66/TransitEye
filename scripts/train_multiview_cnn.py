@@ -90,7 +90,11 @@ DEVICE = torch.device("cpu")
 
 
 def train_predict(cfg: dict[str, Any], inputs: dict[str, np.ndarray], labels: np.ndarray, train: np.ndarray,
-                  test: np.ndarray, seed: int) -> tuple[np.ndarray, MultiViewCNN]:
+                  test: np.ndarray, seed: int) -> tuple[np.ndarray, np.ndarray, MultiViewCNN]:
+    """Train on ``train`` rows; return test probabilities, test fusion embeddings and the model.
+
+    With time reversal on, probabilities and embeddings average the input and its reversal.
+    """
     torch.manual_seed(seed)
     np.random.seed(seed)
     random.seed(seed)
@@ -127,10 +131,13 @@ def train_predict(cfg: dict[str, Any], inputs: dict[str, np.ndarray], labels: np
     x_test["scalars"] = torch.from_numpy(scaled_test)
     x_test = {name: value.to(DEVICE) for name, value in x_test.items()}
     with torch.no_grad():
-        probabilities = model(x_test).softmax(1)
+        embedding = model.embed(x_test)
+        probabilities = model.head(embedding).softmax(1)
         if cfg["flip"]:
-            probabilities = 0.5 * (probabilities + model(reverse_time(x_test)).softmax(1))
-    return probabilities.cpu().numpy(), model.cpu()
+            reversed_embedding = model.embed(reverse_time(x_test))
+            probabilities = 0.5 * (probabilities + model.head(reversed_embedding).softmax(1))
+            embedding = 0.5 * (embedding + reversed_embedding)
+    return probabilities.cpu().numpy(), embedding.cpu().numpy(), model.cpu()
 
 
 def scores(labels: np.ndarray, probabilities: np.ndarray) -> dict[str, float]:
@@ -145,7 +152,7 @@ def scores(labels: np.ndarray, probabilities: np.ndarray) -> dict[str, float]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("mode", choices=["cv", "final"])
+    parser.add_argument("mode", choices=["cv", "final", "oof"])
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--configs", nargs="*", default=None, help="names from configurations()")
@@ -179,6 +186,27 @@ def main() -> None:
                                           **scores(y, probabilities), seconds=time.time() - started)) + "\n")
                 log.flush()
         return
+    if args.mode == "oof":
+        # Out-of-fold fusion embeddings and probabilities on the train partition (same folds as
+        # cv), plus held-out embeddings from a model trained on the whole train partition, for
+        # the hybrid random forest. One seed per configuration.
+        args.out.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            cfg = available[name]
+            inputs, labels, split, groups = load(args.cache, cfg["mode"])
+            rows, held = np.flatnonzero(split == "train"), np.flatnonzero(split != "train")
+            y = labels[rows]
+            oof_p, oof_e = np.zeros((rows.size, 2)), None
+            for fold, (tr, te) in enumerate(StratifiedKFold(args.folds, shuffle=True, random_state=0).split(rows, y)):
+                p, e, _ = train_predict(cfg, inputs, labels, rows[tr], rows[te], fold)
+                oof_e = np.zeros((rows.size, e.shape[1]), dtype=np.float32) if oof_e is None else oof_e
+                oof_p[te], oof_e[te] = p, e
+            held_p, held_e, _ = train_predict(cfg, inputs, labels, rows, held, 1000)
+            np.savez_compressed(args.out / f"{name}_embeddings.npz", train_rows=rows, held_rows=held,
+                                source_group_id=groups, split=split, label=labels,
+                                oof_probabilities=oof_p, oof_embeddings=oof_e,
+                                held_probabilities=held_p, held_embeddings=held_e)
+        return
     args.out.mkdir(parents=True, exist_ok=True)
     held_probabilities: dict[str, np.ndarray] = {}
     for name in names:
@@ -187,7 +215,7 @@ def main() -> None:
         train, held = np.flatnonzero(split == "train"), np.flatnonzero(split != "train")
         runs = []
         for seed in range(args.seeds):
-            probabilities, model = train_predict(cfg, inputs, labels, train, held, 1000 + seed)
+            probabilities, _, model = train_predict(cfg, inputs, labels, train, held, 1000 + seed)
             runs.append(probabilities)
             torch.save(model.state_dict(), args.out / f"{name}_seed{seed}.pt")
         held_probabilities[name] = np.stack(runs)
