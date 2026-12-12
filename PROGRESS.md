@@ -318,9 +318,13 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     detrender before the search. The completeness map will measure this cost directly.
     Result: `/mnt/project-files/transiteye-completeness/phase1/ledger_a_real_hosts.json`
     (sha256 588a113d…).
-  - Open finding for Phase 2: on the synthetic identity test the third candidate reported a
-    39.7 h duration at P = 6.45 d, above the 12 h search maximum. The pass-2 re-search duration
-    limit must be checked before the completeness run.
+  - Duration ceilings: the pass-2 local re-search could widen a candidate's duration to 3x its
+    blind-search value, beyond the search's own 12 h maximum; it is now bounded by
+    `bls_max_duration_hours` (test added; astropy's fast BLS quantises durations by about 1%).
+    Open for Phase 4: the trapezoid fit's duration bound is also 3x the search duration. On the
+    synthetic identity test a spurious third candidate (P = 6.45 d, SNR 15.6, residual of the
+    injected sinusoid) was fitted at 36–40 h, at that bound. Fits that end on a bound must be
+    flagged; the MCMC stage will replace this path.
 
 - [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
 
