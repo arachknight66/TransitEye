@@ -8,6 +8,128 @@ This is the authoritative five-phase implementation sequence. Work within a phas
 unless a task explicitly states otherwise. A phase is complete only after its verification gate
 passes and `PROGRESS.md` records the evidence.
 
+## Completeness map and detection tool (approved 2026-12-12)
+
+User request (2026-12-12): turn TransitEye into a tool that can be used to search TESS light curves
+for transiting planets, with a measured answer to "what can the detector see?". The deliverable is a
+completeness map, the probability of recovering a planet as a function of period and radius,
+which regenerates from one command, and a known-planet audit in which every confirmed planet in the
+sample is either recovered or has its miss explained. Classifier work is frozen: no new model
+families, no retraining, no new held-out tests of classifiers. Candidates remain candidates; no
+output may imply that a detection confirms a planet.
+
+Shared definitions, fixed before any phase runs:
+
+- **Search under test.** The blind search that `analyze_light_curve` runs with default
+  `AnalysisSettings` (biweight v1, physical duration grid, robust out-of-transit SNR). Frozen
+  protocols keep their legacy pins; no completeness or audit code may inherit them.
+- **Recovered.** A candidate with SNR at or above the service threshold whose period matches the
+  injected (or catalogue) period within 1%, or an alias in {1/3, 1/2, 2, 3} within 1%, and whose epoch
+  lies within half a transit duration of an injected transit (after folding at the injected
+  period). Alias recoveries are counted and reported separately.
+- **Binomial uncertainty.** Wilson score intervals at 68% and 95% for every recovery fraction.
+- **Substrate.** Real TESS light curves of development *train*-partition stars with TIC radius,
+  mass or log g, and Teff. The selection, calibration and spent 631-source partitions are not used.
+- **Determinism.** Every random draw is seeded from (config seed, host id, cell, trial index).
+
+### Phase 1 — Search correctness and a single search entry point
+
+Goal: the map must measure the detector the tool actually runs, not a frozen variant of it.
+
+- [x] Extract the blind-search stage of `analyze_light_curve` (prepare → pass-1 detrend → physical
+  BLS with per-band detrending → candidate list) into one public function,
+  `transiteye.detection.search.blind_search`, and make the service call it. The completeness,
+  audit and comparison code call the same function.
+- [x] Add known-transit masking for characterisation: catalogue events passed to the service are
+  added to the pass-2 detrending mask only. The blind search never sees them.
+- [x] Add exposure-integrated, limb-darkened (batman, quadratic) transit injection in physical
+  units: planet radius, impact parameter and host density give depth and duration, and injection
+  happens on the light curve before preparation and detrending.
+- [x] Run Ledger A (depth transfer function) with the physical grid on real quiet and active hosts
+  from the local archive.
+- Done when: (a) the service produces bit-identical candidates before and after the refactor on
+  fixtures; (b) a test proves known-event masking leaves the search output unchanged and only alters
+  pass-2 flux; (c) injected batman transits recover the injected depth and T14 within 2% on noiseless
+  substrate and match the analytic depth k² times the limb-darkening factor; (d) Ledger A median
+  measurement retention ≥ 0.95 and 5th percentile ≥ 0.85 for durations up to 13 h on real hosts.
+- Verification: unit tests for (a)–(c) in CI; Ledger A result JSON recorded in PROGRESS with
+  host list and hashes.
+- Gate passed 2026-12-12 (PROGRESS, "Completeness plan Phase 1").
+
+### Phase 2 — Injection-recovery engine and the completeness map
+
+Goal: P(recovered | period, radius) with honest binomial errors, from one command.
+
+- [ ] `transiteye completeness --config configs/completeness.v1.toml --out <dir>`: grid of
+  log-spaced cells (default 8 periods over 0.5–30 d × 8 radii over 0.5–16 R⊕); in each cell draw
+  period and radius log-uniformly, impact parameter uniformly in [0, 0.9] and epoch uniformly; set
+  a/R* from the host's TIC density and Kepler's third law; inject before detrending; run
+  `blind_search`; record every trial (inputs, expected SNR, all candidates, match outcome).
+- [ ] Resumable per-trial checkpoints, a config hash and an input manifest hash in every output;
+  parallel workers on CPU, CUDA when available.
+- [ ] Outputs: `trials.parquet`, `completeness.json` (cell counts, fractions, Wilson intervals),
+  `completeness.png` heatmap with per-cell counts, and `recovery_vs_snr.png`.
+- Done when: (a) rerunning the command with the same config reproduces `completeness.json`
+  byte-for-byte; (b) recovery versus *expected* SNR rises monotonically and crosses 50% within
+  ±1.5 of the detection threshold (physics check that the search behaves like a matched filter);
+  (c) recovery is ≥ 0.95 in every cell where the median expected SNR exceeds 20 and at least two
+  transits fall in valid data; (d) every cell has ≥ 50 trials, so 95% Wilson half-widths are ≤ 0.14.
+- Verification: a white-noise synthetic substrate test (analytic expectation), the reproducibility
+  test in CI on a two-cell miniature grid, and the full map on the laptop, recorded in PROGRESS.
+
+### Phase 3 — Known-planet audit
+
+Goal: every confirmed planet in the sample is recovered, or its miss has a measured reason.
+
+- [ ] Run `blind_search` on each confirmed-planet host in the local archive (catalogue ephemerides
+  are used only for scoring, never as search input).
+- [ ] One row per planet: recovered (direct or alias) or missed, with the first applicable reason
+  from a fixed ladder: fewer than two transits in valid cadences; period outside the searched
+  range; expected SNR below threshold; transit depth removed by detrending (measured retention <
+  0.5); outranked by a stronger signal in the same light curve (found when that signal is masked);
+  unexplained.
+- [ ] Cross-check against the map: the sum of map probabilities at each planet's (P, Rp) must agree
+  with the recovered count within its Poisson-binomial 95% interval.
+- Done when: zero "unexplained" rows remain, or each one is investigated and documented; the map
+  calibration check passes; `transiteye audit-known-planets` regenerates the table.
+- Verification: the table and the calibration check in PROGRESS; tests for every ladder rung on
+  constructed light curves.
+
+### Phase 4 — Physical characterisation with MCMC
+
+Goal: posteriors for each candidate, with a convergence check that cannot be skipped.
+
+- [ ] Add `emcee` and a batman likelihood: T0, P, Rp/R*, b, ρ*, Kipping q1 and q2, a jitter term;
+  supersampled over the product's exposure; detrended flux with known events masked (Phase 1).
+- [ ] Compute the integrated autocorrelation time τ for every parameter; require chain length
+  ≥ 50 τ_max after burn-in (burn-in = 5 τ_max) and a stable τ estimate, otherwise extend the chain
+  up to a cap and then flag the fit "unconverged".
+- [ ] Optional: a celerite2 GP noise model for variable hosts, selected by a pre-declared
+  variability statistic, compared with the biweight path on injections.
+- Done when: (a) on injections the 68% and 95% credible intervals cover the truth at nominal rates
+  (Wilson intervals include 0.68 and 0.95) for P, T0, Rp/R*, b and ρ*; (b) on recovered known
+  planets, pulls against archive values have median |pull| < 1 and no unconverged fit is reported as
+  converged.
+- Verification: simulation-based coverage test (small version in CI); known-planet comparison
+  table in PROGRESS.
+
+### Phase 5 — Comparisons and the end-to-end tool
+
+Goal: one command from a TIC to a vetted, characterised, inspectable candidate report.
+
+- [ ] `transiteye detect TIC <id>`: fetch verified products, blind search, vetting (odd/even,
+  secondary, centroid, density), MCMC fit, and a self-contained HTML report with the vetting plots
+  and the completeness at the candidate's period and radius. The report states that candidates are
+  not confirmed planets.
+- [ ] Transit Least Squares as an optional search back end, compared with BLS on the identical
+  Phase 2 injections (same seeds and hosts): a second map and a per-cell difference with paired
+  binomial tests.
+- [ ] Release gate: all phase gates pass, full test suite and CI pass, `make`-style one-command
+  regeneration of the map, audit and comparison documented in README.
+- Done when: the end-to-end command runs on at least five known planets and five eclipsing binaries
+  from the local archive and produces correct reports; the TLS comparison is recorded.
+- Verification: an end-to-end smoke test on a fixture in CI; the ten-target run in PROGRESS.
+
 ## Working-product remediation (approved 2026-11-01)
 
 ## TIC/KIC lookup extension (approved 2026-11-17)
