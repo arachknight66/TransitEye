@@ -44,3 +44,15 @@ def test_transform_before_fit_and_bad_input_are_refused() -> None:
         CandidateSequenceEmbedder().transform(x)
     with pytest.raises(ValueError):
         CandidateSequenceEmbedder().fit(x[:, 0, :], y)
+
+
+def test_cnn_defaults_keep_the_frozen_v1_architecture_and_options_change_depth() -> None:
+    from transiteye.classification.sequence_model import CandidateSequenceCNN
+
+    v1 = CandidateSequenceCNN(class_count=2)
+    assert sum(p.numel() for p in v1.parameters()) == 324_130
+    deeper = CandidateSequenceCNN(class_count=2, width=32, extra_blocks=1)
+    assert deeper(torch.zeros(4, 3, 256)).shape == (4, 2)
+    assert set(v1.state_dict()) < set(deeper.state_dict())
+    with pytest.raises(ValueError):
+        CandidateSequenceCNN(class_count=2, width=20)

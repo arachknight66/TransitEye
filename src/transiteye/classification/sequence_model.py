@@ -128,26 +128,44 @@ class CandidateSequenceCNN(nn.Module):
     target identity, catalog fields, and dataset split are not model inputs.
     """
 
-    def __init__(self, class_count: int = 4, dropout: float = 0.25) -> None:
+    def __init__(
+        self,
+        class_count: int = 4,
+        dropout: float = 0.25,
+        width: int = 32,
+        extra_blocks: int = 0,
+        head_width: int = 128,
+    ) -> None:
+        """``width``, ``extra_blocks`` and ``head_width`` default to the frozen v1 architecture.
+
+        ``extra_blocks`` appends stride-1 residual blocks at the deepest resolution, which widens
+        the receptive field over ingress and egress without changing the pooled output size.
+        """
         super().__init__()
         if class_count < 2:
             raise ValueError("class_count must be at least two.")
         if not 0.0 <= dropout < 1.0:
             raise ValueError("dropout must be in [0, 1).")
+        if width < 8 or width % 8 or extra_blocks < 0 or head_width < 2:
+            raise ValueError("width must be a positive multiple of 8; extra_blocks must be >= 0.")
         self.input_channels = 3
-        self.encoder = nn.Sequential(
-            nn.Conv1d(3, 32, kernel_size=9, padding=4, bias=False),
-            nn.GroupNorm(8, 32),
+        layers: list[nn.Module] = [
+            nn.Conv1d(3, width, kernel_size=9, padding=4, bias=False),
+            nn.GroupNorm(8, width),
             nn.GELU(),
-            _ResidualBlock(32, 32, stride=1, kernel_size=7),
-            _ResidualBlock(32, 64, stride=2, kernel_size=7),
-            _ResidualBlock(64, 128, stride=2, kernel_size=5),
-        )
+            _ResidualBlock(width, width, stride=1, kernel_size=7),
+            _ResidualBlock(width, 2 * width, stride=2, kernel_size=7),
+            _ResidualBlock(2 * width, 4 * width, stride=2, kernel_size=5),
+        ]
+        layers += [
+            _ResidualBlock(4 * width, 4 * width, stride=1, kernel_size=5) for _ in range(extra_blocks)
+        ]
+        self.encoder = nn.Sequential(*layers)
         self.classifier = nn.Sequential(
-            nn.Linear(128 * 8, 128),
+            nn.Linear(4 * width * 8, head_width),
             nn.GELU(),
             nn.Dropout(dropout),
-            nn.Linear(128, class_count),
+            nn.Linear(head_width, class_count),
         )
 
     def forward(self, values: Tensor) -> Tensor:

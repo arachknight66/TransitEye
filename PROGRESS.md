@@ -1173,3 +1173,39 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - Caveats: detection scalars may partly encode catalogue provenance (the EB and planet catalogues
   sample different periods), so their 0.83 is not purely morphology; macro-F1 at the default
   threshold compares operating points as well as discrimination.
+
+### CNN hyperparameter search (2026-12-12)
+
+- Protocol, fixed before the search: configurations are scored only by stratified k-fold CV inside
+  the train partition (3,162 matched stars, one row per TIC); selection and calibration (778
+  stars, 52 transit-like) stay unread until one finalist is chosen. Tools:
+  `scripts/tune_candidate_sequence_cnn.py` (search/final) and
+  `scripts/compare_candidate_sequence_cnns.py`. `CandidateSequenceCNN` gained `width`,
+  `extra_blocks` and `head_width`; the defaults are the frozen v1 network (v1 weights load).
+- Stage 1 (19 random configurations, 3-fold, one seed): v1 recipe 0.902 macro-F1; the best
+  cluster 0.933–0.935, all with a cosine schedule and mostly time-reversal augmentation and weak
+  or no class reweighting. Stage 2 (5-fold, two seeds): v1 recipe 0.907 (log-loss 0.184); chosen
+  `TUNED_V2` 0.935 (0.123): one extra residual block, batch 64, 20 epochs with one-epoch warm-up
+  and cosine decay, no class weights, time reversal (train and test), N(0, 0.1 MAD) noise.
+  Ablations of it: without time reversal 0.929, without cosine 0.932, with sqrt class weights
+  0.938 (seen after the choice was fixed; within noise). A wider net (48, dropout 0.4, strong
+  weight decay, label smoothing) tied at 0.936 with worse log-loss.
+- Held-out comparison, 5-seed ensembles trained on the full train partition:
+
+  | model | calibration (22 T / 370 EB) | pooled 778 | transit recall | transit precision |
+  |---|---|---|---|---|
+  | v1 recipe, fixed 20 epochs | 0.861 | 0.861 [0.815, 0.903] | 50/52 | 50/82 |
+  | Colab v1 (epoch picked on selection) | 0.901 | 0.925 [0.884, 0.960] | 43/52 | 43/48 |
+  | tuned v2 ensemble | **0.925** | **0.927 [0.887, 0.961]** | 48/52 | 48/59 |
+
+  Recipe against recipe the improvement is clear: 21 stars fixed vs 2 broken, exact McNemar
+  p = 7e-5, paired-bootstrap ΔF1 +0.066 [0.031, 0.102]. Against the Colab v1 checkpoint the
+  pooled difference is not resolvable (+0.001 [−0.037, +0.041], 7 vs 8 discordant), because
+  v1's pooled score includes the selection stars on which its epoch was chosen; on the
+  calibration stars, which neither model saw, v2 recovers 18/22 transits against 15/22. Both are
+  well calibrated after temperature scaling (selection ECE 0.010).
+- Conclusion: v2 is the better recipe and removes the dependence on a lucky epoch, but the
+  52 held-out transits cannot resolve differences below ~0.04 in macro-F1; further gains need
+  more transit-like examples (the 71% detection non-match) or new input views (a global
+  phase-folded view, to see secondary eclipses), not more tuning. Ensemble weights (5 seeds,
+  ~2 MB each) are stored with the training results, outside Git.
