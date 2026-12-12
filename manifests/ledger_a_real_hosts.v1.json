@@ -1,0 +1,242 @@
+[
+ {
+  "product_id": "tess2018319095959-s0005-0000000260370454-0125-s_lc",
+  "relative_path": "fits/22/221b3f2837ab2ad5bc75d52faa21c293716bbcf8a2bccfac91026c8070e62949.fits",
+  "expected_sha256": "221b3f2837ab2ad5bc75d52faa21c293716bbcf8a2bccfac91026c8070e62949",
+  "source_group_id": "tic-260370454",
+  "label": "eclipse_like",
+  "sector": 5
+ },
+ {
+  "product_id": "tess2023069172124-s0063-0000000219187649-0255-s_lc",
+  "relative_path": "fits/08/08e6344c35efdcdd0e67e088eaf134e0dbfd6ee8d1b06c4193d78731ac8bc95f.fits",
+  "expected_sha256": "08e6344c35efdcdd0e67e088eaf134e0dbfd6ee8d1b06c4193d78731ac8bc95f",
+  "source_group_id": "tic-219187649",
+  "label": "transit_like",
+  "sector": 63
+ },
+ {
+  "product_id": "tess2020160202036-s0026-0000000164554097-0188-s_lc",
+  "relative_path": "fits/f0/f094c9cb5dd9ea2f30084592314e216c2858720478b5e5ae14f16aa1eacc54d3.fits",
+  "expected_sha256": "f094c9cb5dd9ea2f30084592314e216c2858720478b5e5ae14f16aa1eacc54d3",
+  "source_group_id": "tic-164554097",
+  "label": "eclipse_like",
+  "sector": 26
+ },
+ {
+  "product_id": "tess2019279210107-s0017-0000000198241702-0161-s_lc",
+  "relative_path": "fits/20/20aeb51cbc570aff80b650299779f6992145c2f365841b0471267170232622e0.fits",
+  "expected_sha256": "20aeb51cbc570aff80b650299779f6992145c2f365841b0471267170232622e0",
+  "source_group_id": "tic-198241702",
+  "label": "transit_like",
+  "sector": 17
+ },
+ {
+  "product_id": "tess2018349182500-s0006-0000000287328866-0126-s_lc",
+  "relative_path": "fits/42/4246d5df512f8cf78a3d5930544f84d266b5bc72b866633487029fd15c686569.fits",
+  "expected_sha256": "4246d5df512f8cf78a3d5930544f84d266b5bc72b866633487029fd15c686569",
+  "source_group_id": "tic-287328866",
+  "label": "eclipse_like",
+  "sector": 6
+ },
+ {
+  "product_id": "tess2024196212429-s0081-0000000158631683-0276-s_lc",
+  "relative_path": "fits/36/36e30ef17b1b4a68aa63bd3ef0d52c2f2772f2ecd3c3b72f6b1c12f9b2df4445.fits",
+  "expected_sha256": "36e30ef17b1b4a68aa63bd3ef0d52c2f2772f2ecd3c3b72f6b1c12f9b2df4445",
+  "source_group_id": "tic-158631683",
+  "label": "transit_like",
+  "sector": 81
+ },
+ {
+  "product_id": "tess2024030031500-s0075-0000000159721091-0270-s_lc",
+  "relative_path": "fits/0b/0b2285c62cc34afea3be3989ee3bba959e990468a26ab6e13980eb278a11f408.fits",
+  "expected_sha256": "0b2285c62cc34afea3be3989ee3bba959e990468a26ab6e13980eb278a11f408",
+  "source_group_id": "tic-159721091",
+  "label": "transit_like",
+  "sector": 75
+ },
+ {
+  "product_id": "tess2023018032328-s0061-0000000098545929-0250-s_lc",
+  "relative_path": "fits/2e/2e7e1ef1e05c7be3beb58127835e5554137cdab2e21192f2f7f2a34648362155.fits",
+  "expected_sha256": "2e7e1ef1e05c7be3beb58127835e5554137cdab2e21192f2f7f2a34648362155",
+  "source_group_id": "tic-98545929",
+  "label": "transit_like",
+  "sector": 61
+ },
+ {
+  "product_id": "tess2019085135100-s0010-0000000370101325-0140-s_lc",
+  "relative_path": "fits/20/20bb0e32e7e5526a56bfa7f21ef4149856ad230ed3e7c7d44402c039d588af04.fits",
+  "expected_sha256": "20bb0e32e7e5526a56bfa7f21ef4149856ad230ed3e7c7d44402c039d588af04",
+  "source_group_id": "tic-370101325",
+  "label": "eclipse_like",
+  "sector": 10
+ },
+ {
+  "product_id": "tess2020133194932-s0025-0000000359676320-0182-s_lc",
+  "relative_path": "fits/a5/a559b4bb3016750416c59f37c09cf8587bd11756fd783ae1f3b051c6c563190a.fits",
+  "expected_sha256": "a559b4bb3016750416c59f37c09cf8587bd11756fd783ae1f3b051c6c563190a",
+  "source_group_id": "tic-359676320",
+  "label": "eclipse_like",
+  "sector": 25
+ },
+ {
+  "product_id": "tess2022217014003-s0055-0000000158786851-0242-s_lc",
+  "relative_path": "fits/66/66feaafb547655bc8057e88d629e1e7e0dc9e04162e4162e7f75d768f9a79868.fits",
+  "expected_sha256": "66feaafb547655bc8057e88d629e1e7e0dc9e04162e4162e7f75d768f9a79868",
+  "source_group_id": "tic-158786851",
+  "label": "transit_like",
+  "sector": 55
+ },
+ {
+  "product_id": "tess2021310001228-s0045-0000000053210555-0216-s_lc",
+  "relative_path": "fits/f3/f3c9be39b2e625971b7c574248e2aa01b31ca452e4b40f5e3e0e1a3d59ec9884.fits",
+  "expected_sha256": "f3c9be39b2e625971b7c574248e2aa01b31ca452e4b40f5e3e0e1a3d59ec9884",
+  "source_group_id": "tic-53210555",
+  "label": "transit_like",
+  "sector": 45
+ },
+ {
+  "product_id": "tess2024196212429-s0081-0000000123129910-0276-s_lc",
+  "relative_path": "fits/02/028f8b0a37b3733c8117eccbb411af3194ec9af461ddefaca05d0e79f01ef08c.fits",
+  "expected_sha256": "028f8b0a37b3733c8117eccbb411af3194ec9af461ddefaca05d0e79f01ef08c",
+  "source_group_id": "tic-123129910",
+  "label": "transit_like",
+  "sector": 81
+ },
+ {
+  "product_id": "tess2025154050500-s0093-0000000167415965-0290-s_lc",
+  "relative_path": "fits/62/62344dd93d8fc3bd9c4ff8417222d08ce57e48de70623be50c3a1041f7ed9a98.fits",
+  "expected_sha256": "62344dd93d8fc3bd9c4ff8417222d08ce57e48de70623be50c3a1041f7ed9a98",
+  "source_group_id": "tic-167415965",
+  "label": "transit_like",
+  "sector": 93
+ },
+ {
+  "product_id": "tess2019085135100-s0010-0000000309659126-0140-s_lc",
+  "relative_path": "fits/d2/d2725ebf0dda1b8ef08265cc8d7a5695f295d7e08cb790e9716b7dc655166010.fits",
+  "expected_sha256": "d2725ebf0dda1b8ef08265cc8d7a5695f295d7e08cb790e9716b7dc655166010",
+  "source_group_id": "tic-309659126",
+  "label": "eclipse_like",
+  "sector": 10
+ },
+ {
+  "product_id": "tess2020238165205-s0029-0000000183537452-0193-s_lc",
+  "relative_path": "fits/9c/9c8cb1a75db1b50ef94ba821b3f1269d42462591c9abd3de7b751b5c5363568f.fits",
+  "expected_sha256": "9c8cb1a75db1b50ef94ba821b3f1269d42462591c9abd3de7b751b5c5363568f",
+  "source_group_id": "tic-183537452",
+  "label": "transit_like",
+  "sector": 29
+ },
+ {
+  "product_id": "tess2020160202036-s0026-0000000441613385-0188-s_lc",
+  "relative_path": "fits/a3/a3f429a58790381921eff83c1b41ee1baa8754822eb917a7080513862367dcd0.fits",
+  "expected_sha256": "a3f429a58790381921eff83c1b41ee1baa8754822eb917a7080513862367dcd0",
+  "source_group_id": "tic-441613385",
+  "label": "eclipse_like",
+  "sector": 26
+ },
+ {
+  "product_id": "tess2018319095959-s0005-0000000404927661-0125-s_lc",
+  "relative_path": "fits/0d/0dc11b4fe2557f2ec277d610137b93e6257c0a56e5742ecd7517cbd62f400536.fits",
+  "expected_sha256": "0dc11b4fe2557f2ec277d610137b93e6257c0a56e5742ecd7517cbd62f400536",
+  "source_group_id": "tic-404927661",
+  "label": "eclipse_like",
+  "sector": 5
+ },
+ {
+  "product_id": "tess2018349182500-s0006-0000000279569718-0126-s_lc",
+  "relative_path": "fits/74/741ea20c91adb997d85f9343a625d1ffc6beb39cd9fe4ac1a9f1c0561aa4166d.fits",
+  "expected_sha256": "741ea20c91adb997d85f9343a625d1ffc6beb39cd9fe4ac1a9f1c0561aa4166d",
+  "source_group_id": "tic-279569718",
+  "label": "eclipse_like",
+  "sector": 6
+ },
+ {
+  "product_id": "tess2022273165103-s0057-0000000229791084-0245-s_lc",
+  "relative_path": "fits/19/192bfc09a3e8c9f6321fe2825be98b71381df33a9cc4dc8b673586fa6ada0cbc.fits",
+  "expected_sha256": "192bfc09a3e8c9f6321fe2825be98b71381df33a9cc4dc8b673586fa6ada0cbc",
+  "source_group_id": "tic-229791084",
+  "label": "transit_like",
+  "sector": 57
+ },
+ {
+  "product_id": "tess2018292075959-s0004-0000000387463207-0124-s_lc",
+  "relative_path": "fits/7b/7b304de81a87cadbb4c8eeb2071996d0e4e8922c7f1edcc2918d8e16d3074e5f.fits",
+  "expected_sha256": "7b304de81a87cadbb4c8eeb2071996d0e4e8922c7f1edcc2918d8e16d3074e5f",
+  "source_group_id": "tic-387463207",
+  "label": "eclipse_like",
+  "sector": 4
+ },
+ {
+  "product_id": "tess2019253231442-s0016-0000000233602827-0152-s_lc",
+  "relative_path": "fits/1b/1b2b9aa00e0693c2f46294fcaa8a3f6dbb6b7e8ef3fe3e037e0307388aabc94d.fits",
+  "expected_sha256": "1b2b9aa00e0693c2f46294fcaa8a3f6dbb6b7e8ef3fe3e037e0307388aabc94d",
+  "source_group_id": "tic-233602827",
+  "label": "transit_like",
+  "sector": 16
+ },
+ {
+  "product_id": "tess2021065132309-s0036-0000000167554898-0207-s_lc",
+  "relative_path": "fits/fb/fbc5aa86d49d4981b72c1e76c11894ee8f3c1cb27a1b46a52848432c885bd4c3.fits",
+  "expected_sha256": "fbc5aa86d49d4981b72c1e76c11894ee8f3c1cb27a1b46a52848432c885bd4c3",
+  "source_group_id": "tic-167554898",
+  "label": "eclipse_like",
+  "sector": 36
+ },
+ {
+  "product_id": "tess2021204101404-s0041-0000000121327187-0212-s_lc",
+  "relative_path": "fits/cd/cd4d0857754fc48a9a8a8ee6f0224312599bd66e1cc5798e2bd76b5e75303f14.fits",
+  "expected_sha256": "cd4d0857754fc48a9a8a8ee6f0224312599bd66e1cc5798e2bd76b5e75303f14",
+  "source_group_id": "tic-121327187",
+  "label": "transit_like",
+  "sector": 41
+ },
+ {
+  "product_id": "tess2019112060037-s0011-0000000177258700-0143-s_lc",
+  "relative_path": "fits/08/08df19f8cdee7b4f74318cbd2964288a58d8f3f400d4b703b9f399ade6482cc9.fits",
+  "expected_sha256": "08df19f8cdee7b4f74318cbd2964288a58d8f3f400d4b703b9f399ade6482cc9",
+  "source_group_id": "tic-177258700",
+  "label": "eclipse_like",
+  "sector": 11
+ },
+ {
+  "product_id": "tess2022057073128-s0049-0000000356016119-0221-s_lc",
+  "relative_path": "fits/d4/d49b11f2e1779ff9d0b7c4f9d175bcf30490a7b313982f5d3bf3f4f97a441126.fits",
+  "expected_sha256": "d49b11f2e1779ff9d0b7c4f9d175bcf30490a7b313982f5d3bf3f4f97a441126",
+  "source_group_id": "tic-356016119",
+  "label": "transit_like",
+  "sector": 49
+ },
+ {
+  "product_id": "tess2021014023720-s0034-0000000167722708-0204-s_lc",
+  "relative_path": "fits/4a/4a6820367a5757d7d74aa8556483c9f21ef0f8a8c449b71295ecdaed8c1db614.fits",
+  "expected_sha256": "4a6820367a5757d7d74aa8556483c9f21ef0f8a8c449b71295ecdaed8c1db614",
+  "source_group_id": "tic-167722708",
+  "label": "eclipse_like",
+  "sector": 34
+ },
+ {
+  "product_id": "tess2024223182411-s0082-0000000407002705-0278-s_lc",
+  "relative_path": "fits/14/142a0103850fefddb8d6f5fda042719eeef65d3bad99b131821b48485ea6e388.fits",
+  "expected_sha256": "142a0103850fefddb8d6f5fda042719eeef65d3bad99b131821b48485ea6e388",
+  "source_group_id": "tic-407002705",
+  "label": "transit_like",
+  "sector": 82
+ },
+ {
+  "product_id": "tess2020212050318-s0028-0000000231828370-0190-s_lc",
+  "relative_path": "fits/dc/dcca10f88e9f3ba08f3bcda0817bb249bc7e2c6c030678ef68a96631db9db8ab.fits",
+  "expected_sha256": "dcca10f88e9f3ba08f3bcda0817bb249bc7e2c6c030678ef68a96631db9db8ab",
+  "source_group_id": "tic-231828370",
+  "label": "eclipse_like",
+  "sector": 28
+ },
+ {
+  "product_id": "tess2021175071901-s0040-0000000158552426-0211-s_lc",
+  "relative_path": "fits/a0/a012e5edcb7c76fad55bf8de8fb40c3b7c68348cac02dc2457eeba19cfa73b61.fits",
+  "expected_sha256": "a012e5edcb7c76fad55bf8de8fb40c3b7c68348cac02dc2457eeba19cfa73b61",
+  "source_group_id": "tic-158552426",
+  "label": "transit_like",
+  "sector": 40
+ }
+]
