@@ -1,11 +1,13 @@
 """Random forests on measured candidate scalars, alone or with out-of-fold CNN embeddings (hybrid).
 
 * ``cv``: stratified 5-fold cross-validation inside the train partition (the folds of
-  ``train_multiview_cnn.py``). For the hybrid, each train star's CNN embedding comes from a
+  ``train_multiview_cnn.py``). For the hybrid, each train star's CNN log-odds comes from a
   network that never saw that star (``train_multiview_cnn.py oof``), so the forest is fitted on
-  honest embeddings; the forest's own folds reuse those embeddings (standard stacking).
+  honest CNN outputs; the forest's own folds reuse them (standard stacking). Raw embeddings
+  are not used: networks from different folds have unrelated embedding coordinates (a first
+  attempt with them scored 0.49 macro-F1).
 * ``final``: fit on the whole train partition and predict the held-out stars. The hybrid uses
-  the held-out embeddings of the network trained on the whole train partition. Several forest
+  the held-out log-odds of the network trained on the whole train partition. Several forest
   seeds are saved as (seeds, n, 2) for ``evaluate_vetting_models.py``.
 
 The forest settings are fixed in advance (500 trees, sqrt features, leaves of at least two
@@ -46,8 +48,14 @@ def features(cache: Path, mode: str, block: str, embeddings: Path | None) -> tup
         if not (np.array_equal(e["source_group_id"].astype(str), groups) and np.array_equal(e["train_rows"], train)
                 and np.array_equal(e["held_rows"], held)):
             raise SystemExit("Embedding file is not aligned with the cache")
-        x_train = np.hstack([x_train, e["oof_embeddings"]])
-        x_held = np.hstack([x_held, e["held_embeddings"]])
+        # The CNN's eclipse-like log-odds, not its embedding: each out-of-fold network has its
+        # own arbitrary embedding coordinates, so embeddings from different folds are not on a
+        # common axis, while the log-odds mean the same thing for every network.
+        def log_odds(p: np.ndarray) -> np.ndarray:
+            return (np.log(np.clip(p[:, 1], 1e-6, 1)) - np.log(np.clip(p[:, 0], 1e-6, 1)))[:, None]
+
+        x_train = np.hstack([x_train, log_odds(e["oof_probabilities"])])
+        x_held = np.hstack([x_held, log_odds(e["held_probabilities"])])
     return x_train, labels[train], x_held, labels[held], split[held], groups[held]
 
 
