@@ -259,6 +259,15 @@ The product supports individual FITS analysis and resumable processing of archiv
 SPOC and TESS-SPOC light curves. It does not claim planetary confirmation; it ranks and explains
 candidate signals for scientific review.
 
+Completeness extension (user request, 2026-12-12): the product must also report what the detector
+can see. A completeness map gives the probability of recovering a planet as a function of period
+and radius, measured by injecting limb-darkened transits into real light curves before detrending
+and running the same blind search the tool uses. A known-planet audit records every confirmed
+planet in the sample as recovered or missed with a measured reason. Candidate fits use MCMC with an
+autocorrelation-time convergence check. The map, audit and comparisons regenerate from single
+commands. Classifier development is frozen during this extension. See PLAN.md, "Completeness map
+and detection tool".
+
 ## Current repository state
 
 The repository implements the complete five-phase TransitEye scientific backend and PyQt6 desktop workstation:
