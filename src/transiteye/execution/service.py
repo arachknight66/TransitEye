@@ -7,7 +7,7 @@ import logging
 import math
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -27,7 +27,7 @@ from transiteye.characterization.uncertainty import (
 )
 from transiteye.classification.models import ModelBundle, feature_pipeline_mismatch
 from transiteye.config import AppConfig, default_config, ensure_workspace
-from transiteye.detection.peaks import find_candidates, research_candidate
+from transiteye.detection.search import KnownEvent, blind_search, characterisation_pass
 from transiteye.diagnostics.centroid import TESS_PIXEL_SCALE_ARCSEC, centroid_source_offset
 from transiteye.diagnostics.eclipse import (
     max_planet_secondary_depth,
@@ -56,7 +56,6 @@ from transiteye.execution.compute import resolve_device
 from transiteye.features.extractors import extract_features, stellar_temperature
 from transiteye.io.exposure import resolve_exposure
 from transiteye.io.tpf import TargetPixelData, read_target_pixel_fits
-from transiteye.preprocessing.detrend import two_pass_detrend
 from transiteye.preprocessing.representation import prepare_light_curve
 from transiteye.provenance import code_fingerprint
 from transiteye.reporting.bundles import write_result_bundle
@@ -284,11 +283,14 @@ def analyze_light_curve(
     analysis_settings: AnalysisSettings | None = None,
     execution_device: str | None = None,
     fap_table: Any | None = None,
+    known_events: Sequence[KnownEvent] = (),
 ) -> tuple[AnalysisResult, Path]:
     """Execute end-to-end scientific analysis on a delivered light curve.
 
     Produces typed AnalysisResult contract and writes structured result bundle.
     When supplied, analysis_settings takes precedence over the legacy analysis arguments.
+    known_events (epoch, period, duration-hours) are masked from the pass-2 trend only, for
+    characterising targets with known ephemerides; they never enter the blind search.
     """
     cfg = config or default_config()
     ensure_workspace(cfg)
@@ -381,35 +383,9 @@ def analyze_light_curve(
 
     _progress("detrending_pass_1", 25)
 
-    # 2. Pass 1 Detrending
-    dual_p1 = two_pass_detrend(
-        prepared, baseline_window_days=settings.baseline_window_days, device=device,
-        estimator=settings.detrend_estimator,
-    )
-
-    _progress("searching_candidates", 45)
-
-    # 3. Blind BLS and Lomb-Scargle search
-    detection = find_candidates(
-        dual_p1,
-        max_candidates=max_candidates,
-        snr_threshold=snr_threshold,
-        device=device,
-        min_period=settings.bls_min_period_days,
-        max_period=settings.bls_max_period_days,
-        min_duration_hours=settings.bls_min_duration_hours,
-        max_duration_hours=settings.bls_max_duration_hours,
-        num_durations=settings.bls_num_durations,
-        frequency_factor=settings.bls_frequency_factor,
-        duration_policy=settings.bls_duration_policy,
-        num_period_bands=settings.bls_period_bands,
-        stellar_density_gcc=settings.bls_stellar_density_gcc,
-        snr_noise=settings.bls_snr_noise,
-        band_detrender=lambda window: two_pass_detrend(
-            prepared, baseline_window_days=window, device=device,
-            estimator=settings.detrend_estimator,
-        ).detrended_flux,
-    )
+    # 2-3. Pass-1 detrending and the blind BLS and Lomb-Scargle search (shared entry point)
+    search = blind_search(prepared, settings, device=device)
+    dual_p1, detection = search.pass1, search.detection
 
     if not detection.candidates:
         res = AnalysisResult(
@@ -428,30 +404,11 @@ def analyze_light_curve(
 
     _progress("detrending_pass_2", 60)
 
-    # 4. Pass 2 Detrending (masking candidate events)
-    candidate_tuples = tuple(
-        (c.epoch_days or 0.0, c.period_days or 1.0, c.duration_hours or 2.0)
-        for c in detection.candidates
+    # 4. Pass-2 detrending with candidate (and any known catalogue) transits masked from the
+    # trend, then a local re-search of each candidate (physical policy only).
+    dual_final, detection = characterisation_pass(
+        prepared, detection, settings, device=device, known_events=known_events,
     )
-    dual_final = two_pass_detrend(
-        prepared,
-        baseline_window_days=settings.baseline_window_days,
-        candidate_events=candidate_tuples,
-        device=device,
-        estimator=settings.detrend_estimator,
-    )
-
-    # 4b. Re-search each candidate on the transit-masked pass-2 flux (physical policy only;
-    # the historical global policy refined pass-1 parameters directly).
-    if settings.bls_duration_policy == "physical":
-        researched = tuple(
-            research_candidate(
-                cand, dual_final.prepared.time_days, dual_final.detrended_flux,
-                dual_final.prepared.flux_error_normalized, snr_noise=settings.bls_snr_noise,
-            )
-            for cand in detection.candidates
-        )
-        detection = replace(detection, candidates=researched)
 
     _progress("characterizing_and_uncertainty", 75)
 

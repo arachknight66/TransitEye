@@ -279,6 +279,7 @@ def test_failed_physical_fit_is_reported_but_skipped_fit_is_not(monkeypatch, tmp
 def test_failed_candidate_fit_does_not_drop_other_candidates(monkeypatch, tmp_path: Path) -> None:
     from dataclasses import replace
 
+    from transiteye.detection import search as search_module
     from transiteye.execution import service
 
     t = np.linspace(0.0, 10.0, 2000)
@@ -288,7 +289,7 @@ def test_failed_candidate_fit_does_not_drop_other_candidates(monkeypatch, tmp_pa
     ) + np.random.default_rng(71).normal(0, 0.0002, len(t))
     fits_file = tmp_path / "multi_lc.fits"
     _write_synthetic_fits(fits_file, t, flux)
-    real_search = service.find_candidates
+    real_search = search_module.find_candidates
     real_refine = service.refine_candidate
 
     def two_candidates(*args, **kwargs):
@@ -305,7 +306,7 @@ def test_failed_candidate_fit_does_not_drop_other_candidates(monkeypatch, tmp_pa
         refined = real_refine(candidate, *args, **kwargs)
         return replace(refined, batman_model_curve=np.ones_like(refined.trapezoid_model_curve))
 
-    monkeypatch.setattr(service, "find_candidates", two_candidates)
+    monkeypatch.setattr(search_module, "find_candidates", two_candidates)
     monkeypatch.setattr(service, "refine_candidate", sometimes_fail)
     result, bundle_dir = service.analyze_light_curve(
         read_tess_light_curve(fits_file), max_candidates=2, device="cpu",

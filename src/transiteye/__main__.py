@@ -95,6 +95,16 @@ def _add_analysis_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _known_ephemeris(value: str) -> tuple[float, float, float]:
+    try:
+        epoch, period, hours = (float(part) for part in value.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected EPOCH,PERIOD,HOURS") from exc
+    if not (np.isfinite(epoch) and period > 0 and hours > 0):
+        raise argparse.ArgumentTypeError("period and duration must be positive")
+    return epoch, period, hours
+
+
 def _load_fap_table(path: Path | None):
     if path is None:
         return None
@@ -153,6 +163,7 @@ def _analyze_fits(args: argparse.Namespace) -> int:
         output_dir=args.output_dir,
         progress_callback=_progress,
         fap_table=_load_fap_table(args.fap_table),
+        known_events=tuple(args.known_ephemeris or ()),
     )
 
     summary = {
@@ -590,6 +601,11 @@ def build_parser() -> argparse.ArgumentParser:
     analyze_fits.add_argument("--progress-jsonl", action="store_true")
     analyze_fits.add_argument(
         "--fap-table", type=Path, help="Ledger B null table for search-wide false-alarm probability"
+    )
+    analyze_fits.add_argument(
+        "--known-ephemeris", type=_known_ephemeris, action="append", metavar="EPOCH,PERIOD,HOURS",
+        help="known transit (BTJD epoch, period in days, duration in hours) masked from the "
+        "pass-2 trend for characterisation only; the blind search never sees it (repeatable)",
     )
     analyze_fits.set_defaults(handler=_analyze_fits)
     calibrate = subparsers.add_parser(

@@ -248,12 +248,15 @@ def research_candidate(
     period_tolerance: float = 0.02,
     num_durations: int = 15,
     snr_noise: str = "robust_oot",
+    max_duration_hours: float | None = None,
 ) -> Candidate:
     """Repeat the box search near a candidate on the pass-2 (transit-masked) detrended flux.
 
     Pass-2 detrending no longer absorbs part of the transit, so the period, epoch, duration and
     depth found there supersede the pass-1 values when the local search is at least as strong.
     The detection SNR is left unchanged: it is the statistic that admitted the candidate.
+    ``max_duration_hours`` bounds the local duration grid by the search's own ceiling, so the
+    re-search cannot report a duration the blind search was never allowed to consider.
     """
     period = candidate.period_days
     duration = candidate.duration_hours
@@ -262,6 +265,8 @@ def research_candidate(
     low = period * (1.0 - period_tolerance)
     high = period * (1.0 + period_tolerance)
     longest = min(3.0 * duration, 0.25 * low * 24.0)
+    if max_duration_hours is not None:
+        longest = min(longest, max(max_duration_hours, duration))
     shortest = min(duration / 3.0, 0.5 * longest)
     try:
         local = run_bls(
