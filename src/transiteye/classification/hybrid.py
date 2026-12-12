@@ -245,6 +245,9 @@ class NestedScore:
 
     blocks: tuple[str, ...]
     macro_f1_per_fold: list[float] = field(default_factory=list)
+    # Out-of-fold class prediction for every row (-1 until its outer fold is scored), so pooled
+    # confusion matrices and per-class rates can be reported alongside the fold mean.
+    out_of_fold_prediction: NDArray[np.int64] | None = None
 
     @property
     def macro_f1(self) -> float:
@@ -297,7 +300,10 @@ def nested_hybrid_cv(
         if unknown or ("embedding" in block_set and not use_embedding):
             raise ValueError(f"Cannot score block set {block_set}: unknown or missing blocks.")
 
-    scores = {block_set: NestedScore(block_set) for block_set in sets}
+    scores = {
+        block_set: NestedScore(block_set, out_of_fold_prediction=np.full(len(y_arr), -1, np.int64))
+        for block_set in sets
+    }
     for fold, (train_idx, val_idx) in enumerate(
         _grouped_folds(y_arr, group_arr.tolist(), outer_splits, seed)
     ):
@@ -330,6 +336,8 @@ def nested_hybrid_cv(
             forest = forest_factory(seed + fold)
             forest.fit(x_train, y_arr[train_idx])
             predicted = forest.predict(x_val)
+            assert score.out_of_fold_prediction is not None
+            score.out_of_fold_prediction[val_idx] = predicted
             score.macro_f1_per_fold.append(
                 float(f1_score(y_arr[val_idx], predicted, average="macro", zero_division=0))
             )
