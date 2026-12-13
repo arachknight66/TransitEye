@@ -34,6 +34,9 @@ desktop = [
 torch-cuda = [
   "torch==2.15.0",
 ]
+tls = [
+    "transitleastsquares>=2.3,<3",
+]
 
 [project.scripts]
 transiteye = "transiteye.__main__:main"
