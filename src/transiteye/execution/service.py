@@ -16,6 +16,7 @@ import numpy as np
 
 from transiteye import __version__
 from transiteye.characterization.fitting import (
+    SHAPE_PARAMETERS,
     RefinedCandidate,
     crowding_correction_factor,
     estimate_limb_darkening_coefficients,
@@ -512,6 +513,14 @@ def analyze_light_curve(
                 cand = replace(cand, flags=(*cand.flags, "physical_fit_failed"))
                 refined = replace(refined, candidate=cand)
             missing_reasons[f"{cand.candidate_id}.physical_fit"] = MissingReason.FIT_FAILED
+        if (
+            set(refined.parameters_at_bounds) - SHAPE_PARAMETERS
+            and "fit_at_bound" not in cand.flags
+        ):
+            # The optimum sits on the prior box (e.g. duration at 3x the search duration),
+            # so the fitted value and its bootstrap interval are bound-limited, not measured.
+            cand = replace(cand, flags=(*cand.flags, "fit_at_bound"))
+            refined = replace(refined, candidate=cand)
         refined_list.append(refined)
 
         # Red-noise corrected SNR

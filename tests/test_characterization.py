@@ -217,3 +217,28 @@ def test_estimate_limb_darkening_coefficients() -> None:
     assert np.isclose(u_none[0], 0.30, atol=0.01)
     assert np.isclose(u_none[1], 0.22, atol=0.01)
 
+
+
+def test_parameters_at_bounds_reports_box_edges() -> None:
+    from transiteye.characterization.fitting import parameters_at_bounds
+
+    hits = parameters_at_bounds([0.0, 1.0, 3.0], [0.0, 0.0, 0.0], [1.0, 2.0, 3.0], names=("a", "b", "c"))
+    assert hits == ("a", "c")
+    assert parameters_at_bounds([0.5], [0.0], [1.0], names=("a",)) == ()
+
+
+def test_refine_candidate_flags_duration_bound() -> None:
+    """A 4 h transit seeded with a 1 h box can only reach 3 h: the fit must say so."""
+    from transiteye.characterization.fitting import refine_candidate
+    from transiteye.domain.models import Candidate
+
+    rng = np.random.default_rng(3)
+    time = np.arange(0.0, 27.0, 2.0 / 1440.0)
+    phase = ((time - 2.0 + 5.0) % 10.0) - 5.0
+    flux = 1.0 - 0.01 * (np.abs(phase) < 2.0 / 24.0) + rng.normal(0.0, 5e-4, time.size)
+    err = np.full_like(time, 5e-4)
+    cand = Candidate(candidate_id="c0", period_days=10.0, epoch_days=2.0, duration_hours=1.0,
+                     depth_ppm=10_000.0, observed_event_count=3, detection_snr=50.0,
+                     search_significance=None)
+    refined = refine_candidate(cand, time, flux, err, batman_snr_threshold=1e9)
+    assert "duration_days" in refined.parameters_at_bounds

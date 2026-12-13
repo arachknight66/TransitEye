@@ -59,6 +59,10 @@ class RefinedCandidate:
     batman_model_curve: NDArray[np.float64] | None
     exposure_days: float = 2.0 / 1440.0
     robust_scale_sigma: float | None = DEFAULT_ROBUST_SCALE_SIGMA
+    # Trapezoid parameters whose optimum lies on a box bound (see ``parameters_at_bounds``).
+    # A bound-limited optimum is not a stationary point of the likelihood, so its value and any
+    # interval derived from it describe the prior box, not the data.
+    parameters_at_bounds: tuple[str, ...] = ()
 
 
 def evaluate_trapezoid(
@@ -138,6 +142,29 @@ def evaluate_trapezoid(
     return np.mean(flux_mesh, axis=1)
 
 
+TRAPEZOID_PARAMETERS = ("epoch_days", "period_days", "duration_days", "depth", "ingress_fraction", "baseline")
+# Shape parameters at their box edge describe a box-like (or V-like) profile; that is a
+# legitimate optimum, so they are recorded but do not by themselves raise ``fit_at_bound``.
+SHAPE_PARAMETERS = frozenset({"ingress_fraction"})
+BOUND_RELATIVE_TOLERANCE = 1e-6
+
+
+def parameters_at_bounds(
+    x: NDArray[np.float64] | list[float],
+    lower: list[float],
+    upper: list[float],
+    names: tuple[str, ...] = TRAPEZOID_PARAMETERS,
+    rtol: float = BOUND_RELATIVE_TOLERANCE,
+) -> tuple[str, ...]:
+    """Return the names of parameters within ``rtol`` of the box width from a bound."""
+    hits = []
+    for name, value, lo, hi in zip(names, x, lower, upper, strict=True):
+        tolerance = rtol * max(hi - lo, np.finfo(float).tiny)
+        if value - lo <= tolerance or hi - value <= tolerance:
+            hits.append(name)
+    return tuple(hits)
+
+
 def fit_trapezoid(
     time_days: NDArray[np.float64],
     flux: NDArray[np.float64],
@@ -150,6 +177,25 @@ def fit_trapezoid(
     robust_scale_sigma: float | None = DEFAULT_ROBUST_SCALE_SIGMA,
 ) -> tuple[dict[str, float], NDArray[np.float64], float, float]:
     """Fit a symmetrical trapezoid model using bounded non-linear least squares."""
+    params, model_curve, chi2_nu, bic, _ = _fit_trapezoid_with_bounds(
+        time_days, flux, flux_err, init_epoch, init_period, init_duration_hours, init_depth_ppm,
+        exposure_days=exposure_days, robust_scale_sigma=robust_scale_sigma,
+    )
+    return params, model_curve, chi2_nu, bic
+
+
+def _fit_trapezoid_with_bounds(
+    time_days: NDArray[np.float64],
+    flux: NDArray[np.float64],
+    flux_err: NDArray[np.float64] | None,
+    init_epoch: float,
+    init_period: float,
+    init_duration_hours: float,
+    init_depth_ppm: float,
+    exposure_days: float = 2.0 / 1440.0,
+    robust_scale_sigma: float | None = DEFAULT_ROBUST_SCALE_SIGMA,
+) -> tuple[dict[str, float], NDArray[np.float64], float, float, tuple[str, ...]]:
+    """Trapezoid fit that also reports which parameters ended on a box bound."""
     if not np.isfinite(init_depth_ppm) or not 0.0 <= init_depth_ppm <= 1_000_000.0:
         raise ValueError("initial depth must be finite and between 0 and 1,000,000 ppm")
     weights = 1.0 / flux_err if flux_err is not None else np.ones_like(flux)
@@ -238,7 +284,7 @@ def fit_trapezoid(
         "ingress_fraction": float(p_opt[4]),
         "baseline": float(p_opt[5]),
     }
-    return params, model_curve, chi2_nu, bic
+    return params, model_curve, chi2_nu, bic, parameters_at_bounds(p_opt, bounds_lower, bounds_upper)
 
 
 def estimate_limb_darkening_coefficients(
@@ -405,7 +451,7 @@ def refine_candidate(
     robust_scale_sigma: float | None = DEFAULT_ROBUST_SCALE_SIGMA,
 ) -> RefinedCandidate:
     """Refine detected candidate with trapezoid fitting and optional batman refinement."""
-    trap_params, trap_curve, chi2_nu, trap_bic = fit_trapezoid(
+    trap_params, trap_curve, chi2_nu, trap_bic, bound_hits = _fit_trapezoid_with_bounds(
         time_days,
         flux_detrended,
         flux_err,
@@ -469,4 +515,5 @@ def refine_candidate(
         batman_model_curve=batman_curve,
         exposure_days=exposure_days,
         robust_scale_sigma=robust_scale_sigma,
+        parameters_at_bounds=bound_hits,
     )
