@@ -161,6 +161,19 @@ def _detect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compare_completeness(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.search_comparison import compare_runs
+
+    result = compare_runs(args.run_a, args.run_b, label_a=args.label_a, label_b=args.label_b)
+    text = json.dumps(result, indent=1, sort_keys=True)
+    if args.out:
+        args.out.write_text(text + "\n", encoding="utf-8")
+    print(json.dumps({"overall": result["overall"], "cells": len(result["cells"]),
+                      "significant_cells_holm_0.05": sum(
+                          c["mcnemar_p_holm"] < 0.05 for c in result["cells"])}, indent=1))
+    return 0
+
+
 def _audit_known_planets(args: argparse.Namespace) -> int:
     from transiteye.evaluation.known_planet_audit import run_audit
 
@@ -710,6 +723,16 @@ def build_parser() -> argparse.ArgumentParser:
     detect.add_argument("--seed", type=int, default=20261213)
     _add_analysis_options(detect)
     detect.set_defaults(handler=_detect)
+    compare = subparsers.add_parser(
+        "compare-completeness",
+        help="paired per-cell recovery test of two completeness runs (e.g. BLS vs TLS)",
+    )
+    compare.add_argument("run_a", type=Path)
+    compare.add_argument("run_b", type=Path)
+    compare.add_argument("--label-a", default="bls")
+    compare.add_argument("--label-b", default="tls")
+    compare.add_argument("--out", type=Path)
+    compare.set_defaults(handler=_compare_completeness)
     audit_planets = subparsers.add_parser(
         "audit-known-planets",
         help="blind-search confirmed-planet hosts and explain every miss",
