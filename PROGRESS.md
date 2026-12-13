@@ -324,7 +324,47 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     Open for Phase 4: the trapezoid fit's duration bound is also 3x the search duration. On the
     synthetic identity test a spurious third candidate (P = 6.45 d, SNR 15.6, residual of the
     injected sinusoid) was fitted at 36–40 h, at that bound. Fits that end on a bound must be
-    flagged; the MCMC stage will replace this path.
+    flagged; the MCMC stage will replace this path. Done in Phase 4: see below.
+
+- [ ] Completeness plan Phase 4: MCMC characterisation (in progress, 2026-12-13).
+  - `characterization/mcmc.py`: emcee stretch move over (t0, P, k, b, ln T14, q1, q2,
+    ln error scale, f0); a/R* follows from T14 and rho* from a/R* by Kepler's third law; Kipping
+    (2013) q -> u. A multiplicative error scale replaces the planned additive jitter: it mixed
+    2-5x faster (tau 200-450 vs ~1,100 steps) and is the same model for white noise of unknown
+    amplitude. Stopping rule: 2,000-step blocks until steps > 50 tau_max with every tau stable to
+    5% (1% was never met, the tau estimate itself scatters by a few per cent), cap 60,000 steps,
+    otherwise `mcmc_unconverged`; burn-in 5 tau_max, thinning tau_min/2.
+  - Trapezoid fits whose optimum lies on a box bound now record `parameters_at_bounds` and the
+    service adds `fit_at_bound` (ingress-shape bounds excepted: a box-shaped optimum is
+    legitimate). A 4 h transit seeded with a 1 h search duration is flagged (test).
+  - Coverage test (`scripts/mcmc_coverage.py`, 100 injections, 500 ppm, 27 d): running; split
+    between the container (trials 0-74) and the laptop (75-99). Interim, 26 converged trials:
+    68% coverage 0.58-0.81 by parameter, 95% coverage 0.92-1.0. Gate not yet evaluated.
+  - Exposure supersampling was tested as the cause of an early undercovering trial and ruled out
+    (factor 5 vs 1 changed nothing at 2-min cadence).
+
+- [ ] Completeness plan Phase 5: end-to-end tool and TLS comparison (in progress, 2026-12-13).
+  - `transiteye detect TIC <id>` (`execution/detect.py`): fetch verified products (or `--fits`),
+    blind search per sector, fixed vetting limits (|odd/even z| < 3, secondary SNR < 7.1,
+    |centroid z| < 3, |density z| < 3, radius < 2 R_Jup), emcee posterior above SNR 7, the
+    completeness-map cell at the candidate's (P, Rp), and `report.json` plus a self-contained
+    `report.html` that states candidates are not confirmed planets. Unconverged chains, failed
+    fits and untested diagnostics are shown as such. Each sector is searched alone because the
+    combined multi-sector service is not integrated yet. Smoke test: a k = 0.1 planet on a
+    Sun-like star (true 10.91 R_earth) gives P = 3.4999 d and 10.83 (+0.11/-0.09) R_earth from a
+    converged chain (20,000 steps, tau_max 331).
+  - TLS back end (`detection/tls.py`, optional extra `tls`): the same period bands on the same
+    band-detrended flux as the BLS, so a recovery difference isolates the template. Each band's
+    peak is admitted at SDE >= 7 after removing harmonics of stronger peaks (each band normalises
+    its own SDE, so one signal reappears at its harmonics). TLS cannot build a period grid for
+    the 0.30-0.57 d band with its default stellar limits; that band contributes no TLS peak and
+    the lowest-period map column must be read with this in mind.
+  - `transiteye compare-completeness` pairs two runs trial by trial (identical config except
+    `[search]`, enforced) and tests each cell with McNemar's exact test, Holm-adjusted.
+    Adding the backend option leaves the identity hash of BLS runs unchanged (test).
+  - Limb darkening cross-check: the Claret (2017) TESS table shipped with TLS gives
+    (u1, u2) = (0.371, 0.209) at Teff 5700 K, log g 4.5, so the map's (0.38, 0.21) is within
+    0.01 of the tabulated Sun-like value.
 
 - [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
 
