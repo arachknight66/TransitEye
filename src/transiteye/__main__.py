@@ -117,6 +117,18 @@ def _completeness(args: argparse.Namespace) -> int:
     return 0
 
 
+def _audit_known_planets(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.known_planet_audit import run_audit
+
+    settings = AnalysisSettings(max_candidates=args.max_candidates,
+                                snr_threshold=args.snr_threshold, screen_snr_threshold=5.0,
+                                device="cpu")
+    summary = run_audit(args.manifest, args.archive_root, args.out, settings,
+                        workers=args.workers, limit=args.limit)
+    print(json.dumps(summary, sort_keys=True))
+    return 0
+
+
 def _load_fap_table(path: Path | None):
     if path is None:
         return None
@@ -631,6 +643,18 @@ def build_parser() -> argparse.ArgumentParser:
     completeness.add_argument("--manifest", type=Path, help="override the config's manifest path")
     completeness.add_argument("--archive-root", type=Path, help="override the FITS archive root")
     completeness.set_defaults(handler=_completeness)
+    audit_planets = subparsers.add_parser(
+        "audit-known-planets",
+        help="blind-search confirmed-planet hosts and explain every miss",
+    )
+    audit_planets.add_argument("--manifest", type=Path, required=True)
+    audit_planets.add_argument("--archive-root", type=Path, required=True)
+    audit_planets.add_argument("--out", type=Path, required=True)
+    audit_planets.add_argument("--workers", type=int, default=1)
+    audit_planets.add_argument("--limit", type=int)
+    audit_planets.add_argument("--max-candidates", type=int, default=3)
+    audit_planets.add_argument("--snr-threshold", type=float, default=7.0)
+    audit_planets.set_defaults(handler=_audit_known_planets)
     calibrate = subparsers.add_parser(
         "calibrate-fap", help="calibrate search-wide false-alarm probability on null light curves"
     )
