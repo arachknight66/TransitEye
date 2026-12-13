@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -78,8 +78,9 @@ def main() -> None:
         done = {json.loads(line)["index"] for line in args.out.read_text().splitlines() if line}
     todo = [i for i in range(args.trials) if i not in done]
     with ProcessPoolExecutor(args.workers) as pool, args.out.open("a") as stream:
-        for row in pool.map(trial, todo):
-            stream.write(json.dumps(row) + "\n")
+        # Written as each trial finishes, so an interrupted run loses at most the running trials.
+        for future in as_completed([pool.submit(trial, index) for index in todo]):
+            stream.write(json.dumps(future.result()) + "\n")
             stream.flush()
     rows = [json.loads(line) for line in args.out.read_text().splitlines() if line]
     converged = [r for r in rows if r["converged"]]
