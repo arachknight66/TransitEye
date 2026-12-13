@@ -3,7 +3,8 @@
 Each trial draws a planet (P log-uniform 1-10 d, Rp log-uniform 2-12 Earth radii, b uniform
 0-0.8) around a Sun-like star, injects it into white noise (500 ppm per 2-minute cadence, 27 d),
 starts the sampler from search-like perturbed values, and records whether the truth lies inside the
-68% and 95% equal-tailed credible intervals of P, T0, k, b, T14 and rho*. For a calibrated
+68% and 95% equal-tailed and highest-posterior-density (HPD) credible intervals of P, T0, k, b,
+T14 and rho*. For a calibrated
 posterior the coverage fractions are consistent with 0.68 and 0.95 (Wilson intervals).
 Trials are resumable (JSONL) and seeded per trial index.
 
@@ -57,14 +58,17 @@ def trial(index: int) -> dict:
     cycle = round((result.summary["t0"][2] - epoch) / period)
     truth = {"period": period, "t0": epoch + cycle * period, "k": geometry.radius_ratio, "b": b,
              "duration_hours": geometry.duration_hours, "rho_star": SUN.density_gcc}
-    inside = {}
+    inside, inside_hpd = {}, {}
     for name in NAMES:
-        q = result.summary[name]
+        q, h = result.summary[name], result.hpd[name]
         inside[name] = {"68": bool(q[1] <= truth[name] <= q[3]),
                         "95": bool(q[0] <= truth[name] <= q[4])}
+        inside_hpd[name] = {"68": bool(h[0] <= truth[name] <= h[1]),
+                            "95": bool(h[2] <= truth[name] <= h[3])}
     return {"index": index, "period": period, "radius_rearth": radius, "b": b, "snr": snr,
             "converged": result.converged, "steps": result.steps,
-            "tau_max": max(result.tau.values()), "inside": inside, "flags": list(result.flags)}
+            "tau_max": max(result.tau.values()), "inside": inside, "inside_hpd": inside_hpd,
+            "flags": list(result.flags)}
 
 
 def main() -> None:
@@ -87,12 +91,14 @@ def main() -> None:
     rows = [json.loads(line) for line in args.out.read_text().splitlines() if line]
     converged = [r for r in rows if r["converged"]]
     report = {"trials": len(rows), "converged": len(converged)}
-    for name in NAMES:
-        for level in ("68", "95"):
-            k = sum(r["inside"][name][level] for r in converged)
-            n = len(converged)
-            report[f"{name}_{level}"] = {"coverage": k / n if n else None,
-                                         "wilson95": wilson_interval(k, n, Z_95)}
+    for kind in ("inside", "inside_hpd"):
+        rows_k = [r for r in converged if kind in r]
+        n = len(rows_k)
+        for name in NAMES:
+            for level in ("68", "95"):
+                k = sum(r[kind][name][level] for r in rows_k)
+                report[f"{kind}.{name}_{level}"] = {"coverage": k / n if n else None,
+                                                    "wilson95": wilson_interval(k, n, Z_95)}
     print(json.dumps(report, indent=1))
 
 
