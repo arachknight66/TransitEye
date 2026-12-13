@@ -337,9 +337,20 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
   - Trapezoid fits whose optimum lies on a box bound now record `parameters_at_bounds` and the
     service adds `fit_at_bound` (ingress-shape bounds excepted: a box-shaped optimum is
     legitimate). A 4 h transit seeded with a 1 h search duration is flagged (test).
-  - Coverage test (`scripts/mcmc_coverage.py`, 100 injections, 500 ppm, 27 d): running; split
-    between the container (trials 0-74) and the laptop (75-99). Interim, 26 converged trials:
-    68% coverage 0.58-0.81 by parameter, 95% coverage 0.92-1.0. Gate not yet evaluated.
+  - Coverage test v1 (`scripts/mcmc_coverage.py`, 100 injections, b ~ U(0, 0.8), 500 ppm,
+    27 d, equal-tailed intervals): 96 converged, 4 flagged `mcmc_unconverged` at the 60,000-step
+    cap (none reported as converged). 68% / 95% coverage with 95% Wilson intervals:
+    P 0.74 [0.64, 0.82] / 0.95 [0.88, 0.98]; T0 0.70 [0.60, 0.78] / 1.00 [0.96, 1.00];
+    k 0.77 [0.68, 0.84] / 0.97 [0.91, 0.99]; b 0.65 [0.55, 0.73] / 0.96 [0.90, 0.98];
+    T14 0.67 [0.57, 0.75] / 0.98 [0.93, 0.99]; rho* 0.58 [0.48, 0.68] / 0.96 [0.90, 0.98].
+    The gate fails on rho* at 68% (undercovered) and T0 at 95% (96/96, conservative).
+    Diagnosis: the rho* misses concentrate at small impact parameter. 68% coverage of rho* is
+    9/29 = 0.31 for b < 0.2 but 47/67 = 0.70 for b >= 0.2 (b itself: 0.38 vs 0.76). At b = 0 the
+    truth sits on the edge of the posterior's support, and for fixed T14 rho* is at its maximum
+    there, so an equal-tailed interval excludes it by construction. This is a property of the
+    interval, not of the sampler. The sampler now also reports highest-posterior-density (HPD)
+    intervals, which can reach the boundary, and the coverage test records both; v2 is being run
+    on the laptop. Results: `/mnt/project-files/transiteye-completeness/phase4/`.
   - Exposure supersampling was tested as the cause of an early undercovering trial and ruled out
     (factor 5 vs 1 changed nothing at 2-min cadence).
 
