@@ -1,0 +1,91 @@
+"""End-to-end smoke test of `transiteye detect` on a synthetic planet, and its vetting rules."""
+
+import json
+import math
+
+import batman
+import numpy as np
+import pytest
+
+from transiteye.characterization.mcmc import McmcSettings
+from transiteye.domain.models import AnalysisSettings, Candidate, LightCurve, Provenance
+from transiteye.execution.detect import (
+    DISCLAIMER,
+    DetectSettings,
+    completeness_at,
+    detect_target,
+    vet_candidate,
+)
+
+PERIOD, EPOCH, K, B, A = 3.5, 1.0, 0.1, 0.3, 10.0
+SIGMA = 1e-3
+
+
+def _planet_curve() -> LightCurve:
+    time = np.arange(0.0, 27.0, 2.0 / 1440.0)
+    p = batman.TransitParams()
+    p.t0, p.per, p.rp, p.a = EPOCH, PERIOD, K, A
+    p.inc, p.ecc, p.w = math.degrees(math.acos(B / A)), 0.0, 90.0
+    p.u, p.limb_dark = [0.4, 0.25], "quadratic"
+    clean = batman.TransitModel(p, time, supersample_factor=5, exp_time=2 / 1440).light_curve(p)
+    flux = clean + np.random.default_rng(7).normal(0.0, SIGMA, time.size)
+    provenance = Provenance(
+        source_uri="synthetic", source_path=None, checksum_sha256=None, product_type="synthetic",
+        target_id="synthetic-planet", sector=1, time_system="TDB", time_reference="BTJD",
+    )
+    return LightCurve(
+        time_days=time, flux=flux, flux_error=np.full(time.size, SIGMA), quality=None,
+        cadence_number=None, centroid_column=None, centroid_row=None, flux_kind="PDCSAP_FLUX",
+        flux_unit=None, provenance=provenance,
+        metadata={"logg": "4.438", "radius": "1.0", "teff": "5772"},
+    )
+
+
+def _candidate(**updates) -> Candidate:
+    base = dict(candidate_id="c", period_days=3.5, epoch_days=1.0, duration_hours=3.0,
+                depth_ppm=1e4, observed_event_count=7, detection_snr=40.0,
+                search_significance=None, odd_even_depth_z=0.4, secondary_snr=1.0)
+    return Candidate(**{**base, **updates})
+
+
+def test_vetting_thresholds():
+    assert vet_candidate(_candidate(), 10.0).status == "candidate"
+    assert vet_candidate(_candidate(odd_even_depth_z=5.0), 10.0).failed == ("odd_even",)
+    assert vet_candidate(_candidate(secondary_snr=12.0), 10.0).failed == ("secondary",)
+    assert vet_candidate(_candidate(), 30.0).failed == ("radius",)
+    assert vet_candidate(_candidate(odd_even_depth_z=None), 10.0).status == "insufficient_vetting"
+
+
+def test_completeness_lookup():
+    summary = {"cells": [{"period_days": [1.0, 4.0], "radius_rearth": [8.0, 16.0],
+                          "fraction": 0.9, "wilson68": [0.85, 0.94], "counted": 50}]}
+    assert completeness_at(summary, 3.5, 10.9)["fraction"] == 0.9
+    assert completeness_at(summary, 10.0, 10.9)["fraction"] is None
+    assert completeness_at(None, 3.5, 10.9) is None
+
+
+def test_detect_end_to_end(tmp_path):
+    completeness = tmp_path / "completeness.json"
+    completeness.write_text(json.dumps({"config_sha256": "x", "cells": [
+        {"period_days": [2.0, 5.0], "radius_rearth": [8.0, 16.0], "fraction": 0.96,
+         "wilson68": [0.93, 0.98], "counted": 50}]}))
+    settings = AnalysisSettings(1, 7.0, 5.0, "cpu", bootstrap_replicates=10)
+    report = detect_target(
+        [_planet_curve()], config=None, analysis_settings=settings,
+        detect_settings=DetectSettings(mcmc=McmcSettings(block_steps=500, max_steps=1000, seed=1),
+                                       completeness_path=completeness),
+        output_dir=tmp_path / "out",
+    )
+    (entry,) = report["sectors"][0]["candidates"]
+    assert entry["candidate"]["period_days"] == pytest.approx(PERIOD, rel=1e-3)
+    assert entry["vetting"]["status"] == "candidate"
+    # A 1,000-step chain cannot pass the 50-tau rule; the report must say so, not hide it.
+    assert entry["mcmc"]["converged"] is False
+    assert "mcmc_unconverged" in entry["mcmc"]["flags"]
+    assert entry["mcmc"]["summary"]["period"][2] == pytest.approx(PERIOD, rel=1e-3)
+    assert entry["radius_rearth"] == pytest.approx(10.9, rel=0.15)
+    assert entry["completeness"]["fraction"] == 0.96
+    page = (tmp_path / "out" / "report.html").read_text()
+    assert DISCLAIMER in page and "data:image/png;base64," in page
+    assert "NOT converged" in page
+    assert json.loads((tmp_path / "out" / "report.json").read_text())["disclaimer"] == DISCLAIMER
