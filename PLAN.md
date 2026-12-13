@@ -28,8 +28,15 @@ Shared definitions, fixed before any phase runs:
   lies within half a transit duration of an injected transit (after folding at the injected
   period). Alias recoveries are counted and reported separately.
 - **Binomial uncertainty.** Wilson score intervals at 68% and 95% for every recovery fraction.
-- **Substrate.** Real TESS light curves of development *train*-partition stars with TIC radius,
-  mass or log g, and Teff. The selection, calibration and spent 631-source partitions are not used.
+- **Substrate.** Real TESS light curves with TIC radius, log g and Teff. Amended 2026-12-12 after
+  the Phase 2 pilot: the development cohort was selected for catalogued eclipsing binaries and
+  TOIs (pilot: robust scatter 380 ppm to 19%, own signals in 20 of 28 hosts), so the map uses a
+  separate frozen substrate of randomly drawn SPOC 2-minute light curves from sectors 14, 27, 40,
+  55 and 67, excluding every TIC in the development manifest (split name
+  `completeness_substrate`; `scripts/build_completeness_substrate.py`). It is never used for
+  classifier training or evaluation. The selection, calibration and spent 631-source partitions
+  are never injected into. Results are also reported for "quiet" hosts whose own blind search
+  returns no candidate. Orbits with a/R* < 2 (inside the Roche limit) are excluded and counted.
 - **Determinism.** Every random draw is seeded from (config seed, host id, cell, trial index).
 
 ### Phase 1 — Search correctness and a single search entry point
@@ -60,14 +67,14 @@ Goal: the map must measure the detector the tool actually runs, not a frozen var
 
 Goal: P(recovered | period, radius) with honest binomial errors, from one command.
 
-- [ ] `transiteye completeness --config configs/completeness.v1.toml --out <dir>`: grid of
+- [x] `transiteye completeness --config configs/completeness.v1.toml --out <dir>`: grid of
   log-spaced cells (default 8 periods over 0.5–30 d × 8 radii over 0.5–16 R⊕); in each cell draw
   period and radius log-uniformly, impact parameter uniformly in [0, 0.9] and epoch uniformly; set
   a/R* from the host's TIC density and Kepler's third law; inject before detrending; run
   `blind_search`; record every trial (inputs, expected SNR, all candidates, match outcome).
-- [ ] Resumable per-trial checkpoints, a config hash and an input manifest hash in every output;
+- [x] Resumable per-trial checkpoints, a config hash and an input manifest hash in every output;
   parallel workers on CPU, CUDA when available.
-- [ ] Outputs: `trials.parquet`, `completeness.json` (cell counts, fractions, Wilson intervals),
+- [x] Outputs: `trials.parquet`, `completeness.json` (cell counts, fractions, Wilson intervals),
   `completeness.png` heatmap with per-cell counts, and `recovery_vs_snr.png`.
 - Done when: (a) rerunning the command with the same config reproduces `completeness.json`
   byte-for-byte; (b) recovery versus *expected* SNR rises monotonically and crosses 50% within
