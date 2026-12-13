@@ -28,6 +28,7 @@ import logging
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 LOGGER = logging.getLogger("completeness_substrate")
@@ -59,6 +60,30 @@ def _excluded_tics(development: Path) -> set[int]:
     return tics
 
 
+def _retry(call, what: str, attempts: int = 6):
+    """Call a MAST request with exponential backoff; return None after the last failure."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return call()
+        except Exception as exc:  # astroquery raises several unrelated exception types
+            wait = min(300, 10 * 2 ** (attempt - 1))
+            LOGGER.warning("%s failed (attempt %d/%d): %s; retrying in %d s", what, attempt,
+                           attempts, exc, wait)
+            if attempt < attempts:
+                time.sleep(wait)
+    return None
+
+
+def _write_manifest(path: Path, args: argparse.Namespace, excluded: int, products: list) -> None:
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps({
+        "schema": "completeness_substrate.v1", "seed": SEED, "sectors": args.sectors,
+        "per_sector": args.per_sector, "excluded_development_tics": excluded,
+        "products": products,
+    }, indent=1))
+    temporary.replace(path)
+
+
 def _order(obs_id: str) -> str:
     return hashlib.sha256(f"{SEED}:{obs_id}".encode()).hexdigest()
 
@@ -82,10 +107,12 @@ def main() -> None:
     chosen_tics: set[int] = set()
     products: list[dict] = []
     for sector in args.sectors:
-        table = Observations.query_criteria(
+        table = _retry(lambda sector=sector: Observations.query_criteria(
             obs_collection="TESS", dataproduct_type="timeseries", provenance_name="SPOC",
             sequence_number=sector, t_exptime=120,
-        )
+        ), f"sector {sector} query")
+        if table is None:
+            raise RuntimeError(f"MAST query for sector {sector} failed repeatedly")
         rows = []
         for row in table:
             match = OBS_PATTERN.match(str(row["obs_id"]))
@@ -111,17 +138,23 @@ def main() -> None:
                     chosen_tics.add(tic)
                     taken += 1
                     continue
-            files = Observations.get_product_list(str(row["obsid"]))
+            obsid = str(row["obsid"])
+            files = _retry(lambda obsid=obsid: Observations.get_product_list(obsid), f"{product_id} list")
+            if files is None:
+                continue
             files = [f for f in files if str(f["productFilename"]) == f"{product_id}.fits"]
             if not files:
                 continue
             uri = str(files[0]["dataURI"])
             with tempfile.TemporaryDirectory(dir=args.out) as scratch:
                 temporary = Path(scratch) / f"{product_id}.fits"
-                status, message, _ = Observations.download_file(
-                    uri, local_path=str(temporary), cache=False, verbose=False)
-                if status != "COMPLETE":
-                    LOGGER.warning("download %s failed: %s", product_id, message)
+                def _download(uri: str = uri, temporary: Path = temporary) -> None:
+                    status, message, _ = Observations.download_file(
+                        uri, local_path=str(temporary), cache=False, verbose=False)
+                    if status != "COMPLETE":
+                        raise RuntimeError(f"{status}: {message}")
+
+                if _retry(lambda: (_download(), True)[1], f"{product_id} download") is None:
                     continue
                 digest = _sha256(temporary)
                 relative = Path("fits") / digest[:2] / f"{digest}.fits"
@@ -134,13 +167,10 @@ def main() -> None:
             })
             chosen_tics.add(tic)
             taken += 1
+            _write_manifest(manifest_path, args, len(excluded), products)
             if taken % 20 == 0:
                 LOGGER.info("sector %d: %d/%d", sector, taken, args.per_sector)
-        manifest_path.write_text(json.dumps({
-            "schema": "completeness_substrate.v1", "seed": SEED, "sectors": args.sectors,
-            "per_sector": args.per_sector, "excluded_development_tics": len(excluded),
-            "products": products,
-        }, indent=1))
+        _write_manifest(manifest_path, args, len(excluded), products)
     LOGGER.info("substrate: %d products; manifest sha256 %s", len(products),
                 _sha256(manifest_path))
 

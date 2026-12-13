@@ -265,7 +265,10 @@ and radius, measured by injecting limb-darkened transits into real light curves 
 and running the same blind search the tool uses. A known-planet audit records every confirmed
 planet in the sample as recovered or missed with a measured reason. Candidate fits use MCMC with an
 autocorrelation-time convergence check. The map, audit and comparisons regenerate from single
-commands. Classifier development is frozen during this extension. See PLAN.md, "Completeness map
+commands. The injection substrate is a separate frozen sample of random SPOC 2-minute light
+curves (split `completeness_substrate`) that shares no TIC with the development cohort and is
+never used for classifier training or evaluation. Classifier development is frozen during this
+extension. See PLAN.md, "Completeness map
 and detection tool".
 
 ## Current repository state
