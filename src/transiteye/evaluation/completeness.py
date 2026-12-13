@@ -50,6 +50,7 @@ from transiteye.evaluation.physical_injection import (
 )
 from transiteye.io.exposure import resolve_exposure
 from transiteye.io.fits import read_tess_light_curve
+from transiteye.preprocessing.detrend import two_pass_detrend
 from transiteye.preprocessing.representation import prepare_light_curve
 
 LOGGER = logging.getLogger(__name__)
@@ -83,6 +84,11 @@ class CompletenessConfig:
     period_tolerance: float = 0.01
     aliases: tuple[float, ...] = DEFAULT_ALIASES
     settings: Mapping[str, Any] = field(default_factory=dict)
+    # Search back end: "bls" (the tool's detector) or "tls" (Transit Least Squares on the same
+    # band-detrended flux, admitted by its own SDE threshold). The BLS defaults are left out of
+    # the identity hash so that BLS runs made before this option existed keep their identity.
+    search_backend: str = "bls"
+    tls_sde_threshold: float = 7.0
 
     def __post_init__(self) -> None:
         for name in ("period_edges_days", "radius_edges_rearth"):
@@ -96,6 +102,8 @@ class CompletenessConfig:
         if self.split not in SUBSTRATE_SPLITS:
             raise ValueError("Injection substrates must come from the train partition or the "
                              "frozen completeness substrate, never a held-out partition.")
+        if self.search_backend not in ("bls", "tls"):
+            raise ValueError("search_backend must be 'bls' or 'tls'.")
 
     @property
     def analysis_settings(self) -> AnalysisSettings:
@@ -110,6 +118,9 @@ class CompletenessConfig:
         data = _config_dict(self)
         data.pop("manifest")
         data.pop("archive_root")
+        if data["search_backend"] == "bls":
+            data.pop("search_backend")
+            data.pop("tls_sde_threshold")
         payload = json.dumps(data, sort_keys=True, default=list)
         return hashlib.sha256(payload.encode()).hexdigest()
 
@@ -143,6 +154,8 @@ def load_config(path: Path, *, manifest: Path | None = None,
         period_tolerance=float(raw.get("recovery", {}).get("period_tolerance", 0.01)),
         aliases=tuple(float(a) for a in raw.get("recovery", {}).get("aliases", DEFAULT_ALIASES)),
         settings=dict(raw.get("analysis", {})),
+        search_backend=str(raw.get("search", {}).get("backend", "bls")),
+        tls_sde_threshold=float(raw.get("search", {}).get("tls_sde_threshold", 7.0)),
     )
 
 
@@ -256,6 +269,22 @@ def _candidate_rows(detection: Any) -> tuple[dict[str, float], ...]:
          "snr": float(c.detection_snr or 0.0)}
         for c in detection.candidates
     )
+
+
+def _tls_candidate_rows(prepared: Any, config: CompletenessConfig) -> list[dict[str, float]]:
+    """TLS on the flux the BLS would search (same pass 1 and band windows)."""
+    from transiteye.detection.tls import admitted, tls_search
+
+    settings = config.analysis_settings
+    pass1 = two_pass_detrend(prepared, baseline_window_days=settings.baseline_window_days,
+                             device="cpu", estimator=settings.detrend_estimator)
+    peaks = tls_search(pass1, settings, band_detrender=lambda window: two_pass_detrend(
+        prepared, baseline_window_days=window, device="cpu",
+        estimator=settings.detrend_estimator).detrended_flux)
+    return [{"period_days": p.period_days, "epoch_days": p.epoch_days,
+             "duration_hours": p.duration_hours, "depth_ppm": p.depth_ppm, "snr": p.snr,
+             "sde": p.sde}
+            for p in admitted(peaks, settings.max_candidates, config.tls_sde_threshold)]
 
 
 def _robust_sigma(values: np.ndarray) -> float:
@@ -382,10 +411,13 @@ def run_trial(spec: TrialSpec, host: SubstrateHost, light_curve: LightCurve,
     row["transits_in_data"] = transit_epochs_in_data(
         prepared.time_days, spec.period_days, epoch, max(geometry.duration_hours, 1e-3))
     try:
-        search = blind_search(prepared, settings, device="cpu")
+        if config.search_backend == "tls":
+            candidates = _tls_candidate_rows(prepared, config)
+        else:
+            search = blind_search(prepared, settings, device="cpu")
+            candidates = list(_candidate_rows(search.detection))
     except Exception as exc:
         return row | {"failure": f"search: {type(exc).__name__}: {exc}"}
-    candidates = list(_candidate_rows(search.detection))
     rank, ratio = match_candidate(
         candidates, spec.period_days, epoch, geometry.duration_hours,
         tolerance=config.period_tolerance, aliases=config.aliases,
