@@ -70,3 +70,16 @@ def test_short_chain_is_flagged_unconverged():
     )
     assert not result.converged
     assert "mcmc_unconverged" in result.flags
+
+
+def test_hpd_interval_is_shortest_and_includes_a_boundary_mode():
+    from transiteye.characterization.mcmc import hpd_interval
+
+    rng = np.random.default_rng(0)
+    gauss = rng.normal(0.0, 1.0, 200_000)
+    low, high = hpd_interval(gauss, 0.6827)
+    assert low == pytest.approx(-1.0, abs=0.02) and high == pytest.approx(1.0, abs=0.02)
+    # Half-normal piled against zero: the HPD reaches the edge, the equal-tailed interval cannot.
+    half = np.abs(gauss)
+    assert hpd_interval(half, 0.6827)[0] == pytest.approx(0.0, abs=1e-3)
+    assert np.percentile(half, 16) > 0.19
