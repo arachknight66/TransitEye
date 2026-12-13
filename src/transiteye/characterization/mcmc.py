@@ -76,6 +76,24 @@ class McmcResult:
     samples: int
     summary: dict[str, tuple[float, ...]]  # 2.5th, 16th, 50th, 84th, 97.5th percentiles
     flags: tuple[str, ...] = field(default_factory=tuple)
+    # Highest-posterior-density intervals (lo68, hi68, lo95, hi95). Equal-tailed intervals
+    # exclude a truth that sits at the edge of the posterior's support by construction (b = 0,
+    # where rho* is at its maximum for a given T14); the shortest interval does not.
+    hpd: dict[str, tuple[float, float, float, float]] = field(default_factory=dict)
+
+
+def hpd_interval(samples: NDArray[np.float64] | list[float], mass: float) -> tuple[float, float]:
+    """Shortest interval containing ``mass`` of the samples (unimodal posteriors)."""
+    values = np.sort(np.asarray(samples, dtype=np.float64))
+    n = values.size
+    if n == 0:
+        return (math.nan, math.nan)
+    width = max(1, int(math.ceil(mass * n)))
+    if width >= n:
+        return (float(values[0]), float(values[-1]))
+    spans = values[width - 1:] - values[: n - width + 1]
+    start = int(np.argmin(spans))
+    return (float(values[start]), float(values[start + width - 1]))
 
 
 def _a_over_rstar(period_days: float, rho_gcc: float) -> float:
@@ -246,9 +264,11 @@ def sample_transit(
     chain = sampler.get_chain(discard=burn, thin=thin, flat=True)
     values = [derived(theta) for theta in chain]
     summary = {}
+    hpd = {}
     for name in values[0]:
         column = np.array([v[name] for v in values])
         summary[name] = tuple(float(x) for x in np.percentile(column, QUANTILES))
+        hpd[name] = (*hpd_interval(column, 0.6827), *hpd_interval(column, 0.9545))
     depth_samples = np.array([v["k"] ** 2 for v in values])
     summary["depth_k2"] = tuple(float(x) for x in np.percentile(depth_samples, QUANTILES))
     if radius_rsun is not None and math.isfinite(radius_rsun) and radius_rsun > 0:
@@ -262,5 +282,5 @@ def sample_transit(
         converged=converged, steps=int(sampler.iteration), walkers=walkers,
         tau={name: float(value) for name, value in zip(PARAMETERS, tau, strict=True)},
         acceptance_fraction=float(np.mean(sampler.acceptance_fraction)), burn_in=burn,
-        thin=thin, samples=int(chain.shape[0]), summary=summary, flags=tuple(flags),
+        thin=thin, samples=int(chain.shape[0]), summary=summary, flags=tuple(flags), hpd=hpd,
     )
