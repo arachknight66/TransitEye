@@ -72,11 +72,13 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--trials", type=int, default=100)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--start", type=int, default=0,
+                        help="first trial index (lets two machines split the trial range)")
     args = parser.parse_args()
     done = set()
     if args.out.exists():
         done = {json.loads(line)["index"] for line in args.out.read_text().splitlines() if line}
-    todo = [i for i in range(args.trials) if i not in done]
+    todo = [i for i in range(args.start, args.trials) if i not in done]
     with ProcessPoolExecutor(args.workers) as pool, args.out.open("a") as stream:
         # Written as each trial finishes, so an interrupted run loses at most the running trials.
         for future in as_completed([pool.submit(trial, index) for index in todo]):
