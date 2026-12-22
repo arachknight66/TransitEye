@@ -377,6 +377,42 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     (u1, u2) = (0.371, 0.209) at Teff 5700 K, log g 4.5, so the map's (0.38, 0.21) is within
     0.01 of the tabulated Sun-like value.
 
+- [~] Completeness plan Phase 2: injection-recovery map v1 (2026-12-22). Gate not met.
+  - Run: `transiteye completeness --config configs/completeness.v1.toml` on the
+    `completeness_substrate` split (400 random SPOC 2-min products from sectors 14/27/40/55/67,
+    no development TICs; 298 hosts used, 102 excluded for missing TIC radius, log g or Teff, so
+    the map is conditional on hosts with TIC parameters). Config sha256 6558147b…, output
+    `completeness.json` sha256 2f88fe84…; 3,200 trials, 0 failures, 1,201 recovered.
+  - Recovery against expected SNR reaches 50% at SNR 8–8.5 (gate: 7 +/- 1.5; passes at the edge).
+  - Strong-signal gate (>= 0.95 recovery in every cell with median expected SNR > 20 and at
+    least two transits) fails: 7 of 15 qualifying cells pass; on the 169 quiet hosts 11 of 17
+    pass, with only 16–32 trials per cell. Short-period cells have 36–47 counted trials (below
+    the 50 required) because injections with a/R* < 2 are excluded.
+  - Diagnosis of the 31 strong-signal misses (26 hosts): 29 are on hosts with their own
+    eclipses or variability, and 26 had filled all three candidate slots. Re-running them with
+    ten slots recovers only 2 (ranks 3 and 4); in 22 the search stopped on its own, so the
+    planet is hidden by the host signal, not crowded out. 5 have periods of 18–25 d, beyond the
+    searched maximum (about half the baseline). Two definitional flaws follow: the gate counts
+    periods the search does not cover, and expected SNR assumes white noise.
+  - Reproducibility: 20 randomly chosen trials re-run byte-identically; a full regeneration of
+    `completeness.json` has not been compared yet.
+  - Revising the gate after seeing these results is the user's decision (AGENTS.md); it is put
+    to the user with a recommendation to fix both flaws and confirm on a fresh-seed run.
+
+- [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
+  - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
+    A matcher bug folded the catalogue reference epoch with the found period, so a 0.03% period
+    error over hundreds of cycles became a phase offset. The epoch is now carried with the true
+    period to the transit nearest the candidate (test added). Injected epochs lie inside the
+    data, so the map is unaffected.
+  - `audit-known-planets --rescore` re-matches the saved rows: recovered 522 and aliases 27
+    (549, up from 373). Misses: expected SNR below threshold 1,148; period outside the searched
+    range 826; outranked 38; fewer than two transits 34; epoch mismatch 7; removed by detrending
+    5; unexplained 21 (strongest TOI-1472 b at SNR 22, TOI-4029 b at 19, TOI-5599 b at 12).
+    Files outside Git: `audit_rows_rescored.jsonl` (sha256 b4739686…),
+    `audit_summary_rescored.json` (sha256 22d75bbb…).
+  - Open: investigate the 21 unexplained planets; the audit-against-map calibration check.
+
 - [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
 
 - [x] Cross-matched Gaia DR2 Cepheid, RR Lyrae and rotational modulation periods against TESS-SVC. Of 34 local verified files with agreement, five were excluded by the prior-source screen. On the remaining 29, a blind Lomb–Scargle search recovered the Gaia period within 1% (14 Cepheids, eight RR Lyrae, seven rotation candidates). All 29 original FITS were reacquired and checksum-verified on Colab. These are period-corroborated review records, pending candidate-level matching for the four-class experiment.
