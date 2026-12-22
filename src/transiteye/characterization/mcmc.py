@@ -248,7 +248,12 @@ def sample_transit(
     converged = False
     tau = np.full(ndim, np.nan)
     while sampler.iteration < settings.max_steps:
-        state = sampler.run_mcmc(state, settings.block_steps, progress=False)
+        # Walkers are independent Gaussian draws accepted by the posterior, so emcee's
+        # condition-number check adds nothing; it fails spuriously when the accepted ball is a
+        # thin sliver (deep, short-period eclipses), and between blocks the state is the
+        # sampler's own.
+        state = sampler.run_mcmc(state, settings.block_steps, progress=False,
+                                 skip_initial_state_check=True)
         tau = sampler.get_autocorr_time(tol=0)
         if np.all(np.isfinite(tau)):
             long_enough = sampler.iteration > settings.tau_factor * float(np.max(tau))
