@@ -218,7 +218,8 @@ def _mcmc_row(result: McmcResult) -> dict[str, Any]:
             "tau_max": max(result.tau.values()) if result.tau else None,
             "acceptance_fraction": result.acceptance_fraction, "samples": result.samples,
             "flags": list(result.flags),
-            "summary": {k: list(v) for k, v in result.summary.items()}}
+            "summary": {k: list(v) for k, v in result.summary.items()},
+            "hpd": {k: list(v) for k, v in result.hpd.items()}}
 
 
 def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
@@ -326,11 +327,16 @@ def _fmt(value: Any, digits: int = 4) -> str:
     return html.escape(str(value))
 
 
-def _interval(q: Sequence[float] | None) -> str:
-    """Median and 68% interval, rounded to two significant figures of the smaller error."""
+def _interval(q: Sequence[float] | None, hpd: Sequence[float] | None = None) -> str:
+    """Median and 68% interval, rounded to two significant figures of the smaller error.
+
+    With ``hpd`` (lo68, hi68, lo95, hi95) the 68% highest-posterior-density interval is used:
+    it can reach a support boundary (b = 0), where an equal-tailed interval undercovers.
+    """
     if not q:
         return "—"
-    median, low, high = q[2], q[2] - q[1], q[3] - q[2]
+    lo, hi = (hpd[0], hpd[1]) if hpd else (q[1], q[3])
+    median, low, high = q[2], max(q[2] - lo, 0.0), max(hi - q[2], 0.0)
     error = min(e for e in (low, high) if e > 0) if max(low, high) > 0 else 0.0
     decimals = max(0, 1 - math.floor(math.log10(error))) if error > 0 else 4
     return f"{median:.{decimals}f} <small>−{low:.{decimals}f} / +{high:.{decimals}f}</small>"
@@ -384,10 +390,12 @@ def render_html(report: Mapping[str, Any]) -> str:
                 out.append(f"<p>{conv}: {mcmc['steps']} steps × {mcmc['walkers']} walkers, "
                            f"max τ = {_fmt(mcmc['tau_max'])}, acceptance "
                            f"{_fmt(mcmc['acceptance_fraction'], 3)}, {mcmc['samples']} samples. "
-                           "Median with 68% interval.</p><table><tr><th>Parameter</th>"
+                           "Median with 68% highest-posterior-density interval.</p><table><tr><th>Parameter</th>"
                            "<th>Posterior</th></tr>")
+                hpd = mcmc.get("hpd", {})
                 for key, values in mcmc["summary"].items():
-                    out.append(f"<tr><td>{html.escape(key)}</td><td>{_interval(values)}</td></tr>")
+                    cell = _interval(values, hpd.get(key))
+                    out.append(f"<tr><td>{html.escape(key)}</td><td>{cell}</td></tr>")
                 out.append("</table>")
             else:
                 out.append(f"<p class='na'>{_fmt(entry.get('mcmc_error'))}</p>")

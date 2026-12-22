@@ -12,6 +12,7 @@ from transiteye.domain.models import AnalysisSettings, Candidate, LightCurve, Pr
 from transiteye.execution.detect import (
     DISCLAIMER,
     DetectSettings,
+    _interval,
     completeness_at,
     detect_target,
     vet_candidate,
@@ -89,3 +90,10 @@ def test_detect_end_to_end(tmp_path):
     assert DISCLAIMER in page and "data:image/png;base64," in page
     assert "NOT converged" in page
     assert json.loads((tmp_path / "out" / "report.json").read_text())["disclaimer"] == DISCLAIMER
+
+
+def test_report_interval_uses_hpd_when_given():
+    # Impact parameter piled against b = 0: the HPD interval reaches the boundary.
+    quantiles = [0.0, 0.05, 0.20, 0.45, 0.8]
+    assert _interval(quantiles) == "0.20 <small>−0.15 / +0.25</small>"
+    assert _interval(quantiles, [0.0, 0.36, 0.0, 0.7]) == "0.20 <small>−0.20 / +0.16</small>"
