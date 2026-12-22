@@ -27,7 +27,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from transiteye.characterization.mcmc import McmcResult, McmcSettings, sample_transit
+from transiteye.characterization.mcmc import MISFIT_FLAG, McmcResult, McmcSettings, sample_transit
 from transiteye.config import AppConfig
 from transiteye.domain.models import (
     AnalysisResult,
@@ -213,6 +213,11 @@ def vetting_figure(arrays: Mapping[str, NDArray[Any]], candidate: Candidate) -> 
     return encoded
 
 
+def usable_posterior(row: Mapping[str, Any]) -> bool:
+    """Only a converged chain of a model that fits the data has meaningful intervals."""
+    return bool(row["converged"]) and MISFIT_FLAG not in row["flags"]
+
+
 def _mcmc_row(result: McmcResult) -> dict[str, Any]:
     return {"converged": result.converged, "steps": result.steps, "walkers": result.walkers,
             "tau_max": max(result.tau.values()) if result.tau else None,
@@ -286,7 +291,7 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
                     radius_rsun=radius_rsun,
                 )
                 entry["mcmc"] = _mcmc_row(mcmc)
-                if "radius_rearth" in mcmc.summary:
+                if usable_posterior(entry["mcmc"]) and "radius_rearth" in mcmc.summary:
                     radius = mcmc.summary["radius_rearth"][2]
             except Exception as exc:  # reported, never hidden
                 logger.warning("MCMC failed for %s: %s", candidate.candidate_id, exc)
@@ -420,14 +425,20 @@ def render_html(report: Mapping[str, Any]) -> str:
                 conv = "converged" if mcmc["converged"] else "NOT converged"
                 out.append(f"<p>{conv}: {mcmc['steps']} steps × {mcmc['walkers']} walkers, "
                            f"max τ = {_fmt(mcmc['tau_max'])}, acceptance "
-                           f"{_fmt(mcmc['acceptance_fraction'], 3)}, {mcmc['samples']} samples. "
-                           "Median with 68% highest-posterior-density interval.</p><table><tr><th>Parameter</th>"
-                           "<th>Posterior</th></tr>")
-                hpd = mcmc.get("hpd", {})
-                for key, values in mcmc["summary"].items():
-                    cell = _interval(values, hpd.get(key))
-                    out.append(f"<tr><td>{html.escape(key)}</td><td>{cell}</td></tr>")
-                out.append("</table>")
+                           f"{_fmt(mcmc['acceptance_fraction'], 3)}, {mcmc['samples']} samples.</p>")
+                if usable_posterior(mcmc):
+                    out.append("<p>Median with 68% highest-posterior-density interval.</p>"
+                               "<table><tr><th>Parameter</th><th>Posterior</th></tr>")
+                    hpd = mcmc.get("hpd", {})
+                    for key, values in mcmc["summary"].items():
+                        cell = _interval(values, hpd.get(key))
+                        out.append(f"<tr><td>{html.escape(key)}</td><td>{cell}</td></tr>")
+                    out.append("</table>")
+                else:
+                    reason = ("the transit model does not describe this light curve"
+                              if MISFIT_FLAG in mcmc["flags"] else "the chain did not converge")
+                    out.append(f"<p class='na'>Parameters withheld: {reason}. The raw values are "
+                               "in report.json.</p>")
             else:
                 out.append(f"<p class='na'>{_fmt(entry.get('mcmc_error'))}</p>")
             comp = entry.get("completeness")
