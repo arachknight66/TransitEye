@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from transiteye.characterization.mcmc import (
+    MISFIT_FLAG,
     McmcSettings,
     a_from_duration,
     density_from_a,
@@ -83,3 +84,13 @@ def test_hpd_interval_is_shortest_and_includes_a_boundary_mode():
     half = np.abs(gauss)
     assert hpd_interval(half, 0.6827)[0] == pytest.approx(0.0, abs=1e-3)
     assert np.percentile(half, 16) > 0.19
+
+
+def test_scatter_beyond_the_error_scale_ceiling_is_flagged_as_misfit():
+    time, flux, _, geometry, model = _data()
+    result = sample_transit(
+        time, flux, np.full(time.size, 4e-5), period=2.5005, epoch=0.801,  # errors 10x too small
+        duration_hours=geometry.duration_hours, depth=1 - model.min(),
+        exposure_days=2.0 / 1440.0, settings=McmcSettings(max_steps=2000, seed=3),
+    )
+    assert MISFIT_FLAG in result.flags
