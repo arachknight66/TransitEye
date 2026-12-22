@@ -109,3 +109,16 @@ def test_selection_is_train_confirmed_one_product_per_source():
          "sector": 1, "event_refs": [{"catalog": "ExoFOP-TESS TOI", "period_days": 1.0}]},
     ]
     assert [p["product_id"] for p in select_products({"products": products})] == ["a"]
+
+
+def test_rescore_turns_drift_mismatches_into_recoveries():
+    from transiteye.domain.models import AnalysisSettings
+    from transiteye.evaluation.known_planet_audit import rescore_rows
+
+    settings = AnalysisSettings(3, 7.0, 5.0, "cpu")
+    row = {"failure": None, "reason": "period_found_epoch_mismatch", "period_days": 3.0,
+           "epoch_days": -1000.0, "duration_hours": 2.0,
+           "candidates": [{"period_days": 3.0009, "epoch_days": 1400.01, "duration_hours": 2.0}]}
+    (new,), changes = rescore_rows([row], settings)
+    assert new["reason"] == "recovered" and new["matched_rank"] == 0
+    assert changes == {"period_found_epoch_mismatch -> recovered": 1}
