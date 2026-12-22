@@ -1,5 +1,6 @@
 """Injection-recovery completeness engine (completeness plan, Phase 2)."""
 
+import dataclasses
 import hashlib
 import json
 import math
@@ -15,6 +16,7 @@ from transiteye.evaluation.completeness import (
     load_config,
     match_candidate,
     noise_at,
+    per_trial_strong_gate,
     run_completeness,
     strong_signal_gate,
     trial_specs,
@@ -215,3 +217,29 @@ def test_run_records_correlated_noise_snr_and_the_revised_gate(tmp_path):
     assert "strong_signal_gate" in summary
     cells = [c for c in summary["cells"] if c["searchable"]]
     assert cells and all(c["searchable_median_expected_snr_red"] > 0 for c in cells)
+
+
+def test_per_trial_gate_ignores_weak_trials_and_needs_every_cell():
+    def rows(cell, n, missed, snr=30.0, **extra):
+        return [{"trial_id": f"{cell}-{snr}-{i}", "period_bin": cell, "radius_bin": 7,
+                 "period_days": 3.0, "searched_max_period_days": 13.0, "transits_in_data": 5,
+                 "expected_snr_red": snr, "recovered": i >= missed} | extra for i in range(n)]
+    good = rows(0, 200, 0) + rows(1, 200, 2)
+    weak = rows(0, 50, 50, snr=10.0)  # weak misses on noisy stars do not count
+    unsearchable = rows(0, 50, 50, snr=40.0, period_days=20.0)
+    gate = per_trial_strong_gate(good + weak + unsearchable)
+    assert gate["passes"] and gate["strong_trials"] == 400 and gate["cells_tested"] == 2
+    assert len(gate["missed_trial_ids"]) == 2
+    # One bad cell fails the gate although the pooled rate stays high.
+    bad = per_trial_strong_gate(good + rows(2, 20, 2, snr=31.0))
+    assert bad["wilson95"][0] > 0.95 and not bad["passes"]
+    # Too few strong trials cannot pass on a perfect record.
+    assert not per_trial_strong_gate(rows(0, 25, 0))["passes"]
+
+
+def test_v3_differs_from_v2_only_in_seed_and_stars():
+    root = Path(__file__).resolve().parent.parent / "configs"
+    v2, v3 = load_config(root / "completeness.v2.toml"), load_config(root / "completeness.v3.toml")
+    assert v3.seed != v2.seed and v3.manifest != v2.manifest
+    assert dataclasses.replace(v3, seed=v2.seed, manifest=v2.manifest,
+                               archive_root=v2.archive_root) == v2

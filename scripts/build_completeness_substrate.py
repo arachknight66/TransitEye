@@ -94,12 +94,16 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--sectors", type=int, nargs="+", default=list(DEFAULT_SECTORS))
     parser.add_argument("--per-sector", type=int, default=80)
+    parser.add_argument("--exclude-manifest", type=Path, action="append", default=[],
+                        help="earlier substrate manifest whose stars must not be drawn again")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     from astroquery.mast import Observations
 
     excluded = _excluded_tics(args.development)
-    LOGGER.info("excluding %d development TICs", len(excluded))
+    for path in args.exclude_manifest:
+        excluded |= {int(p["target_id"]) for p in json.loads(path.read_text())["products"]}
+    LOGGER.info("excluding %d TICs (development and earlier substrates)", len(excluded))
     args.out.mkdir(parents=True, exist_ok=True)
     manifest_path = args.out / "substrate_manifest.json"
     previous = {p["product_id"]: p for p in json.loads(manifest_path.read_text())["products"]} \

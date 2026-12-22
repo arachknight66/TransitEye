@@ -96,9 +96,26 @@ Goal: P(recovered | period, radius) with honest binomial errors, from one comman
   must recover at least 0.95 of its searchable trials (`strong_signal_gate` in
   `completeness.json`). Criteria (a), (b) and (d) are unchanged. Because the revision was made
   after seeing v1, it is tested only on a fresh run: `configs/completeness.v2.toml` (new seed,
-  so new injections and a new host draw; 100 trials per cell; the corrected residual search,
+  so new injections; 100 trials per cell; the corrected residual search,
   which excludes masked cadences from later periodograms and their noise). Map v1 stays as
   measured. The v2 run starts only on the user's go-ahead.
+  Correction (2026-12-22): this entry first said v2 had "a new host draw". It did not. Only 298 of
+  the 400 substrate products are usable and the config asks for 300, so v1 and v2 used the same 298
+  stars with different injections.
+- Second gate revision (approved by the user on 2026-12-22, after map v2 failed the first one;
+  frozen here before map v3 exists). The cell-median rule tests a mixture: a cell with median SNR
+  above 20 still holds injections far below the threshold on noisy stars. Final (c): a *strong*
+  trial is searchable and has its own correlated-noise expected SNR above 20. The gate passes when
+  (i) the pooled 95% Wilson lower bound of strong-trial recovery is at least 0.95 and (ii) every
+  cell with at least 20 strong trials recovers at least 0.95 of them
+  (`strong_signal_gate_per_trial`). On v2 the pooled rate was 1,539/1,542, so v2 suggested this
+  rule and cannot confirm it. The test is map v3, `configs/completeness.v3.toml`: new seed and new
+  stars (sectors 17, 33, 46, 58 and 72, sharing no TIC with the development cohort or the v1/v2
+  substrate); search settings unchanged from v2. If v3 fails, Phase 2 is recorded as not met and
+  the gate is not revised again. The failures of v1 and v2 stay on record.
+- Reliability, reported without a gate: completeness says nothing about false detections. The
+  search-wide false-alarm probability at the SNR 7 threshold is measured on the v3 stars with
+  sign-inverted light curves (`transiteye calibrate-fap`).
 
 ### Phase 3 — Known-planet audit
 
