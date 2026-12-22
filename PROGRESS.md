@@ -399,6 +399,21 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     be calibrated to BLS's false-alarm rate, and neither map measures false alarms. BLS stays
     the default. Files outside Git: `completeness_tls_v1/completeness.json` sha256 92c1a3d3…,
     BLS sha256 2f88fe84…, comparison `completeness_bls_vs_tls_v1.json`.
+  - Ten-target `transiteye detect` run (2026-12-22, laptop, code 01d98f8, before the residual
+    masking fix; one training-split sector each; lowest TICs with local FITS). Known planets:
+    WASP-154 b, WASP-77 A b, NGTS-17 b, Qatar-2 b and TOI-2382 b all found at the catalogue
+    period, depths within 3% of the audit's, vetting passed, chains converged, completeness
+    cells 0.96–0.98. Their extra candidates (WASP-77 A at 8.16 and 6.35 d, NGTS-17 at 14.37 d)
+    fail odd/even or secondary tests. Eclipse-like stars: 3 of 5 found at the catalogue period
+    or half of it and all fail vetting (odd/even, centroid, density or radius); 2 missed
+    (TIC 101462 at 4.174 d, TIC 927579 at 6.071 d). TIC 927579 gave a 0.8615 d candidate that
+    passes vetting with SNR rising 7 -> 13 -> 54 across candidates, the signature of the
+    residual-masking noise bug (not yet confirmed on this star). MCMC: 15 of 22 converged,
+    4 hit the step cap and 3 raised at start-up, all on eclipse-like or extra signals. Two
+    eclipsing stars listed one signal twice; `detect` now reports a repeated ephemeris once
+    (test). All five planets are giants, so the run does not test small planets.
+    Reports outside Git: `.transiteye-workspace/detect_ten/<TIC>/`. Open: rerun with the fixed
+    search; diagnose the MCMC start-up errors.
 
 - [~] Completeness plan Phase 2: injection-recovery map v1 (2026-12-22). Gate not met.
   - Run: `transiteye completeness --config configs/completeness.v1.toml` on the

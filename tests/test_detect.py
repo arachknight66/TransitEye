@@ -15,6 +15,7 @@ from transiteye.execution.detect import (
     _interval,
     completeness_at,
     detect_target,
+    duplicate_of,
     vet_candidate,
 )
 
@@ -97,3 +98,14 @@ def test_report_interval_uses_hpd_when_given():
     quantiles = [0.0, 0.05, 0.20, 0.45, 0.8]
     assert _interval(quantiles) == "0.20 <small>−0.15 / +0.25</small>"
     assert _interval(quantiles, [0.0, 0.36, 0.0, 0.7]) == "0.20 <small>−0.20 / +0.16</small>"
+
+
+def test_a_repeated_ephemeris_is_reported_once():
+    def cand(cid, period, epoch, hours=3.0):
+        return Candidate(candidate_id=cid, period_days=period, epoch_days=epoch,
+                         duration_hours=hours, depth_ppm=1e5, observed_event_count=5,
+                         detection_snr=50.0, search_significance=None)
+    first = cand("a", 2.6414, 100.0)
+    assert duplicate_of(cand("b", 2.6420, 100.0 + 3 * 2.6414 + 0.02), [first]) == "a"
+    assert duplicate_of(cand("c", 2.6414, 101.3), [first]) is None   # other phase
+    assert duplicate_of(cand("d", 5.2828, 100.0), [first]) is None   # other period
