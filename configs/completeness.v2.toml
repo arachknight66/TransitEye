@@ -1,6 +1,6 @@
 # Injection-recovery completeness map v2 (PLAN.md, "Completeness map and detection tool", Phase 2,
 # revised gate approved 2026-12-22). Differs from v1 only in: a fresh seed (new injections and a
-# new host draw), 100 trials per cell, and the corrected residual search (masked cadences are
+# same 298 stars as v1), 100 trials per cell, and the corrected residual search (masked cadences are
 # excluded from later periodograms and their noise). Regenerate with:
 #   uv run transiteye completeness --config configs/completeness.v2.toml --out <dir> --workers 7
 # Paths are relative to the repository root on the machine that holds the FITS archive; they can be
