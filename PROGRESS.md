@@ -421,7 +421,22 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     5; unexplained 21 (strongest TOI-1472 b at SNR 22, TOI-4029 b at 19, TOI-5599 b at 12).
     Files outside Git: `audit_rows_rescored.jsonl` (sha256 b4739686…),
     `audit_summary_rescored.json` (sha256 22d75bbb…).
-  - Open: investigate the 21 unexplained planets; the audit-against-map calibration check.
+  - The three strongest unexplained misses: TOI-4029 b and TOI-5599 b are gap aliases at 3/2 of
+    the catalogue period (two covered transits three periods apart; the two between fall in
+    data gaps, so P and 1.5P fit almost equally; 3/2 is not an accepted alias ratio). TOI-1472 b
+    is found in its own band (P = 6.3604 d, SNR 20.8) but outranked by the host's 0.3797 d
+    signal (SNR 23.6). Detrending keeps 95–104% of their depths.
+  - That diagnosis exposed a search bug: residual searches set masked transit cadences to 1.0,
+    so they entered the noise estimate as noise-free points. After masking the 0.38 d signal
+    twice (59% of cadences) the noise fell from 1598 to 59 ppm (a false SNR of 750.6), then to
+    zero, ending the search. Proxy for its reach: SNR more than doubles at a later candidate in
+    60 of 2,031 audit products and 240 of 3,200 map trials. Fixed (2026-12-22):
+    `bls_residual_masking = "exclude"` drops masked cadences from residual periodograms and
+    their noise; `"fill_unity"` stays pinned in frozen protocols and in map v1 (the completeness
+    config defaults to it, so v1's identity is unchanged). Regression test added. Map and
+    audit must be rerun with the fixed search.
+  - Open: 3/2 gap aliases as their own audit category; the remaining unexplained planets; the
+    audit-against-map calibration check.
 
 - [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
 

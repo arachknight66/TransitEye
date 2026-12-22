@@ -61,6 +61,7 @@ def blind_search(
         num_period_bands=settings.bls_period_bands,
         stellar_density_gcc=settings.bls_stellar_density_gcc,
         snr_noise=settings.bls_snr_noise,
+        residual_masking=settings.bls_residual_masking,
         band_detrender=lambda window: two_pass_detrend(
             prepared, baseline_window_days=window, device=device,
             estimator=settings.detrend_estimator,

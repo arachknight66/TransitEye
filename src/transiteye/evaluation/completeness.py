@@ -107,8 +107,10 @@ class CompletenessConfig:
 
     @property
     def analysis_settings(self) -> AnalysisSettings:
+        # Map v1 ran with the historical residual masking; a config that wants the corrected
+        # search sets bls_residual_masking = "exclude" explicitly (and so has its own identity).
         values = {"max_candidates": 3, "snr_threshold": 7.0, "screen_snr_threshold": 5.0,
-                  "device": "cpu"}
+                  "device": "cpu", "bls_residual_masking": "fill_unity"}
         values.update(dict(self.settings))
         return AnalysisSettings(**values)
 

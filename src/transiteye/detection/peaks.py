@@ -41,11 +41,15 @@ def find_candidates(
     num_period_bands: int = 6,
     stellar_density_gcc: float = 0.1,
     snr_noise: str = "std",
+    residual_masking: str = "fill_unity",
     band_detrender: Callable[[float], NDArray[np.float64]] | None = None,
 ) -> DetectionResult:
     """Search a light curve for periodic transit/eclipse candidates and stellar variability.
 
     Iteratively extracts up to `max_candidates` distinct dip signals from residual light curves.
+    ``residual_masking`` sets how earlier candidates' transits are removed before each residual
+    search: ``"exclude"`` drops those cadences; ``"fill_unity"`` (historical default) sets them
+    to 1.0, where they still enter the noise estimate as noise-free points.
     """
     time_days = dual_light_curve.prepared.time_days
     flux_detrended = dual_light_curve.detrended_flux
@@ -120,13 +124,19 @@ def find_candidates(
     else:
         raise ValueError("duration_policy must be 'global' or 'physical'.")
 
+    if residual_masking not in ("exclude", "fill_unity"):
+        raise ValueError("residual_masking must be 'exclude' or 'fill_unity'.")
+    masked_mask = np.zeros(length, dtype=np.bool_)
+
     def _search() -> tuple[BlsPeriodogram, NDArray[np.float64]]:
         results: list[tuple[BlsPeriodogram, NDArray[np.float64]]] = []
+        keep = ~masked_mask if residual_masking == "exclude" else slice(None)
         for low, high, longest_hours, flux in searches:
             try:
                 results.append((
                     run_bls(
-                        time_days, flux, flux_err=flux_err, device=device,
+                        time_days[keep], flux[keep],
+                        flux_err=None if flux_err is None else flux_err[keep], device=device,
                         min_period=low, max_period=high,
                         min_duration_hours=min_duration_hours,
                         max_duration_hours=longest_hours, num_durations=num_durations,
@@ -155,7 +165,6 @@ def find_candidates(
 
     candidates: list[Candidate] = []
     residual_bls: list[BlsPeriodogram] = []
-    masked_mask = np.zeros(length, dtype=np.bool_)
 
     curr_bls = primary_bls
 
@@ -170,7 +179,9 @@ def find_candidates(
         snr = curr_bls.best_snr
 
         # Analyze event statistics via Astropy BoxLeastSquares
-        bls_model = BoxLeastSquares(time_days, curr_flux, dy=flux_err)
+        keep = ~masked_mask if residual_masking == "exclude" else slice(None)
+        bls_model = BoxLeastSquares(
+            time_days[keep], curr_flux[keep], dy=None if flux_err is None else flux_err[keep])
         dur_days = duration_hours / 24.0
         stats = bls_model.compute_stats(period, dur_days, epoch)
 
