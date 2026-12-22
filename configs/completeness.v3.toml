@@ -1,0 +1,50 @@
+# Injection-recovery completeness map v3 (PLAN.md, Phase 2): the confirmation run for the per-trial
+# strong-signal gate frozen on 2026-12-22. Same grid, search and trials per cell as v2; new seed and
+# new stars. (v1 and v2 drew different injections into the same 298 stars.) Build the substrate with
+#   uv run python scripts/build_completeness_substrate.py --development <development.json> \
+#     --exclude-manifest .transiteye-workspace/completeness_substrate/substrate_manifest.json \
+#     --out .transiteye-workspace/completeness_substrate_v3 --sectors 17 33 46 58 72 --per-sector 80
+# then regenerate with
+#   uv run transiteye completeness --config configs/completeness.v3.toml --out <dir> --workers 7
+
+seed = 20261223
+
+[grid]
+period_min_days = 0.5
+period_max_days = 30.0
+period_bins = 8
+radius_min_rearth = 0.5
+radius_max_rearth = 16.0
+radius_bins = 8
+trials_per_cell = 100         # 95% Wilson half-width <= 0.10 per cell
+
+[injection]
+max_impact_parameter = 0.9    # b ~ U(0, 0.9); grazing geometries excluded
+# Quadratic TESS-band coefficients for a Sun-like star. Approximate values; a per-star
+# Teff/log g table (Claret 2017) replaces them once verified. Across u1 = 0.2-0.6 the mean
+# in-transit depth changes by about 10%, i.e. about 5% in radius, well inside one radius bin
+# (a factor 1.54).
+limb_darkening = [0.38, 0.21]
+
+[substrate]
+# Random SPOC 2-minute light curves from sectors 17, 33, 46, 58 and 72, excluding every TIC in the
+# development manifest and in the v1/v2 substrate (scripts/build_completeness_substrate.py). The development cohort is not
+# used: it was selected for catalogued eclipsing binaries and TOIs.
+manifest = ".transiteye-workspace/completeness_substrate_v3/substrate_manifest.json"
+archive_root = ".transiteye-workspace/completeness_substrate_v3"
+split = "completeness_substrate"
+size = 300
+
+[recovery]
+period_tolerance = 0.01
+aliases = [1.0, 0.5, 2.0, 0.3333333333333333, 3.0]
+
+[analysis]
+# The tool's blind search with default AnalysisSettings (physical duration grid, biweight v1,
+# robust out-of-transit SNR). Three candidates per light curve, so a host's own signal can
+# occupy a slot as it would in real use.
+max_candidates = 3
+snr_threshold = 7.0
+screen_snr_threshold = 5.0
+device = "cpu"
+bls_residual_masking = "exclude"
