@@ -175,11 +175,14 @@ def _compare_completeness(args: argparse.Namespace) -> int:
 
 
 def _audit_known_planets(args: argparse.Namespace) -> int:
-    from transiteye.evaluation.known_planet_audit import run_audit
+    from transiteye.evaluation.known_planet_audit import rescore_audit, run_audit
 
     settings = AnalysisSettings(max_candidates=args.max_candidates,
                                 snr_threshold=args.snr_threshold, screen_snr_threshold=5.0,
                                 device="cpu")
+    if args.rescore:
+        print(json.dumps(rescore_audit(args.out, settings), sort_keys=True))
+        return 0
     summary = run_audit(args.manifest, args.archive_root, args.out, settings,
                         workers=args.workers, limit=args.limit)
     print(json.dumps(summary, sort_keys=True))
@@ -744,6 +747,9 @@ def build_parser() -> argparse.ArgumentParser:
     audit_planets.add_argument("--limit", type=int)
     audit_planets.add_argument("--max-candidates", type=int, default=3)
     audit_planets.add_argument("--snr-threshold", type=float, default=7.0)
+    audit_planets.add_argument(
+        "--rescore", action="store_true",
+        help="re-match the saved audit_rows.jsonl in --out with the current matcher (no search)")
     audit_planets.set_defaults(handler=_audit_known_planets)
     calibrate = subparsers.add_parser(
         "calibrate-fap", help="calibrate search-wide false-alarm probability on null light curves"

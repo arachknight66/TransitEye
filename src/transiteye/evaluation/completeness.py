@@ -193,9 +193,12 @@ def match_candidate(
 ) -> tuple[int | None, float | None]:
     """Index of the first candidate matching the injection, and the alias ratio it matched at.
 
-    Period: ``|P_c / (a P) - 1| <= tolerance`` for an alias ratio ``a``. Epoch: the candidate's
-    epoch, folded at the shorter of the two periods, lies within half the injected (or reported,
-    if longer) duration of an injected transit.
+    Period: ``|P_c / (a P) - 1| <= tolerance`` for an alias ratio ``a``. Epoch: the true
+    ephemeris is first carried to the transit nearest the candidate's epoch with the true period;
+    the offset, folded at the shorter of the two periods, must lie within half the injected (or
+    reported, if longer) duration. Carrying the reference epoch with the true period matters
+    when it lies far outside the data (catalogue epochs can be years old): folding at the found
+    period would multiply its small error by hundreds of cycles.
     """
     for index, candidate in enumerate(candidates):
         found = candidate.get("period_days")
@@ -207,7 +210,8 @@ def match_candidate(
         if ratio is None:
             continue
         fold = min(found, period_days)
-        offset = (epoch - epoch_days + 0.5 * fold) % fold - 0.5 * fold
+        nearest = epoch_days + round((epoch - epoch_days) / period_days) * period_days
+        offset = (epoch - nearest + 0.5 * fold) % fold - 0.5 * fold
         half_width = 0.5 * max(duration_hours, float(candidate.get("duration_hours") or 0.0))
         if abs(offset) * 24.0 <= half_width:
             return index, ratio
