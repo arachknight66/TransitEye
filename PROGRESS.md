@@ -346,7 +346,7 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
   - Reproducibility: 20 randomly chosen trials re-run byte-identically; a full regeneration of
     `completeness.json` has not been compared yet.
   - Revising the gate after seeing these results is the user's decision (AGENTS.md); it is put
-    to him with a recommendation to fix both flaws and confirm on a fresh-seed run.
+    to the user with a recommendation to fix both flaws and confirm on a fresh-seed run.
 
 - [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
   - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
