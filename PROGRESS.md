@@ -412,8 +412,15 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     4 hit the step cap and 3 raised at start-up, all on eclipse-like or extra signals. Two
     eclipsing stars listed one signal twice; `detect` now reports a repeated ephemeris once
     (test). All five planets are giants, so the run does not test small planets.
-    Reports outside Git: `.transiteye-workspace/detect_ten/<TIC>/`. Open: rerun with the fixed
-    search; diagnose the MCMC start-up errors.
+    Reports outside Git: `.transiteye-workspace/detect_ten/<TIC>/`.
+  - Rerun with the fixed search (2026-12-22, `detect_ten_v2`, completeness from map v2): the
+    five planets are again found at their catalogue periods with unchanged depths and are the
+    only candidates; TIC 927579's false 0.8615 d candidate is gone (its 6.07 d binary is still
+    missed: two weak signals at 1.22 and 1.43 d, SNR 7.3, vetting incomplete). TIC 101462
+    (4.174 d) is still missed. Binaries 91961, 627436 and 737546 are found (two at half the
+    period) and rejected. One MCMC start-up error remained (emcee's condition-number check on
+    a 0.76 d eclipse); the check is now skipped because walkers are independent draws.
+    6 other chains were flagged unconverged, none on a planet.
 
 - [~] Completeness plan Phase 2: injection-recovery map v1 (2026-12-22). Gate not met.
   - Run: `transiteye completeness --config configs/completeness.v1.toml` on the
