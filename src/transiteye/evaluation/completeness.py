@@ -557,12 +557,16 @@ def _stratum(trials: Sequence[Mapping[str, Any]], config: CompletenessConfig) ->
             "cells": cells, "recovery_vs_expected_snr": curve}
 
 
+def _is_searchable(trial: Mapping[str, Any]) -> bool:
+    longest = trial.get("searched_max_period_days")
+    return (trial.get("transits_in_data", 0) >= 2 and longest is not None
+            and trial["period_days"] <= longest)
+
+
 def _searchable(valid: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Recovery over trials the search can in principle find: two or more covered transits and
     a period inside the searched range. Basis of the revised strong-signal gate (2026-12-22)."""
-    group = [t for t in valid if t.get("transits_in_data", 0) >= 2
-             and t.get("searched_max_period_days") is not None
-             and t["period_days"] <= t["searched_max_period_days"]]
+    group = [t for t in valid if _is_searchable(t)]
     if not group or any(t.get("expected_snr_red") is None for t in group):
         return {"searchable": len(group), "searchable_recovered": None,
                 "searchable_fraction": None, "searchable_median_expected_snr_red": None}
@@ -591,6 +595,33 @@ def strong_signal_gate(summary: Mapping[str, Any], *, min_trials: int = 50,
                         for c in failing]}
 
 
+def per_trial_strong_gate(trials: Sequence[Mapping[str, Any]], *, snr: float = 20.0,
+                          recovery: float = 0.95, min_cell_trials: int = 20) -> dict[str, Any]:
+    """Phase 2 criterion (c) as frozen on 2026-12-22 before map v3 (PLAN).
+
+    A strong trial is searchable and has its *own* correlated-noise expected SNR above ``snr``.
+    Passes when the pooled 95% Wilson lower bound is at least ``recovery`` and every cell with
+    at least ``min_cell_trials`` strong trials recovers at least ``recovery`` of them.
+    """
+    searchable = [t for t in trials if _counted(t) and _is_searchable(t)]
+    strong = [t for t in searchable if (t.get("expected_snr_red") or 0.0) > snr]
+    by_cell: dict[tuple[int, int], list[bool]] = {}
+    for t in strong:
+        by_cell.setdefault((t["period_bin"], t["radius_bin"]), []).append(bool(t["recovered"]))
+    tested = {key: hits for key, hits in by_cell.items() if len(hits) >= min_cell_trials}
+    failing = [{"period_bin": key[0], "radius_bin": key[1], "strong": len(hits),
+                "recovered": sum(hits)}
+               for key, hits in sorted(tested.items()) if sum(hits) / len(hits) < recovery]
+    k, n = sum(bool(t["recovered"]) for t in strong), len(strong)
+    interval = list(wilson_interval(k, n, Z_95))
+    return {"strong_trials": n, "recovered": k, "wilson95": interval,
+            "searchable_without_noise_estimate": sum(
+                t.get("expected_snr_red") is None for t in searchable),
+            "cells_tested": len(tested), "failing_cells": failing,
+            "missed_trial_ids": sorted(t["trial_id"] for t in strong if not t["recovered"]),
+            "passes": bool(tested) and interval[0] >= recovery and not failing}
+
+
 def summarise(trials: Sequence[Mapping[str, Any]], config: CompletenessConfig,
               quiet_hosts: Iterable[str] = ()) -> dict[str, Any]:
     """Per-cell recovery with Wilson intervals and the SNR physics check, for all hosts and for
@@ -609,6 +640,7 @@ def summarise(trials: Sequence[Mapping[str, Any]], config: CompletenessConfig,
     }
     if any(t.get("expected_snr_red") is not None for t in trials):
         summary["strong_signal_gate"] = strong_signal_gate(summary)
+        summary["strong_signal_gate_per_trial"] = per_trial_strong_gate(trials)
     return summary
 
 
