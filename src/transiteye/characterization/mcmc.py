@@ -271,9 +271,11 @@ def sample_transit(
         hpd[name] = (*hpd_interval(column, 0.6827), *hpd_interval(column, 0.9545))
     depth_samples = np.array([v["k"] ** 2 for v in values])
     summary["depth_k2"] = tuple(float(x) for x in np.percentile(depth_samples, QUANTILES))
+    hpd["depth_k2"] = (*hpd_interval(depth_samples, 0.6827), *hpd_interval(depth_samples, 0.9545))
     if radius_rsun is not None and math.isfinite(radius_rsun) and radius_rsun > 0:
         radius = np.array([v["k"] for v in values]) * radius_rsun * 109.07637
         summary["radius_rearth"] = tuple(float(x) for x in np.percentile(radius, QUANTILES))
+        hpd["radius_rearth"] = (*hpd_interval(radius, 0.6827), *hpd_interval(radius, 0.9545))
     flags = [] if converged else ["mcmc_unconverged"]
     upper_b = np.percentile([v["b"] for v in values], 84)
     if upper_b > 0.9:
