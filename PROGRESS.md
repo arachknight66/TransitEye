@@ -386,6 +386,19 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
   - Limb darkening cross-check: the Claret (2017) TESS table shipped with TLS gives
     (u1, u2) = (0.371, 0.209) at Teff 5700 K, log g 4.5, so the map's (0.38, 0.21) is within
     0.01 of the tabulated Sun-like value.
+  - TLS map v1 vs BLS map v1 (2026-12-22, identical injections and hosts, both with the
+    historical residual masking): 3,061 paired trials (139 excluded, a/R* < 2). BLS 1,201
+    recovered (0.392 [0.375, 0.410]), TLS 1,065 (0.348 [0.331, 0.365]); only BLS 171, only TLS
+    35, McNemar p = 1e-22; 3 of 64 cells significant after Holm, all favouring BLS (6.5–18 d,
+    6.7–16 R_earth). The two agree within 1 point below 2.3 d and diverge with period (10.8–18 d:
+    26.0% vs 14.5%). Excluding injections below 0.60 d (outside the TLS grid): 38.5% vs 34.0%.
+    Of the 171 BLS-only trials, TLS found the planet as its band's strongest peak in 160, but
+    157 of those had SDE < 7 (127 of them at TLS SNR >= 7). So the difference is mainly the
+    admission threshold, not the template; per-band SDE normalisation at long periods is the
+    likely cause (untested). This is not a "BLS beats TLS" result: the TLS threshold must first
+    be calibrated to BLS's false-alarm rate, and neither map measures false alarms. BLS stays
+    the default. Files outside Git: `completeness_tls_v1/completeness.json` sha256 92c1a3d3…,
+    BLS sha256 2f88fe84…, comparison `completeness_bls_vs_tls_v1.json`.
 
 - [~] Completeness plan Phase 2: injection-recovery map v1 (2026-12-22). Gate not met.
   - Run: `transiteye completeness --config configs/completeness.v1.toml` on the
