@@ -50,6 +50,8 @@ def _moves():
 
 
 QUANTILES = (2.5, 16.0, 50.0, 84.0, 97.5)
+MAX_ERROR_SCALE = 5.0
+MISFIT_FLAG = "model_misfit_error_scale_at_ceiling"
 PARAMETERS = ("t0", "period", "k", "b", "ln_t14", "q1", "q2", "ln_error_scale", "f0")
 
 
@@ -145,7 +147,7 @@ class TransitPosterior:
                 and 1e-4 < k < 0.5 and 0.0 <= b < 1.0 + k
                 and math.log(5.0 / 1440.0) < ln_t14 < math.log(0.25 * period)
                 and 0.0 < q1 < 1.0 and 0.0 < q2 < 1.0
-                and math.log(0.2) < ln_beta < math.log(5.0) and 0.9 < f0 < 1.1)
+                and math.log(0.2) < ln_beta < math.log(MAX_ERROR_SCALE) and 0.9 < f0 < 1.1)
 
     def light_curve(self, theta: NDArray[np.float64]) -> NDArray[np.float64]:
         t0, period, k, b, ln_t14, q1, q2, _, f0 = theta
@@ -201,6 +203,7 @@ def sample_transit(
 ) -> McmcResult:
     """Sample the transit posterior around a detected candidate (detrended, normalised flux)."""
     import emcee
+    from emcee.ensemble import walkers_independent
 
     settings = settings or McmcSettings()
     time = np.asarray(time, dtype=np.float64)
@@ -248,17 +251,18 @@ def sample_transit(
     converged = False
     tau = np.full(ndim, np.nan)
     while sampler.iteration < settings.max_steps:
-        # Walkers are independent Gaussian draws accepted by the posterior, so emcee's
-        # condition-number check adds nothing; it fails spuriously when the accepted ball is a
-        # thin sliver (deep, short-period eclipses), and between blocks the state is the
-        # sampler's own.
+        # emcee's condition-number check raises on any block's opening state. On TIC 737546
+        # (0.7644 d) the start was healthy (condition number 2.4), but the ensemble passed
+        # through a nearly degenerate state while still climbing to the optimum, and then left
+        # it. So the check is not fatal here; it is applied to the final state instead: a
+        # collapsed ensemble can never count as converged.
         state = sampler.run_mcmc(state, settings.block_steps, progress=False,
                                  skip_initial_state_check=True)
         tau = sampler.get_autocorr_time(tol=0)
         if np.all(np.isfinite(tau)):
             long_enough = sampler.iteration > settings.tau_factor * float(np.max(tau))
             stable = np.all(np.abs(previous_tau - tau) / tau < settings.tau_tolerance)
-            if long_enough and stable:
+            if long_enough and stable and walkers_independent(state.coords):
                 converged = True
                 break
         previous_tau = tau
@@ -280,6 +284,10 @@ def sample_transit(
         radius = np.array([v["k"] for v in values]) * radius_rsun * 109.07637
         summary["radius_rearth"] = tuple(float(x) for x in np.percentile(radius, QUANTILES))
     flags = [] if converged else ["mcmc_unconverged"]
+    if summary["error_scale"][4] > 0.95 * MAX_ERROR_SCALE:
+        # The scatter cannot be explained by the transit model plus rescaled noise, so the
+        # (narrow) intervals describe a wrong model.
+        flags.append(MISFIT_FLAG)
     upper_b = np.percentile([v["b"] for v in values], 84)
     if upper_b > 0.9:
         flags.append("grazing_or_degenerate_impact_parameter")
