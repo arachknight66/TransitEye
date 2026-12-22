@@ -31,6 +31,40 @@ Analyze a local SPOC or TESS-SPOC light curve end to end:
 uv run --no-sync transiteye analyze-fits path/to/lightcurve.fits --device auto
 ```
 
+### Search a star for transiting planets
+
+```bash
+uv sync --locked
+uv run --no-sync transiteye detect "TIC 307210830" --out results/tic307210830 \
+  --completeness .transiteye-workspace/completeness_v1/completeness.json
+```
+
+`detect` fetches the target's SPOC 2-min sectors (or takes `--fits` files), runs the blind BLS
+search on each sector, vets every candidate (odd/even depth, secondary eclipse, centroid offset,
+stellar density, radius below 22.4 Earth radii), samples the transit posterior with emcee for
+candidates above SNR 7 (median with 68% highest-posterior-density intervals; unconverged chains
+are flagged), and looks up the injection-recovery completeness at the candidate's period and
+radius. It writes `report.json` and a self-contained `report.html`. A candidate that passes every
+test is a planet candidate, not a confirmed planet: confirmation needs independent follow-up.
+
+### Regenerate the completeness map
+
+The map is the measured probability that the search recovers a planet of a given period and
+radius, from physical batman injections into real light curves of the `completeness_substrate`
+split. One command regenerates it (resumable; same config and seed give the same trials):
+
+```bash
+uv run --no-sync transiteye completeness --config configs/completeness.v1.toml \
+  --out .transiteye-workspace/completeness_v1 --workers 7
+```
+
+The substrate (400 SPOC 2-min products, none from the development cohort) is listed in the
+config; build it once with `scripts/build_completeness_substrate.py`. The TLS map uses
+`configs/completeness_tls.v1.toml` (needs `--extra tls`); compare the two trial by trial with
+`transiteye compare-completeness RUN_A RUN_B` (McNemar per cell, Holm-adjusted). The known-planet
+audit is `transiteye audit-known-planets`. The map's current gate status and limitations are in
+`PROGRESS.md`.
+
 Preview official archive products for a qualified ID, then freeze and fetch them into the
 configured workspace:
 
