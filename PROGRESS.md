@@ -349,8 +349,18 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     truth sits on the edge of the posterior's support, and for fixed T14 rho* is at its maximum
     there, so an equal-tailed interval excludes it by construction. This is a property of the
     interval, not of the sampler. The sampler now also reports highest-posterior-density (HPD)
-    intervals, which can reach the boundary, and the coverage test records both; v2 is being run
-    on the laptop. Results: `/mnt/project-files/transiteye-completeness/phase4/`.
+    intervals, which can reach the boundary, and the coverage test records both.
+    Results: `/mnt/project-files/transiteye-completeness/phase4/`.
+  - Coverage test v2 (2026-12-22, same 100 injections and seeds, HPD intervals; rows sha256
+    66190a78…): 96 converged. 68% / 95% HPD coverage with 95% Wilson intervals:
+    P 0.74 [0.64, 0.82] / 0.96 [0.90, 0.98]; T0 0.68 [0.58, 0.76] / 0.99 [0.94, 1.00];
+    k 0.72 [0.62, 0.80] / 0.95 [0.88, 0.98]; b 0.60 [0.50, 0.70] / 0.97 [0.91, 0.99];
+    T14 0.67 [0.57, 0.75] / 0.99 [0.94, 1.00]; rho* 0.72 [0.62, 0.80] / 0.99 [0.94, 1.00].
+    Every interval contains its nominal level, so the coverage part of the Phase 4 gate passes
+    with HPD intervals; rho* 68% coverage for b < 0.2 rises from 9/29 to 22/29. T0 and T14 lean
+    conservative at 95%. Caveat: Bayesian intervals are calibrated on average over the prior,
+    and the injected b ~ U(0, 0.8) differs from it, so exact nominal coverage is not expected
+    per stratum. The report quotes HPD intervals. Open: known-planet pulls (median |pull| < 1).
   - Exposure supersampling was tested as the cause of an early undercovering trial and ruled out
     (factor 5 vs 1 changed nothing at 2-min cadence).
 
