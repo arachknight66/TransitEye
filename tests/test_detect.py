@@ -7,7 +7,7 @@ import batman
 import numpy as np
 import pytest
 
-from transiteye.characterization.mcmc import McmcSettings
+from transiteye.characterization.mcmc import MISFIT_FLAG, McmcSettings
 from transiteye.domain.models import AnalysisSettings, Candidate, LightCurve, Provenance
 from transiteye.execution.detect import (
     DISCLAIMER,
@@ -16,6 +16,7 @@ from transiteye.execution.detect import (
     completeness_at,
     detect_target,
     duplicate_of,
+    usable_posterior,
     vet_candidate,
 )
 
@@ -109,3 +110,9 @@ def test_a_repeated_ephemeris_is_reported_once():
     assert duplicate_of(cand("b", 2.6420, 100.0 + 3 * 2.6414 + 0.02), [first]) == "a"
     assert duplicate_of(cand("c", 2.6414, 101.3), [first]) is None   # other phase
     assert duplicate_of(cand("d", 5.2828, 100.0), [first]) is None   # other period
+
+
+def test_only_converged_fitting_posteriors_are_usable():
+    assert usable_posterior({"converged": True, "flags": []})
+    assert not usable_posterior({"converged": False, "flags": ["mcmc_unconverged"]})
+    assert not usable_posterior({"converged": True, "flags": [MISFIT_FLAG]})

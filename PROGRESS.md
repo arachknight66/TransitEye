@@ -418,8 +418,13 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     only candidates; TIC 927579's false 0.8615 d candidate is gone (its 6.07 d binary is still
     missed: two weak signals at 1.22 and 1.43 d, SNR 7.3, vetting incomplete). TIC 101462
     (4.174 d) is still missed. Binaries 91961, 627436 and 737546 are found (two at half the
-    period) and rejected. One MCMC start-up error remained (emcee's condition-number check on
-    a 0.76 d eclipse); the check is now skipped because walkers are independent draws.
+    period) and rejected. One MCMC error remained (emcee's condition-number check on TIC
+    737546's 0.76 d eclipse). Diagnosis: the start walkers are healthy (condition number 2.4);
+    the check failed on a transient state between blocks, which the chain then left. It is now
+    applied to the final state, as a condition for convergence. That chain still does not
+    converge, and its error scale sits at the ceiling (5.0): the transit model does not fit an
+    eclipsing binary. Such fits are now flagged, and reports withhold the parameters of
+    unconverged or misfitting chains.
     6 other chains were flagged unconverged, none on a planet.
 
 - [~] Completeness plan Phase 2: injection-recovery map v1 (2026-12-22). Gate not met.
