@@ -200,6 +200,11 @@ class AnalysisSettings:
     bls_period_bands: int = 6
     bls_stellar_density_gcc: float = 0.1
     bls_snr_noise: str = "robust_oot"
+    # Residual searches after a candidate is masked: "exclude" drops masked cadences from the
+    # periodogram and its noise estimate (2026-12-22). "fill_unity" (historical, frozen
+    # protocols) sets them to 1.0, which still counts them as noise-free cadences: the noise
+    # estimate collapses and later candidates get inflated SNR.
+    bls_residual_masking: str = "exclude"
     # One biweight estimator on CPU and GPU; "wotan_legacy" reproduces historical results.
     detrend_estimator: str = "transiteye_biweight_v1"
     # Soft-L1 scale of the trapezoid and batman fits in noise sigmas; None = historical constants.
@@ -255,6 +260,8 @@ class AnalysisSettings:
             raise ValueError("bls_stellar_density_gcc must be finite and positive.")
         if self.bls_snr_noise not in ("std", "robust_oot"):
             raise ValueError("bls_snr_noise must be 'std' or 'robust_oot'.")
+        if self.bls_residual_masking not in ("exclude", "fill_unity"):
+            raise ValueError("bls_residual_masking must be 'exclude' or 'fill_unity'.")
         if self.bootstrap_replicates < 1:
             raise ValueError("bootstrap_replicates must be positive.")
         if self.quality_mask < 0:
