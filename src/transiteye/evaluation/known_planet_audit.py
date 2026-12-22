@@ -157,12 +157,63 @@ def audit_product(record: Mapping[str, Any], archive_root: str,
             "in_transit_cadences": n_in, "noise_ppm": sigma * 1e6, "expected_snr": expected,
             "recovered": rank is not None, "alias_ratio": ratio, "matched_rank": rank,
             "period_only_match": period_only, "radius_rearth_from_depth": radius_rearth,
+            "searched_max_period": searched_max,
         })
         row["reason"] = ("recovered" if rank is not None and ratio == 1.0 else
                          "recovered_at_alias" if rank is not None else
                          classify_miss(row, settings, searched_max))
         rows.append(row)
     return rows
+
+
+def rescore_rows(rows: Sequence[Mapping[str, Any]], settings: AnalysisSettings
+                 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Re-match saved audit rows with the current matcher, without searching again.
+
+    A row that stays unmatched keeps its ladder reason (the ladder inputs do not depend on the
+    matcher). A row that was recovered but no longer matches is classified again; rows written
+    before ``searched_max_period`` was recorded skip the period-range rung, and such flips are
+    counted so they can be inspected.
+    """
+    out: list[dict[str, Any]] = []
+    changes: dict[str, int] = {}
+    for row in rows:
+        new = dict(row)
+        if row.get("failure") is None and "reason" in row:
+            rank, ratio = match_candidate(row["candidates"], row["period_days"],
+                                          row["epoch_days"], row["duration_hours"],
+                                          aliases=DEFAULT_ALIASES)
+            new.update({"recovered": rank is not None, "alias_ratio": ratio,
+                        "matched_rank": rank})
+            if rank is not None:
+                new["reason"] = "recovered" if ratio == 1.0 else "recovered_at_alias"
+            elif row["reason"] in ("recovered", "recovered_at_alias"):
+                new["reason"] = classify_miss(
+                    new, settings, float(row.get("searched_max_period", math.inf)))
+            if new["reason"] != row["reason"]:
+                key = f"{row['reason']} -> {new['reason']}"
+                changes[key] = changes.get(key, 0) + 1
+        out.append(new)
+    return out, changes
+
+
+def rescore_audit(output_dir: Path, settings: AnalysisSettings) -> dict[str, Any]:
+    """Re-score ``audit_rows.jsonl`` into ``audit_rows_rescored.jsonl`` and a new summary."""
+    rows = [json.loads(line) for line in
+            (output_dir / "audit_rows.jsonl").read_text().splitlines() if line.strip()]
+    rescored, changes = rescore_rows(rows, settings)
+    with (output_dir / "audit_rows_rescored.jsonl").open("w") as stream:
+        for row in rescored:
+            stream.write(json.dumps(row, sort_keys=True, default=float) + "\n")
+    previous = json.loads((output_dir / "audit_summary.json").read_text())
+    summary = summarise_audit(rescored) | {
+        "manifest_sha256": previous.get("manifest_sha256"),
+        "products": previous.get("products"), "rescored_from": "audit_rows.jsonl",
+        "reason_changes": changes,
+    }
+    (output_dir / "audit_summary_rescored.json").write_text(
+        json.dumps(summary, indent=1, sort_keys=True))
+    return summary
 
 
 def select_products(manifest: Mapping[str, Any], split: str = "train") -> list[dict[str, Any]]:

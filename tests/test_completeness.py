@@ -165,3 +165,15 @@ def test_config_file_in_repository_loads():
     assert len(config.period_edges_days) == 9 and len(config.radius_edges_rearth) == 9
     assert config.analysis_settings.bls_duration_policy == "physical"
     assert config.trials_per_cell >= 50
+
+
+def test_match_carries_an_old_reference_epoch_with_the_true_period():
+    # Catalogue epoch ~800 cycles before the data; the search's period is 0.03% off.
+    true_period, true_epoch = 3.0, -1000.0
+    data_epoch = true_epoch + 800 * true_period + 0.01  # a transit inside the data
+    found = [{"period_days": true_period * 1.0003, "epoch_days": data_epoch,
+              "duration_hours": 2.0}]
+    assert match_candidate(found, true_period, true_epoch, 2.0) == (0, 1.0)
+    # A candidate half a period away is still rejected.
+    shifted = [dict(found[0], epoch_days=data_epoch + 1.5)]
+    assert match_candidate(shifted, true_period, true_epoch, 2.0) == (None, None)
