@@ -222,6 +222,27 @@ def _mcmc_row(result: McmcResult) -> dict[str, Any]:
             "hpd": {k: list(v) for k, v in result.hpd.items()}}
 
 
+def duplicate_of(candidate: Any, earlier: Sequence[Any], tolerance: float = 0.01) -> str | None:
+    """Id of an earlier candidate with the same ephemeris, if any.
+
+    A deep eclipse wider than the residual-search mask can be found again at the same period
+    and phase; it is the same signal, so it is reported once.
+    """
+    period, epoch = candidate.period_days, candidate.epoch_days
+    if not period or epoch is None:
+        return None
+    for other in earlier:
+        if not other.period_days or other.epoch_days is None:
+            continue
+        if abs(period / other.period_days - 1.0) > tolerance:
+            continue
+        half = 0.5 * max(candidate.duration_hours or 0.0, other.duration_hours or 0.0) / 24.0
+        offset = (epoch - other.epoch_days + 0.5 * other.period_days) % other.period_days
+        if abs(offset - 0.5 * other.period_days) <= half:
+            return other.candidate_id
+    return None
+
+
 def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
                    analysis_settings: AnalysisSettings, detect_settings: DetectSettings,
                    output_dir: Path, completeness: Mapping[str, Any] | None,
@@ -243,9 +264,14 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
         "fit_exposure_days": exposure,
         "candidates": [],
     }
-    for candidate in result.candidates:
+    for index, candidate in enumerate(result.candidates):
         entry: dict[str, Any] = {"candidate": as_jsonable(candidate), "mcmc": None,
                                  "mcmc_error": None}
+        duplicate = duplicate_of(candidate, result.candidates[:index])
+        if duplicate is not None:
+            entry["duplicate_of"] = duplicate
+            section.setdefault("duplicates", []).append(entry)
+            continue
         radius = candidate.companion_radius_rearth
         snr = candidate.detection_snr or 0.0
         fit_failed = "fit_failed" in candidate.flags
@@ -361,6 +387,11 @@ def render_html(report: Mapping[str, Any]) -> str:
                    f"{_fmt(section['stellar_radius_rsun'])} R<sub>☉</sub>.</p>")
         if not section["candidates"]:
             out.append("<p>No periodic signal cleared the detection threshold.</p>")
+        for entry in section.get("duplicates", ()):
+            cand = entry["candidate"]
+            out.append(f"<p class='na'>{_fmt(cand['candidate_id'])} repeats "
+                       f"{_fmt(entry['duplicate_of'])} (same period and phase) and is not "
+                       "reported separately.</p>")
         for entry in section["candidates"]:
             cand, vet = entry["candidate"], entry["vetting"]
             status = vet["status"].replace("_", " ")
