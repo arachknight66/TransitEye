@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -10,9 +11,12 @@ from astropy.io import fits
 
 from transiteye.evaluation.completeness import (
     CompletenessConfig,
+    binned_noise,
     load_config,
     match_candidate,
+    noise_at,
     run_completeness,
+    strong_signal_gate,
     trial_specs,
     wilson_interval,
 )
@@ -177,3 +181,37 @@ def test_match_carries_an_old_reference_epoch_with_the_true_period():
     # A candidate half a period away is still rejected.
     shifted = [dict(found[0], epoch_days=data_epoch + 1.5)]
     assert match_candidate(shifted, true_period, true_epoch, 2.0) == (None, None)
+
+
+def test_binned_noise_falls_as_white_noise_and_slower_for_red_noise():
+    rng = np.random.default_rng(3)
+    time = np.arange(0.0, 27.0, 2.0 / 1440.0)
+    white = 1.0 + rng.normal(0.0, 1e-3, time.size)
+    table = binned_noise(time, white)
+    # 1 h holds 30 cadences: 1000 / sqrt(30) = 183 ppm.
+    assert table["1"] == pytest.approx(1000 / math.sqrt(30), rel=0.1)
+    assert noise_at(table, 1.0) == pytest.approx(table["1"])
+    assert noise_at(table, 0.25) == pytest.approx(table["0.5"] * math.sqrt(2))
+    assert noise_at(table, 48.0) is None
+    # A 1 d sinusoid of 500 ppm barely averages down over a few hours.
+    red = white + 5e-4 * np.sin(2 * np.pi * time)
+    assert binned_noise(time, red)["6"] > 3 * table["6"]
+
+
+def test_strong_signal_gate_uses_only_qualifying_cells():
+    def cell(snr, fraction, counted=60):
+        return {"period_days": [1, 2], "radius_rearth": [4, 8], "counted": counted,
+                "searchable": counted, "searchable_fraction": fraction,
+                "searchable_median_expected_snr_red": snr}
+    summary = {"cells": [cell(30, 0.97), cell(10, 0.2), cell(40, 0.5, counted=20)]}
+    assert strong_signal_gate(summary) == {"qualifying_cells": 1, "failing_cells": 0,
+                                           "passes": True, "failing": []}
+    summary["cells"].append(cell(25, 0.9))
+    assert strong_signal_gate(summary)["passes"] is False
+
+
+def test_run_records_correlated_noise_snr_and_the_revised_gate(tmp_path):
+    summary = run_completeness(_miniature(tmp_path), tmp_path / "out", workers=1)
+    assert "strong_signal_gate" in summary
+    cells = [c for c in summary["cells"] if c["searchable"]]
+    assert cells and all(c["searchable_median_expected_snr_red"] > 0 for c in cells)
