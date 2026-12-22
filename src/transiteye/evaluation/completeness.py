@@ -236,6 +236,10 @@ class SubstrateHost:
     exposure_days: float
     noise_ppm: float
     own_candidates: tuple[dict[str, float], ...]
+    # Robust scatter of the pass-1 flux averaged in bins of each timescale (hours -> ppm).
+    # White noise falls as 1/sqrt(n); correlated noise (spots, pulsation, residual trends)
+    # falls more slowly, which a per-cadence sigma cannot see (Pont, Zucker & Queloz 2006).
+    binned_noise_ppm: dict[str, float] = field(default_factory=dict)
 
 
 def _hash_order(key: str, seed: int) -> str:
@@ -293,6 +297,50 @@ def _tls_candidate_rows(prepared: Any, config: CompletenessConfig) -> list[dict[
             for p in admitted(peaks, settings.max_candidates, config.tls_sde_threshold)]
 
 
+NOISE_TIMESCALES_HOURS = (0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 13.0, 18.0, 24.0)
+
+
+def binned_noise(time_days: np.ndarray, flux: np.ndarray,
+                 timescales_hours: Sequence[float] = NOISE_TIMESCALES_HOURS) -> dict[str, float]:
+    """Robust scatter (ppm) of the flux averaged in non-overlapping bins of each timescale.
+
+    Bins holding fewer than half their expected cadences (gaps, edges) are dropped; a timescale
+    with fewer than eight usable bins is omitted.
+    """
+    good = np.isfinite(time_days) & np.isfinite(flux)
+    time, values = np.asarray(time_days)[good], np.asarray(flux)[good] - 1.0
+    if time.size < 16:
+        return {}
+    cadence = float(np.median(np.diff(time)))
+    out: dict[str, float] = {}
+    for hours in timescales_hours:
+        width = hours / 24.0
+        index = np.floor((time - time[0]) / width).astype(np.int64)
+        counts = np.bincount(index)
+        sums = np.bincount(index, weights=values)
+        usable = counts >= max(1.0, 0.5 * width / cadence)
+        if np.count_nonzero(usable) < 8:
+            continue
+        out[f"{hours:g}"] = _robust_sigma(sums[usable] / counts[usable]) * 1e6
+    return out
+
+
+def noise_at(binned: Mapping[str, float], hours: float) -> float | None:
+    """Binned scatter (ppm) at ``hours`` by log-log interpolation.
+
+    Below the shortest tabulated timescale it is extrapolated as white noise (1/sqrt(t));
+    beyond the longest it is unknown (None).
+    """
+    points = sorted((float(k), v) for k, v in binned.items() if v and v > 0)
+    if not points or hours > points[-1][0]:
+        return None
+    if hours <= points[0][0]:
+        return points[0][1] * math.sqrt(points[0][0] / hours)
+    x = np.log([p[0] for p in points])
+    y = np.log([p[1] for p in points])
+    return float(np.exp(np.interp(math.log(hours), x, y)))
+
+
 def _robust_sigma(values: np.ndarray) -> float:
     values = values[np.isfinite(values)]
     if values.size == 0:
@@ -342,6 +390,8 @@ def describe_host(record: Mapping[str, Any], config: CompletenessConfig) -> dict
             density_gcc=stellar_density_gcc(radius, logg_cgs=logg), teff_k=teff,
             exposure_days=float(exposure.days), noise_ppm=noise * 1e6,
             own_candidates=_candidate_rows(search.detection),
+            binned_noise_ppm=binned_noise(np.asarray(prepared.time_days),
+                                          np.asarray(search.pass1.detrended_flux)),
         )),
     }
 
@@ -416,6 +466,17 @@ def run_trial(spec: TrialSpec, host: SubstrateHost, light_curve: LightCurve,
                            if sigma > 0 and np.any(in_transit) else 0.0)
     row["transits_in_data"] = transit_epochs_in_data(
         prepared.time_days, spec.period_days, epoch, max(geometry.duration_hours, 1e-3))
+    # Correlated-noise expected SNR: depth over the scatter of transit-length averages,
+    # times sqrt(covered transits). Equals expected_snr for white noise.
+    sigma_t14 = noise_at(host.binned_noise_ppm, max(geometry.duration_hours, 1e-3))
+    row["expected_snr_red"] = (
+        depth * 1e6 * math.sqrt(row["transits_in_data"]) / sigma_t14
+        if sigma_t14 and row["transits_in_data"] else None)
+    time = np.asarray(prepared.time_days)
+    baseline = float(np.nanmax(time) - np.nanmin(time))
+    row["searched_max_period_days"] = (
+        settings.bls_max_period_days if settings.bls_max_period_days is not None
+        else max(settings.bls_min_period_days + 0.1, 0.5 * baseline))
     try:
         if config.search_backend == "tls":
             candidates = _tls_candidate_rows(prepared, config)
@@ -509,6 +570,7 @@ def _stratum(trials: Sequence[Mapping[str, Any]], config: CompletenessConfig) ->
                 "median_expected_snr": float(np.median(snr)) if snr else None,
                 "fraction_two_or_more_transits": (
                     sum(t.get("transits_in_data", 0) >= 2 for t in valid) / n if n else None),
+                **_searchable(valid),
             })
     valid = [t for t in trials if _counted(t)]
     snr_edges = [0, 2, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 30, 50, 100, 1e9]
@@ -527,13 +589,47 @@ def _stratum(trials: Sequence[Mapping[str, Any]], config: CompletenessConfig) ->
             "cells": cells, "recovery_vs_expected_snr": curve}
 
 
+def _searchable(valid: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Recovery over trials the search can in principle find: two or more covered transits and
+    a period inside the searched range. Basis of the revised strong-signal gate (2026-12-22)."""
+    group = [t for t in valid if t.get("transits_in_data", 0) >= 2
+             and t.get("searched_max_period_days") is not None
+             and t["period_days"] <= t["searched_max_period_days"]]
+    if not group or any(t.get("expected_snr_red") is None for t in group):
+        return {"searchable": len(group), "searchable_recovered": None,
+                "searchable_fraction": None, "searchable_median_expected_snr_red": None}
+    k = sum(bool(t["recovered"]) for t in group)
+    return {"searchable": len(group), "searchable_recovered": k,
+            "searchable_fraction": k / len(group),
+            "searchable_wilson95": list(wilson_interval(k, len(group), Z_95)),
+            "searchable_median_expected_snr_red": float(
+                np.median([t["expected_snr_red"] for t in group]))}
+
+
+def strong_signal_gate(summary: Mapping[str, Any], *, min_trials: int = 50,
+                       snr: float = 20.0, recovery: float = 0.95) -> dict[str, Any]:
+    """Revised Phase 2 gate (PLAN, 2026-12-22): every cell whose searchable trials have median
+    correlated-noise expected SNR above ``snr`` and at least ``min_trials`` counted trials must
+    recover at least ``recovery`` of its searchable trials."""
+    qualifying = [c for c in summary["cells"]
+                  if c.get("searchable_median_expected_snr_red") is not None
+                  and c["searchable_median_expected_snr_red"] > snr
+                  and c["counted"] >= min_trials]
+    failing = [c for c in qualifying if c["searchable_fraction"] < recovery]
+    return {"qualifying_cells": len(qualifying), "failing_cells": len(failing),
+            "passes": bool(qualifying) and not failing,
+            "failing": [{"period_days": c["period_days"], "radius_rearth": c["radius_rearth"],
+                         "searchable": c["searchable"], "fraction": c["searchable_fraction"]}
+                        for c in failing]}
+
+
 def summarise(trials: Sequence[Mapping[str, Any]], config: CompletenessConfig,
               quiet_hosts: Iterable[str] = ()) -> dict[str, Any]:
     """Per-cell recovery with Wilson intervals and the SNR physics check, for all hosts and for
     hosts whose own blind search returned no candidate ("quiet")."""
     quiet = set(quiet_hosts)
     overall = _stratum(trials, config)
-    return {
+    summary = {
         "schema_version": SCHEMA_VERSION,
         "config_sha256": config.identity(),
         "snr_threshold": config.analysis_settings.snr_threshold,
@@ -543,6 +639,9 @@ def summarise(trials: Sequence[Mapping[str, Any]], config: CompletenessConfig,
         "recovery_vs_expected_snr": overall["recovery_vs_expected_snr"],
         "quiet_hosts": _stratum([t for t in trials if t.get("host_id") in quiet], config),
     }
+    if any(t.get("expected_snr_red") is not None for t in trials):
+        summary["strong_signal_gate"] = strong_signal_gate(summary)
+    return summary
 
 
 def _rounded(value: Any) -> Any:

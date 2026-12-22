@@ -83,6 +83,22 @@ Goal: P(recovered | period, radius) with honest binomial errors, from one comman
   transits fall in valid data; (d) every cell has ≥ 50 trials, so 95% Wilson half-widths are ≤ 0.14.
 - Verification: a white-noise synthetic substrate test (analytic expectation), the reproducibility
   test in CI on a two-cell miniature grid, and the full map on the laptop, recorded in PROGRESS.
+- Gate revision (decided by the user on 2026-12-22, after map v1 failed criterion (c); recorded
+  here because it changes an evaluation criterion after seeing results). Map v1 showed two flaws
+  in how (c) was defined, not in the search: it counted periods beyond the searched range (about
+  half the baseline; 5 of 31 strong misses), and its expected SNR assumed white noise, so hosts
+  with their own variability or eclipses were called "strong" when their real SNR was lower
+  (29 of 31 strong misses). Revised (c): a trial is *searchable* if at least two transits fall in
+  valid data and its period is inside the searched range; a cell qualifies if its searchable
+  trials have median *correlated-noise* expected SNR above 20 (depth times sqrt(covered transits)
+  over the robust scatter of the host's flux averaged on the transit duration; equal to the
+  white-noise value for white noise) and it has at least 50 counted trials; every qualifying cell
+  must recover at least 0.95 of its searchable trials (`strong_signal_gate` in
+  `completeness.json`). Criteria (a), (b) and (d) are unchanged. Because the revision was made
+  after seeing v1, it is tested only on a fresh run: `configs/completeness.v2.toml` (new seed,
+  so new injections and a new host draw; 100 trials per cell; the corrected residual search,
+  which excludes masked cadences from later periodograms and their noise). Map v1 stays as
+  measured. The v2 run starts only on the user's go-ahead.
 
 ### Phase 3 — Known-planet audit
 

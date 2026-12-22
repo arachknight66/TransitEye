@@ -1,0 +1,49 @@
+# Injection-recovery completeness map v2 (PLAN.md, "Completeness map and detection tool", Phase 2,
+# revised gate approved 2026-12-22). Differs from v1 only in: a fresh seed (new injections and a
+# new host draw), 100 trials per cell, and the corrected residual search (masked cadences are
+# excluded from later periodograms and their noise). Regenerate with:
+#   uv run transiteye completeness --config configs/completeness.v2.toml --out <dir> --workers 7
+# Paths are relative to the repository root on the machine that holds the FITS archive; they can be
+# overridden with --manifest and --archive-root without changing the run's identity.
+
+seed = 20261222
+
+[grid]
+period_min_days = 0.5
+period_max_days = 30.0
+period_bins = 8
+radius_min_rearth = 0.5
+radius_max_rearth = 16.0
+radius_bins = 8
+trials_per_cell = 100         # 95% Wilson half-width <= 0.10 per cell
+
+[injection]
+max_impact_parameter = 0.9    # b ~ U(0, 0.9); grazing geometries excluded
+# Quadratic TESS-band coefficients for a Sun-like star. Approximate values; a per-star
+# Teff/log g table (Claret 2017) replaces them once verified. Across u1 = 0.2-0.6 the mean
+# in-transit depth changes by about 10%, i.e. about 5% in radius, well inside one radius bin
+# (a factor 1.54).
+limb_darkening = [0.38, 0.21]
+
+[substrate]
+# Random SPOC 2-minute light curves from sectors 14, 27, 40, 55 and 67, excluding every TIC in the
+# development manifest (scripts/build_completeness_substrate.py). The development cohort is not
+# used: it was selected for catalogued eclipsing binaries and TOIs.
+manifest = ".transiteye-workspace/completeness_substrate/substrate_manifest.json"
+archive_root = ".transiteye-workspace/completeness_substrate"
+split = "completeness_substrate"
+size = 300
+
+[recovery]
+period_tolerance = 0.01
+aliases = [1.0, 0.5, 2.0, 0.3333333333333333, 3.0]
+
+[analysis]
+# The tool's blind search with default AnalysisSettings (physical duration grid, biweight v1,
+# robust out-of-transit SNR). Three candidates per light curve, so a host's own signal can
+# occupy a slot as it would in real use.
+max_candidates = 3
+snr_threshold = 7.0
+screen_snr_threshold = 5.0
+device = "cpu"
+bls_residual_masking = "exclude"
