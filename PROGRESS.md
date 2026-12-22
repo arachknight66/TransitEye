@@ -348,6 +348,22 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
   - Revising the gate after seeing these results is the user's decision (AGENTS.md); it is put
     to the user with a recommendation to fix both flaws and confirm on a fresh-seed run.
 
+- [~] Completeness plan Phase 2, map v2 (fresh seed, revised gate, fixed residual search;
+  2026-12-22). Revised gate not met.
+  - `configs/completeness.v2.toml` (config sha256 d1e6e0d5…, completeness.json sha256
+    7ebae7fa…): 6,400 trials, 0 failures, 6,113 counted (287 a/R* < 2), 2,365 recovered;
+    298 hosts. Every cell has >= 50 counted trials (criterion d passes).
+  - (a) Byte reproducibility passes: completeness.json rebuilt from the saved trials is
+    byte-identical, and 20 random trials re-run from FITS match their rows exactly.
+  - (b) Recovery reaches 50% at expected SNR ~7.6 (threshold 7 +/- 1.5: passes); not strictly
+    monotonic (88% at SNR 12–15, 86% at 15–20, within errors).
+  - (c) Revised strong-signal gate fails: 18 qualifying cells, 11 below 0.95 searchable
+    recovery (82–93%); on quiet hosts 6 of 15 fail (87.5–94.8%).
+  - Post hoc diagnosis (does not change the verdict): the gate uses each cell's median
+    correlated-noise SNR, but cells mix quiet and noisy hosts. Of the 102 misses in failing
+    cells, 76 had correlated-noise SNR below 7 and 2 above 20. Trial by trial, 1,539 of 1,542
+    searchable injections above SNR 20 were recovered (99.8%).
+
 - [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
   - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
     A matcher bug folded the catalogue reference epoch with the found period, so a 0.03% period
@@ -374,6 +390,11 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     their noise; `"fill_unity"` stays pinned in frozen protocols and in map v1 (the completeness
     config defaults to it, so v1's identity is unchanged). Regression test added. Map and
     audit must be rerun with the fixed search.
+  - Audit v2 with the fixed search (2026-12-22): 553 recovered (523 at the true period, 30 at an
+    alias; v1 re-scored 549). Misses: expected SNR below threshold 1,149; period outside range
+    826; fewer than two transits 34; outranked 30; epoch mismatch 6; removed by detrending 5;
+    unexplained 25 (expected SNR 7.0–18.7; TOI-4029 b and TOI-5599 b are the 3/2 gap aliases,
+    the other 23 have expected SNR <= 10.9).
   - Open: 3/2 gap aliases as their own audit category; the remaining unexplained planets; the
     audit-against-map calibration check.
 
