@@ -137,6 +137,56 @@ def completeness_at(summary: Mapping[str, Any] | None, period_days: float | None
     return {"fraction": None, "note": "outside the completeness grid"}
 
 
+MATCHED_NOISE_RATIO = 1.5
+MATCHED_MIN_TRIALS = 10
+
+
+def load_completeness(path: Path) -> dict[str, Any]:
+    """The map summary and, when the run's substrate and trials lie beside it, the per-trial
+    records that ``matched_completeness`` needs."""
+    from transiteye.evaluation.completeness import _read_jsonl
+
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    substrate, trials = path.parent / "substrate.json", path.parent / "trials"
+    if substrate.is_file() and trials.is_dir():
+        hosts = json.loads(substrate.read_text(encoding="utf-8"))["hosts"]
+        scale = {h["host_id"]: h["radius_rsun"] ** 2 * h["noise_ppm"] for h in hosts}
+        summary["matched_trials"] = [
+            (t["period_bin"], t["radius_bin"], scale[t["host_id"]], bool(t["recovered"]))
+            for t in _read_jsonl(sorted(trials.glob("*.jsonl")))
+            if t.get("failure") is None and not t.get("excluded") and t["host_id"] in scale]
+    return summary
+
+
+def matched_completeness(summary: Mapping[str, Any] | None, period_days: float | None,
+                         radius_rearth: float | None, radius_rsun: float | None,
+                         noise_ppm: float | None) -> dict[str, Any] | None:
+    """Recovery fraction in the map cell from hosts about as noisy as this star.
+
+    At fixed period and radius the signal-to-noise depends on the host through R*^2 x noise. The
+    plain cell fraction averages over all map hosts and overstates the chance of recovery on a
+    noisier star: known planets were recovered far less often than it predicts (PROGRESS,
+    2026-12-23). None when the per-trial records or the star's radius or noise are unknown.
+    """
+    if (summary is None or "matched_trials" not in summary or not period_days
+            or not radius_rearth or not radius_rsun or not noise_ppm):
+        return None
+    from transiteye.evaluation.completeness import Z_68, wilson_interval
+
+    cell = next((c for c in summary["cells"]
+                 if c["period_days"][0] <= period_days < c["period_days"][1]
+                 and c["radius_rearth"][0] <= radius_rearth < c["radius_rearth"][1]), None)
+    if cell is None:
+        return None
+    own, limit = radius_rsun**2 * noise_ppm, math.log(MATCHED_NOISE_RATIO)
+    hits = [hit for i, j, scale, hit in summary["matched_trials"]
+            if (i, j) == (cell["period_bin"], cell["radius_bin"])
+            and abs(math.log(scale / own)) <= limit]
+    enough = len(hits) >= MATCHED_MIN_TRIALS
+    return {"counted": len(hits), "fraction": sum(hits) / len(hits) if enough else None,
+            "wilson68": list(wilson_interval(sum(hits), len(hits), Z_68)) if enough else None}
+
+
 def _metadata_float(light_curve: LightCurve, key: str) -> float | None:
     try:
         value = float(light_curve.metadata.get(key, "nan"))
@@ -282,6 +332,12 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
         "fit_exposure_days": exposure,
         "candidates": [],
     }
+    # Same definition as the map hosts': robust scatter of the detrended flux per cadence.
+    flux = np.asarray(arrays.get("flux_detrended", ()), dtype=np.float64)
+    flux = flux[np.isfinite(flux)]
+    noise_ppm = (1.4826e6 * float(np.median(np.abs(flux - np.median(flux)))) if flux.size
+                 else None)
+    section["noise_ppm"] = noise_ppm
     for index, candidate in enumerate(result.candidates):
         entry: dict[str, Any] = {"candidate": as_jsonable(candidate), "mcmc": None,
                                  "mcmc_error": None}
@@ -313,6 +369,8 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
         entry["vetting"] = {**asdict(verdict), "status": verdict.status,
                             "failed": list(verdict.failed)}
         entry["completeness"] = completeness_at(completeness, candidate.period_days, radius)
+        entry["completeness_similar_stars"] = matched_completeness(
+            completeness, candidate.period_days, radius, radius_rsun, noise_ppm)
         entry["figure_png"] = vetting_figure(arrays, candidate)
         section["candidates"].append(entry)
     section["missing_reasons"] = as_jsonable(result.missing_reasons)
@@ -329,7 +387,7 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
     output_dir.mkdir(parents=True, exist_ok=True)
     completeness = None
     if detect_settings.completeness_path is not None:
-        completeness = json.loads(detect_settings.completeness_path.read_text(encoding="utf-8"))
+        completeness = load_completeness(detect_settings.completeness_path)
     sections = []
     for index, light_curve in enumerate(light_curves):
         sector = light_curve.provenance.sector
@@ -451,8 +509,18 @@ def render_html(report: Mapping[str, Any]) -> str:
             comp = entry.get("completeness")
             out.append("<h4>Survey completeness at this period and radius</h4>")
             if comp and comp.get("fraction") is not None:
+                similar = entry.get("completeness_similar_stars")
+                if similar and similar["fraction"] is not None:
+                    low, high = similar["wilson68"]
+                    out.append(f"<p>On map stars about as noisy as this one: "
+                               f"{similar['fraction']:.2f} [{low:.2f}, {high:.2f}] (68% Wilson, "
+                               f"n = {similar['counted']}).</p>")
+                else:
+                    out.append("<p class='na'>No estimate for this star: the map holds too few "
+                               "stars of similar noise, or the star's radius is unknown. The "
+                               "average below may not apply to it.</p>")
                 low, high = comp["wilson68"]
-                out.append(f"<p>Injection-recovery fraction {comp['fraction']:.2f} "
+                out.append(f"<p>Average over all map stars: injection-recovery fraction {comp['fraction']:.2f} "
                            f"[{low:.2f}, {high:.2f}] (68% Wilson, n = {comp['counted']}) in the cell "
                            f"P ∈ [{comp['period_days'][0]:.3g}, {comp['period_days'][1]:.3g}] d, "
                            f"R ∈ [{comp['radius_rearth'][0]:.3g}, {comp['radius_rearth'][1]:.3g}] "
