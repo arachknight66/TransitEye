@@ -166,6 +166,14 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
 - [ ] Transit Least Squares as an optional search back end, compared with BLS on the identical
   Phase 2 injections (same seeds and hosts): a second map and a per-cell difference with paired
   binomial tests.
+- [ ] Vetting reliability (added 2026-12-23 after map v3 measured false detections on 46% of its
+  stars; reported without a gate, since no criterion was set in advance). `transiteye
+  measure-vetting` applies the unchanged vetting thresholds to inverted light curves (every
+  detection is false) and to 300 recovered injections (every match is a planet), so rejection and
+  its cost are always quoted together. The first run on the v3 stars is the baseline of the
+  current rules. Any change to the rules is designed on the v2 stars only, frozen here, and then
+  run once on the v3 stars. Inverted light curves represent variability and systematics, not
+  real eclipses that mimic planets.
 - [ ] Release gate: all phase gates pass, full test suite and CI pass, `make`-style one-command
   regeneration of the map, audit and comparison documented in README.
 - Done when: the end-to-end command runs on at least five known planets and five eclipsing binaries

@@ -36,7 +36,7 @@ uv run --no-sync transiteye analyze-fits path/to/lightcurve.fits --device auto
 ```bash
 uv sync --locked
 uv run --no-sync transiteye detect "TIC 307210830" --out results/tic307210830 \
-  --completeness .transiteye-workspace/completeness_v1/completeness.json
+  --completeness .transiteye-workspace/completeness_v3/completeness.json
 ```
 
 `detect` fetches the target's SPOC 2-min sectors (or takes `--fits` files), runs the blind BLS
@@ -54,14 +54,16 @@ radius, from physical batman injections into real light curves of the `completen
 split. One command regenerates it (resumable; same config and seed give the same trials):
 
 ```bash
-uv run --no-sync transiteye completeness --config configs/completeness.v1.toml \
-  --out .transiteye-workspace/completeness_v1 --workers 7
+uv run --no-sync transiteye completeness --config configs/completeness.v3.toml \
+  --out .transiteye-workspace/completeness_v3 --workers 7
 ```
 
 The substrate (400 SPOC 2-min products, none from the development cohort) is listed in the
 config; build it once with `scripts/build_completeness_substrate.py`. The TLS map uses
 `configs/completeness_tls.v1.toml` (needs `--extra tls`); compare the two trial by trial with
-`transiteye compare-completeness RUN_A RUN_B` (McNemar per cell, Holm-adjusted). The known-planet
+`transiteye compare-completeness RUN_A RUN_B` (McNemar per cell, Holm-adjusted). `transiteye
+measure-vetting` runs the vetting on the same stars with inverted flux (every detection is false)
+and on recovered injections, so what vetting rejects and what it costs are measured together. The known-planet
 audit is `transiteye audit-known-planets`. The map's current gate status and limitations are in
 `PROGRESS.md`.
 
