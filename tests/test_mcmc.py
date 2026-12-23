@@ -94,3 +94,34 @@ def test_scatter_beyond_the_error_scale_ceiling_is_flagged_as_misfit():
         exposure_days=2.0 / 1440.0, settings=McmcSettings(max_steps=2000, seed=3),
     )
     assert MISFIT_FLAG in result.flags
+
+
+def test_red_noise_factor_is_one_for_white_noise_and_grows_with_drift():
+    from scipy.signal import lfilter
+
+    from transiteye.characterization.mcmc import red_noise_factor
+
+    time = np.arange(0.0, 27.0, 2.0 / 1440.0)
+    phi = math.exp(-(2 / 1440) / 0.05)
+    white, red = [], []
+    for seed in range(12):
+        rng = np.random.default_rng(seed)
+        flux = 1 + rng.normal(0, 5e-4, time.size)
+        drift = 2e-4 * lfilter([math.sqrt(1 - phi * phi)], [1, -phi], rng.normal(size=time.size))
+        white.append(red_noise_factor(time, flux, 3.5, 1.0, 0.12))
+        red.append(red_noise_factor(time, flux + drift, 3.5, 1.0, 0.12))
+    assert 1.0 <= np.median(white) < 1.12
+    # Expected excess of a T14 average: sqrt(1 + n r^2 g) with n = 86 points, r = 0.4 and
+    # g = 0.52, the variance an AR(1) process keeps when averaged over 2.4 correlation times.
+    assert np.median(red) == pytest.approx(math.sqrt(1 + 86 * 0.16 * 0.52), rel=0.15)
+
+
+def test_correction_widens_the_posterior_and_keeps_its_centre():
+    from transiteye.characterization.mcmc import TransitPosterior
+
+    time, flux, _, _, _ = _data()
+    args = (time, flux, np.full(time.size, 4e-4), 2.0 / 1440.0, (0.7, 0.9), (2.4, 2.6))
+    plain, wide = TransitPosterior(*args), TransitPosterior(*args, red_noise=2.0)
+    theta = np.array([0.8, 2.5, 0.073, 0.3, math.log(0.1), 0.36, 0.3, 0.0, 1.0])
+    other = theta + np.array([1e-3, 0, 0, 0, 0, 0, 0, 0, 0])
+    assert wide(theta) - wide(other) == pytest.approx((plain(theta) - plain(other)) / 4.0)
