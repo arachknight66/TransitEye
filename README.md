@@ -44,7 +44,8 @@ search on each sector, vets every candidate (odd/even depth, secondary eclipse, 
 stellar density, radius below 22.4 Earth radii), samples the transit posterior with emcee for
 candidates above SNR 7 (median with 68% highest-posterior-density intervals; unconverged chains
 are flagged), and looks up the injection-recovery completeness at the candidate's period and
-radius. It writes `report.json` and a self-contained `report.html`. A candidate that passes every
+radius, on map stars about as noisy as the target (the all-star average overstates the chance of
+recovery on noisy stars; the report says when the map has no comparable stars). It writes `report.json` and a self-contained `report.html`. A candidate that passes every
 test is a planet candidate, not a confirmed planet: confirmation needs independent follow-up.
 
 ### Regenerate the completeness map

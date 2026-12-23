@@ -16,6 +16,8 @@ from transiteye.execution.detect import (
     completeness_at,
     detect_target,
     duplicate_of,
+    load_completeness,
+    matched_completeness,
     usable_posterior,
     vet_candidate,
 )
@@ -116,3 +118,24 @@ def test_only_converged_fitting_posteriors_are_usable():
     assert usable_posterior({"converged": True, "flags": []})
     assert not usable_posterior({"converged": False, "flags": ["mcmc_unconverged"]})
     assert not usable_posterior({"converged": True, "flags": [MISFIT_FLAG]})
+
+
+def test_completeness_uses_stars_of_similar_noise(tmp_path):
+    cell = {"period_bin": 0, "radius_bin": 0, "period_days": [1.0, 4.0],
+            "radius_rearth": [1.0, 4.0], "fraction": 0.5}
+    (tmp_path / "completeness.json").write_text(json.dumps({"cells": [cell]}))
+    assert matched_completeness(load_completeness(tmp_path / "completeness.json"),
+                                2.0, 2.0, 1.0, 100.0) is None  # summary alone
+    (tmp_path / "substrate.json").write_text(json.dumps({"hosts": [
+        {"host_id": "quiet", "radius_rsun": 1.0, "noise_ppm": 100.0},
+        {"host_id": "noisy", "radius_rsun": 2.0, "noise_ppm": 1000.0}]}))
+    (tmp_path / "trials").mkdir()
+    (tmp_path / "trials" / "t.jsonl").write_text("\n".join(json.dumps(
+        {"host_id": h, "period_bin": 0, "radius_bin": 0, "recovered": h == "quiet",
+         "failure": None, "excluded": None}) for h in ("quiet", "noisy") for _ in range(12)))
+    summary = load_completeness(tmp_path / "completeness.json")
+    assert matched_completeness(summary, 2.0, 2.0, 1.0, 110.0)["fraction"] == 1.0
+    # A small star with four times the noise is as hard as the large one: R^2 sigma matches.
+    assert matched_completeness(summary, 2.0, 2.0, 1.0, 4000.0)["fraction"] == 0.0
+    beyond = matched_completeness(summary, 2.0, 2.0, 1.0, 50000.0)
+    assert beyond["fraction"] is None and beyond["counted"] == 0
