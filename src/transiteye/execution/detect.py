@@ -218,6 +218,19 @@ def usable_posterior(row: Mapping[str, Any]) -> bool:
     return bool(row["converged"]) and MISFIT_FLAG not in row["flags"]
 
 
+def candidate_posterior(arrays: Mapping[str, NDArray[Any]], candidate: Candidate,
+                        exposure_days: float, settings: McmcSettings,
+                        radius_rsun: float | None) -> McmcResult:
+    """Transit posterior of one reported candidate from its result bundle's arrays."""
+    return sample_transit(
+        arrays["time_days"], arrays["flux_detrended"], arrays.get("flux_error"),
+        period=candidate.period_days or 0.0, epoch=candidate.epoch_days or 0.0,
+        duration_hours=candidate.duration_hours or 0.0,
+        depth=max(1e-6, (candidate.depth_ppm or 0.0) / 1e6),
+        exposure_days=exposure_days, settings=settings, radius_rsun=radius_rsun,
+    )
+
+
 def _mcmc_row(result: McmcResult) -> dict[str, Any]:
     return {"converged": result.converged, "steps": result.steps, "walkers": result.walkers,
             "tau_max": max(result.tau.values()) if result.tau else None,
@@ -282,14 +295,8 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
         fit_failed = "fit_failed" in candidate.flags
         if snr >= detect_settings.mcmc_snr_threshold and not fit_failed:
             try:
-                mcmc = sample_transit(
-                    arrays["time_days"], arrays["flux_detrended"], arrays.get("flux_error"),
-                    period=candidate.period_days or 0.0, epoch=candidate.epoch_days or 0.0,
-                    duration_hours=candidate.duration_hours or 0.0,
-                    depth=max(1e-6, (candidate.depth_ppm or 0.0) / 1e6),
-                    exposure_days=exposure, settings=detect_settings.mcmc,
-                    radius_rsun=radius_rsun,
-                )
+                mcmc = candidate_posterior(arrays, candidate, exposure, detect_settings.mcmc,
+                                           radius_rsun)
                 entry["mcmc"] = _mcmc_row(mcmc)
                 if usable_posterior(entry["mcmc"]) and "radius_rearth" in mcmc.summary:
                     radius = mcmc.summary["radius_rearth"][2]

@@ -152,6 +152,13 @@ Goal: posteriors for each candidate, with a convergence check that cannot be ski
   (Wilson intervals include 0.68 and 0.95) for P, T0, Rp/R*, b and ρ*; (b) on recovered known
   planets, pulls against archive values have median |pull| < 1 and no unconverged fit is reported as
   converged.
+- Comparison protocol for (b), fixed 2026-12-23 before any fit was compared: 60 planets drawn by
+  hash (seed 20261223) from those the audit recovered at their own period and whose NASA Exoplanet
+  Archive default parameter set gives Rp/R* and P with errors; the tool's chain unchanged; pull =
+  difference over the quadrature sum of the facing errors; T0 only where the archive states
+  BJD-TDB. Passes if the median |pull| is below 1 for each of P, T0, Rp/R*, b and rho*.
+  Unconverged or misfitting fits are left out of the medians and listed
+  (`transiteye compare-parameters`).
 - Verification: simulation-based coverage test (small version in CI); known-planet comparison
   table in PROGRESS.
 

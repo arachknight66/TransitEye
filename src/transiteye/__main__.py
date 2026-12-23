@@ -134,6 +134,17 @@ def _measure_vetting(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compare_parameters(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.planet_parameters import run_parameter_comparison
+
+    summary = run_parameter_comparison(
+        args.audit_rows, args.manifest, args.archive_root, args.archive_table, args.out,
+        count=args.count, workers=args.workers, max_steps=args.mcmc_max_steps,
+    )
+    print(json.dumps(summary, indent=1, sort_keys=True))
+    return 0
+
+
 def _detect(args: argparse.Namespace) -> int:
     from transiteye.characterization.mcmc import McmcSettings
     from transiteye.execution.detect import DetectSettings, detect_target
@@ -738,6 +749,20 @@ def build_parser() -> argparse.ArgumentParser:
     vetting.add_argument("--limit", type=int, help="run at most this many items per arm")
     vetting.add_argument("--archive-root", type=Path, help="override the FITS archive root")
     vetting.set_defaults(handler=_measure_vetting)
+    parameters = subparsers.add_parser(
+        "compare-parameters",
+        help="fit a sample of recovered known planets and compare with published values",
+    )
+    parameters.add_argument("--audit-rows", type=Path, required=True)
+    parameters.add_argument("--manifest", type=Path, required=True)
+    parameters.add_argument("--archive-root", type=Path, required=True)
+    parameters.add_argument("--archive-table", type=Path, required=True,
+                            help="frozen NASA Exoplanet Archive CSV; downloaded if missing")
+    parameters.add_argument("--out", type=Path, required=True)
+    parameters.add_argument("--count", type=int, default=60)
+    parameters.add_argument("--workers", type=int, default=1)
+    parameters.add_argument("--mcmc-max-steps", type=int, default=60000)
+    parameters.set_defaults(handler=_compare_parameters)
     detect = subparsers.add_parser(
         "detect",
         help="search, vet and characterise a TIC end to end and write an HTML report",
