@@ -420,8 +420,24 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     826; fewer than two transits 34; outranked 30; epoch mismatch 6; removed by detrending 5;
     unexplained 25 (expected SNR 7.0–18.7; TOI-4029 b and TOI-5599 b are the 3/2 gap aliases,
     the other 23 have expected SNR <= 10.9).
-  - Open: 3/2 gap aliases as their own audit category; the remaining unexplained planets; the
-    audit-against-map calibration check.
+  - Audit v2 against map v3 (2026-12-23; the audit rows re-scored, no new search). The
+    pre-declared check **fails**: map probabilities at the planets' (period, radius) predict
+    651.3 +/- 13.3 recoveries among 1,455 planets inside the grid; 464 were recovered
+    (z = -14.1). The same planets judged by their own expected SNR agree with the map's recovery
+    curve: 529 recovered, 538.9 +/- 7.8 expected, 1,307 planets, z = -1.3. So the search behaves
+    on real planets as it does on injections of equal SNR, but the map's (period, radius)
+    probabilities, which average over random 2-minute targets, are too high for these hosts.
+  - Hypothesis, stated before testing it: the audit hosts (many Kepler and K2 stars) are fainter
+    and noisier than the map's. Test: `noise_matched_calibration` predicts each planet only from
+    map trials in its cell whose host has R*^2 x noise within a factor 1.5 (at least 10 trials).
+    |z| < 1.96 supports the hypothesis; anything else leaves the failure unexplained.
+  - 3/2 and 2/3 gap aliases are now their own reason, still counted as misses. One was found on
+    the first pass (TOI-4029 b); TOI-5599 b (8.163 d against 5.437 d) was missed because the
+    reported epoch fell on an event the two ephemerides do not share, and is now caught.
+  - The other 23 unexplained planets have expected SNR 7.0–10.9, where the map itself recovers
+    only 31–76%: they are the misses expected of a threshold search in noise. The SNR calibration
+    above tests that as a whole; no single planet's miss can be attributed beyond it.
+  - Open: the noise-matched result.
 
 - [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
 

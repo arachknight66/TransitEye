@@ -44,7 +44,10 @@ def test_ladder_takes_the_first_applicable_reason():
     gap = {"epoch_days": 100.0, "duration_hours": 2.0, "candidate_count": 3,
            "candidates": [{"period_days": 4.5, "epoch_days": 103.0, "duration_hours": 2.0}]}
     assert classify_miss(BASE | gap, SETTINGS, 13.0) == "found_at_gap_alias"
-    gap["candidates"][0]["epoch_days"] = 101.4
+    # The candidate's epoch may be its own event at 107.5, which is no transit of the planet.
+    gap["candidates"][0]["epoch_days"] = 107.5
+    assert classify_miss(BASE | gap, SETTINGS, 13.0) == "found_at_gap_alias"
+    gap["candidates"][0]["epoch_days"] = 101.0
     assert classify_miss(BASE | gap, SETTINGS, 13.0) == "outranked_by_other_signals"
     assert classify_miss(BASE, SETTINGS, 13.0) == "unexplained"
 
@@ -160,3 +163,25 @@ def test_rescore_moves_gap_aliases_and_checks_the_map(tmp_path):
     by_map, by_snr = summary["map_calibration"], summary["snr_calibration"]
     assert (by_map["planets_in_map"], by_map["expected_recovered"]) == (2, 1.0)
     assert by_snr["planets_in_map"] == 3 and abs(by_snr["expected_recovered"] - 1.7) < 1e-12
+
+
+def test_noise_matching_compares_planets_with_similar_hosts():
+    from transiteye.evaluation.known_planet_audit import noise_matched_calibration
+    from transiteye.evaluation.physical_injection import R_EARTH_CM, R_SUN_CM
+
+    # Quiet map hosts always recover, noisy ones never; every planet orbits a noisy star.
+    hosts = [{"host_id": "quiet", "radius_rsun": 1.0, "noise_ppm": 100.0},
+             {"host_id": "noisy", "radius_rsun": 1.0, "noise_ppm": 5000.0}]
+    trials = [{"trial_id": f"{h}{i}", "host_id": h, "period_bin": 0, "radius_bin": 0,
+               "recovered": h == "quiet", "failure": None, "excluded": None}
+              for h in ("quiet", "noisy") for i in range(20)]
+    grid = [{"period_bin": 0, "radius_bin": 0, "period_days": [1.0, 4.0],
+             "radius_rearth": [1.0, 4.0]}]
+    depth = (2.0 * R_EARTH_CM / R_SUN_CM) ** 2 * 1e6
+    planet = {"failure": None, "period_days": 2.0, "radius_rearth_from_depth": 2.0,
+              "true_depth_ppm": depth, "noise_ppm": 5500.0, "recovered": False}
+    result = noise_matched_calibration(
+        [planet, planet | {"noise_ppm": 900.0}], hosts, trials, grid)
+    assert (result["planets_matched"], result["planets_without_similar_hosts"]) == (1, 1)
+    assert result["expected_recovered"] == 0.0 and result["observed_recovered"] == 0
+    assert result["expected_without_noise_matching"] == 0.5
