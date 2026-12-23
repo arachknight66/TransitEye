@@ -159,6 +159,16 @@ Goal: posteriors for each candidate, with a convergence check that cannot be ski
   BJD-TDB. Passes if the median |pull| is below 1 for each of P, T0, Rp/R*, b and rho*.
   Unconverged or misfitting fits are left out of the medians and listed
   (`transiteye compare-parameters`).
+- Outcome 2026-12-23: (b) FAILED on T0 (median |pull| 1.03, limit 1); the other four parameters
+  passed (PROGRESS). One accepted fit was grazing (Kepler-1590 b, radius ratio 37 times too large).
+- Repeat, fixed 2026-12-23 before any of its fits exist. Changes: the log-likelihood is divided by
+  F^2, the measured excess of out-of-transit averages over white noise (time-averaging method), and
+  grazing solutions are withheld like unconverged ones. The repeat uses 60 *other* planets (the
+  first 60 excluded, seed 20261224), the same selection rule, pull definition and limit. Medians
+  can fall simply because errors widen, so (a) is also repeated with correlated noise added: the
+  68% and 95% intervals must cover the truth at nominal rates there too, which fails if they are
+  too wide as well as too narrow. The first result stays on record. If the repeat fails, (b) is
+  recorded as not met.
 - Verification: simulation-based coverage test (small version in CI); known-planet comparison
   table in PROGRESS.
 
@@ -181,6 +191,10 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
   current rules. Any change to the rules is designed on the v2 stars only, frozen here, and then
   run once on the v3 stars. Inverted light curves represent variability and systematics, not
   real eclipses that mimic planets.
+  Baseline (PROGRESS) 2026-12-23. Rule changes under design on the v2 stars: the odd/even test with
+  a local baseline and control-window errors (`odd_even_method`), moving a candidate to twice its
+  period when every second event is absent (`resolve_half_period`), and fitting density and radius
+  below SNR 10 (`density_diagnostic_min_snr`). The final choice is frozen here before the v3 run.
 - [ ] Release gate: all phase gates pass, full test suite and CI pass, `make`-style one-command
   regeneration of the map, audit and comparison documented in README.
 - Done when: the end-to-end command runs on at least five known planets and five eclipsing binaries

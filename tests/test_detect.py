@@ -7,7 +7,7 @@ import batman
 import numpy as np
 import pytest
 
-from transiteye.characterization.mcmc import MISFIT_FLAG, McmcSettings
+from transiteye.characterization.mcmc import GRAZING_FLAG, MISFIT_FLAG, McmcSettings
 from transiteye.domain.models import AnalysisSettings, Candidate, LightCurve, Provenance
 from transiteye.execution.detect import (
     DISCLAIMER,
@@ -118,6 +118,7 @@ def test_only_converged_fitting_posteriors_are_usable():
     assert usable_posterior({"converged": True, "flags": []})
     assert not usable_posterior({"converged": False, "flags": ["mcmc_unconverged"]})
     assert not usable_posterior({"converged": True, "flags": [MISFIT_FLAG]})
+    assert not usable_posterior({"converged": True, "flags": [GRAZING_FLAG]})
 
 
 def test_completeness_uses_stars_of_similar_noise(tmp_path):

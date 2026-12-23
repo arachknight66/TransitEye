@@ -21,7 +21,7 @@ import logging
 import math
 import os
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
@@ -113,11 +113,15 @@ def compare(posterior: Mapping[str, Sequence[float]], row: Mapping[str, str]) ->
 
 
 def select_planets(rows: Sequence[Mapping[str, Any]], archive: Mapping[str, Mapping[str, str]],
-                   count: int, seed: int) -> list[dict[str, Any]]:
-    """Deterministic sample of planets recovered at their own period with published Rp/R*."""
+                   count: int, seed: int, exclude: Collection[str] = ()) -> list[dict[str, Any]]:
+    """Deterministic sample of planets recovered at their own period with published Rp/R*.
+
+    ``exclude`` names planets of an earlier comparison, so that a repeat after a change of the
+    method is made on planets that did not prompt the change.
+    """
     eligible = {r["record_id"]: dict(r) for r in rows
                 if r.get("failure") is None and r.get("reason") == "recovered"
-                and r["record_id"] in archive
+                and r["record_id"] in archive and r["record_id"] not in exclude
                 and published(archive[r["record_id"]], "pl_ratror") is not None
                 and published(archive[r["record_id"]], "pl_orbper") is not None}
     return sorted(eligible.values(), key=lambda r: hashlib.sha256(
@@ -176,12 +180,14 @@ def summarise_pulls(rows: Sequence[Mapping[str, Any]], limit: float = 1.0) -> di
 
 def run_parameter_comparison(audit_rows: Path, manifest: Path, archive_root: Path,
                              archive_table: Path, output_dir: Path, *, count: int = 60,
-                             seed: int = 20261223, workers: int = 1, max_steps: int = 60000
-                             ) -> dict[str, Any]:
+                             seed: int = 20261223, workers: int = 1, max_steps: int = 60000,
+                             exclude_rows: Path | None = None) -> dict[str, Any]:
     """Fit the sampled planets (resumable) and compare them with the archive."""
     archive = load_archive(archive_table)
     products = {p["product_id"]: p for p in json.loads(manifest.read_text())["products"]}
-    planets = select_planets(_read_jsonl([audit_rows]), archive, count, seed)
+    exclude = ({r["record_id"] for r in _read_jsonl([exclude_rows])}
+               if exclude_rows is not None else set())
+    planets = select_planets(_read_jsonl([audit_rows]), archive, count, seed, exclude)
     settings = AnalysisSettings(3, 7.0, 5.0, "cpu", bootstrap_replicates=10)
     mcmc = McmcSettings(max_steps=max_steps, seed=seed)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -200,7 +206,7 @@ def run_parameter_comparison(audit_rows: Path, manifest: Path, archive_root: Pat
                   key=lambda r: r["record_id"])
     summary = summarise_pulls(rows) | {
         "archive_sha256": hashlib.sha256(archive_table.read_bytes()).hexdigest(),
-        "archive_query": QUERY, "seed": seed, "mcmc_settings": asdict(mcmc)}
+        "archive_query": QUERY, "seed": seed, "excluded": sorted(exclude), "mcmc_settings": asdict(mcmc)}
     (output_dir / "parameter_comparison.json").write_text(
         json.dumps(summary, indent=1, sort_keys=True), encoding="utf-8")
     return summary

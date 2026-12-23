@@ -217,6 +217,13 @@ class AnalysisSettings:
     density_diagnostic_min_snr: float | None = 10.0
     # Odd/even and full-phase secondary-eclipse diagnostics (False in frozen protocols).
     eclipse_diagnostics: bool = True
+    # Depth errors of the odd/even test (2026-12-23). "local_control" gives each event its own
+    # baseline and scales the errors to out-of-transit windows; "template" is the earlier test,
+    # whose error is white noise alone when a parity has fewer than three events.
+    odd_even_method: str = "local_control"
+    # Move a candidate to twice its period when every second event is absent (2026-12-23). Only
+    # acts with ``eclipse_diagnostics``.
+    resolve_half_period: bool = True
     # Per-event centroid-offset diagnostic (False in frozen protocols).
     centroid_diagnostic: bool = True
     seed_strategy: str = field(default="sha256(target_id,candidate_id)", init=False)
@@ -262,6 +269,8 @@ class AnalysisSettings:
             raise ValueError("bls_snr_noise must be 'std' or 'robust_oot'.")
         if self.bls_residual_masking not in ("exclude", "fill_unity"):
             raise ValueError("bls_residual_masking must be 'exclude' or 'fill_unity'.")
+        if self.odd_even_method not in ("local_control", "template"):
+            raise ValueError("odd_even_method must be 'local_control' or 'template'.")
         if self.bootstrap_replicates < 1:
             raise ValueError("bootstrap_replicates must be positive.")
         if self.quality_mask < 0:

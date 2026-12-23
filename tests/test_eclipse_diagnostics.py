@@ -8,6 +8,7 @@ from scipy.signal import lfilter
 
 from transiteye.characterization.fitting import evaluate_trapezoid
 from transiteye.diagnostics.eclipse import (
+    empty_parity,
     max_planet_secondary_depth,
     odd_even_depths,
     search_secondary,
@@ -48,6 +49,41 @@ def test_odd_even_detects_binary_at_half_period():
     # The template fit recovers the trapezoid depth parameter of each parity.
     assert result.odd_depth == pytest.approx(4e-3, rel=0.05)
     assert result.even_depth == pytest.approx(3e-3, rel=0.07)
+
+
+def _three_events(seed, odd=4e-3, even=4e-3):
+    """A 9-day planet: three transits in strongly correlated noise."""
+    rng = np.random.default_rng(seed)
+    period, duration, epoch = 9.0, 0.2, 3.0
+    shape = 1.0 - evaluate_trapezoid(TIME, epoch, period, duration, 1.0, 0.2, exposure_days=2 / 1440)
+    cycle = np.round((TIME - epoch) / period).astype(int)
+    phi = math.exp(-(2 / 1440) / 0.1)
+    noise = rng.normal(0, 3e-4, TIME.size) + 3e-4 * lfilter(
+        [math.sqrt(1 - phi * phi)], [1, -phi], rng.normal(0, 1, TIME.size))
+    flux = 1.0 - np.where(cycle % 2 == 1, odd, even) * shape + noise
+    return TIME, flux, shape, period, epoch, duration
+
+
+def test_local_controls_calibrate_the_test_when_few_events_measure_no_scatter():
+    old = [odd_even_depths(*_three_events(s)).z_score for s in range(40)]
+    new = [odd_even_depths(*_three_events(s), local_controls=True).z_score for s in range(40)]
+    assert np.mean(np.abs(old) > 3) > 0.3  # white-noise error alone: planets are rejected
+    assert np.mean(np.abs(new) > 3) <= 0.05
+    assert 0.6 < np.std(new) < 1.4
+    # Unequal eclipses are still told apart.
+    binary = odd_even_depths(*_three_events(0, odd=6e-3), local_controls=True)
+    assert binary.z_score > 3
+    assert binary.noise_inflation > 2
+
+
+def test_empty_parity_needs_one_absent_event():
+    def side(**depths):
+        return empty_parity(odd_even_depths(*_three_events(1, **depths), local_controls=True))
+
+    assert side(odd=0.0) == 1
+    assert side(even=0.0) == 0
+    assert side() is None
+    assert side(odd=8e-3, even=16e-3) is None  # both eclipses are present
 
 
 def test_secondary_search_false_alarm_rate_is_near_nominal():
@@ -116,3 +152,18 @@ def test_service_does_not_flag_a_planet(tmp_path):
     candidate = _analyze(_light_curve(7)[0], tmp_path)
     assert candidate.period_days == pytest.approx(PERIOD, rel=1e-3)
     assert not {"odd_even_depth_mismatch", "secondary_too_deep_for_planet"} & set(candidate.flags)
+
+
+def _long_period_flux(period, epoch, depth=4e-3):
+    dip = 1.0 - evaluate_trapezoid(TIME, epoch, period, 0.2, 1.0, 0.2, exposure_days=2 / 1440)
+    return 1.0 - depth * dip + np.random.default_rng(8).normal(0, 1e-3, TIME.size)
+
+
+def test_service_doubles_the_period_when_every_second_event_is_absent(tmp_path):
+    # Two transits 16 d apart: the search stops near 13.5 d and folds them at 8 d.
+    candidate = _analyze(_long_period_flux(16.0, 5.0), tmp_path)
+    assert candidate.period_days == pytest.approx(16.0, rel=2e-3)
+    assert "period_doubled_every_second_event_absent" in candidate.flags
+    assert "odd_even_depth_mismatch" not in candidate.flags
+    assert candidate.observed_event_count == 2
+    assert candidate.depth_ppm == pytest.approx(4000, rel=0.1)
