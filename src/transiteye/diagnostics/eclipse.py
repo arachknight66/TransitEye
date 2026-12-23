@@ -8,7 +8,10 @@ Errors are measured empirically from the light curve rather than from the white-
 because the dominant TESS noise at transit time scales is correlated:
 
 * odd/even: the error of each parity's mean depth is the scatter of its per-event depths divided
-  by sqrt(n), with the white-noise value as a floor;
+  by sqrt(n), with the white-noise value as a floor. With two events or fewer per parity there is
+  no scatter to measure and that floor ignores correlated noise, so ``local_controls`` fits each
+  event with its own straight baseline and scales every error by the scatter of the same fit
+  placed where no transit is;
 * secondary: the depth error is the robust spread of box depths at every trial phase. The trial
   phases sample the same noise process, so the spread includes red noise, and the detection
   threshold is set for the number of independent phases searched (look-elsewhere).
@@ -57,6 +60,69 @@ class OddEvenResult:
     z_score: float
     odd_events: int
     even_events: int
+    odd_sigma: float = float("nan")
+    even_sigma: float = float("nan")
+    noise_inflation: float = 1.0  # control-window scatter over the white-noise expectation
+
+
+MIN_CONTROL_WINDOWS = 10
+
+
+def _local_event_depths(
+    time_days: NDArray[np.float64], flux: NDArray[np.float64], template_dip: NDArray[np.float64],
+    cycle: NDArray[np.int64], phase_time: NDArray[np.float64], duration: float, white: float,
+    min_points: int,
+) -> tuple[dict[int, tuple[float, float]], float] | None:
+    """Per-event depths above a local straight line, with errors scaled to control windows.
+
+    Every window is three durations wide. The control windows slide in steps of half a duration
+    and touch no transit. The scale is the robust scatter of (control depth / white error), at
+    least 1, so partly covered events keep their larger error.
+    """
+    half = 1.5 * duration
+    good = np.isfinite(time_days) & np.isfinite(flux)
+    near = good & (np.abs(phase_time) <= half)
+    order = np.argsort(phase_time[near])
+    shape_x, shape_y = phase_time[near][order], template_dip[near][order]
+    if shape_x.size < 3 * min_points or white <= 0:
+        return None
+
+    def fit(mask: NDArray[np.bool_], offset: NDArray[np.float64], dip: NDArray[np.float64]
+            ) -> tuple[float, float] | None:
+        inside = np.abs(offset) <= 0.5 * duration
+        # The line needs data on both sides, otherwise it is degenerate with the depth.
+        if (np.count_nonzero(inside & (dip > 0)) < min_points
+                or np.count_nonzero(offset < -0.5 * duration) < min_points
+                or np.count_nonzero(offset > 0.5 * duration) < min_points):
+            return None
+        design = np.column_stack([-dip, np.ones(offset.size), offset / duration])
+        normal = design.T @ design
+        if np.linalg.cond(normal) > 1e8:
+            return None
+        inverse = np.linalg.inv(normal)
+        return (float((inverse @ (design.T @ flux[mask]))[0]),
+                white * math.sqrt(float(inverse[0, 0])))
+
+    events: dict[int, tuple[float, float]] = {}
+    for c in np.unique(cycle[near]):
+        mask = near & (cycle == c)
+        fitted = fit(mask, phase_time[mask], template_dip[mask])
+        if fitted is not None:
+            events[int(c)] = fitted
+    quiet = np.sort(time_days[good])
+    ratios = []
+    for centre in np.arange(quiet[0] + half, quiet[-1] - half, 0.5 * duration):
+        mask = good & (np.abs(time_days - centre) <= half)
+        if not mask.any() or np.min(np.abs(phase_time[mask])) <= 0.6 * duration:
+            continue
+        offset = time_days[mask] - centre
+        fitted = fit(mask, offset, np.interp(offset, shape_x, shape_y))
+        if fitted is not None:
+            ratios.append(fitted[0] / fitted[1])
+    if len(ratios) < MIN_CONTROL_WINDOWS or not events:
+        return None
+    inflation = max(1.0, 1.4826 * float(np.median(np.abs(ratios))))
+    return {c: (d, e * inflation) for c, (d, e) in events.items()}, inflation
 
 
 def odd_even_depths(
@@ -68,8 +134,12 @@ def odd_even_depths(
     duration_days: float,
     *,
     min_points_per_event: int = 3,
+    local_controls: bool = False,
 ) -> OddEvenResult | None:
     """Fit the transit template's amplitude to every event and compare odd and even means.
+
+    ``local_controls`` measures depths and errors as described in the module docstring. It needs
+    out-of-transit windows three durations wide; without at least ten the plain fit is used.
 
     ``template_dip`` is the fitted model's fractional dip (1 - model) / depth, so each event's
     least-squares depth is sum(s (1 - f)) / sum(s^2) over that event's in-transit cadences.
@@ -88,6 +158,12 @@ def odd_even_depths(
         if norm <= 0:
             continue
         depths[int(c)] = (float(np.sum(s * (1.0 - flux[mask]))) / norm, white / math.sqrt(norm))
+    inflation = 1.0
+    if local_controls:
+        local = _local_event_depths(time_days, np.asarray(flux, dtype=np.float64), template_dip,
+                                    cycle, phase_time, duration_days, white, min_points_per_event)
+        if local is not None:
+            depths, inflation = local
     odd = np.array([d for c, (d, _) in depths.items() if c % 2])
     even = np.array([d for c, (d, _) in depths.items() if not c % 2])
     if odd.size == 0 or even.size == 0:
@@ -115,7 +191,26 @@ def odd_even_depths(
     z = t_stat if not math.isfinite(dof) else float(
         math.copysign(stats.norm.isf(stats.t.sf(abs(t_stat), dof)), t_stat)
     )
-    return OddEvenResult(d_odd, d_even, sigma, z, int(odd.size), int(even.size))
+    return OddEvenResult(d_odd, d_even, sigma, z, int(odd.size), int(even.size),
+                         e_odd, e_even, inflation)
+
+
+def empty_parity(result: OddEvenResult, threshold: float = 3.0) -> int | None:
+    """Parity (0 even, 1 odd) at which there is no event at all, or None.
+
+    An empty parity means that the search folded at half the orbital period, usually because the
+    true period lies beyond the searched range. The depths differ (|z| > threshold), one mean is
+    consistent with zero and is also well below the other: its upper limit is under half of it.
+    An eclipsing binary with a visible secondary does not qualify.
+    """
+    if abs(result.z_score) <= threshold:
+        return None
+    sides = [(result.even_depth, result.even_sigma), (result.odd_depth, result.odd_sigma)]
+    parity = 0 if sides[0][0] < sides[1][0] else 1
+    shallow, sigma = sides[parity]
+    deep, deep_sigma = sides[1 - parity]
+    empty = abs(shallow) < threshold * sigma and shallow + threshold * sigma < 0.5 * deep
+    return parity if empty and deep > threshold * deep_sigma else None
 
 
 @dataclass(frozen=True, slots=True)

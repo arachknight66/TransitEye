@@ -31,6 +31,8 @@ from transiteye.config import AppConfig, default_config, ensure_workspace
 from transiteye.detection.search import KnownEvent, blind_search, characterisation_pass
 from transiteye.diagnostics.centroid import TESS_PIXEL_SCALE_ARCSEC, centroid_source_offset
 from transiteye.diagnostics.eclipse import (
+    OddEvenResult,
+    empty_parity,
     max_planet_secondary_depth,
     odd_even_depths,
     search_secondary,
@@ -164,6 +166,41 @@ def _with_density_diagnostic(
 ODD_EVEN_Z_THRESHOLD = 3.0
 
 
+def _odd_even(refined: RefinedCandidate, dual_final: Any, method: str) -> OddEvenResult | None:
+    depth = refined.measured_depth_ppm / 1e6
+    if depth <= 0:
+        return None
+    model = np.asarray(refined.trapezoid_model_curve, dtype=np.float64)
+    template = np.clip((float(np.max(model)) - model) / depth, 0.0, None)
+    return odd_even_depths(
+        dual_final.prepared.time_days, np.asarray(dual_final.detrended_flux, dtype=np.float64),
+        template, refined.period_days, refined.epoch_days, refined.duration_hours / 24.0,
+        local_controls=method == "local_control",
+    )
+
+
+def _at_double_period(cand: Candidate, refined: RefinedCandidate, dual_final: Any,
+                      settings: AnalysisSettings) -> Candidate | None:
+    """The candidate moved to twice its period if every second event is absent, else None."""
+    odd_even = _odd_even(refined, dual_final, settings.odd_even_method)
+    empty = empty_parity(odd_even, ODD_EVEN_Z_THRESHOLD) if odd_even is not None else None
+    if odd_even is None or empty is None:
+        return None
+    events = odd_even.even_events if empty == 1 else odd_even.odd_events
+    depth = odd_even.even_depth if empty == 1 else odd_even.odd_depth
+    flags = [f for f in cand.flags if f not in ("odd_even_mismatch", "weak_two_event")]
+    flags.append("period_doubled_every_second_event_absent")
+    if events < 2:
+        flags.append("single_event_period_unknown")
+    return replace(
+        cand, period_days=2.0 * refined.period_days,
+        epoch_days=refined.epoch_days + (refined.period_days if empty == 0 else 0.0),
+        duration_hours=refined.duration_hours, depth_ppm=depth * 1e6,
+        observed_event_count=events, aliases_days=(*cand.aliases_days, refined.period_days),
+        flags=tuple(flags),
+    )
+
+
 def _with_eclipse_diagnostics(
     cand: Candidate,
     refined: Any,
@@ -171,22 +208,17 @@ def _with_eclipse_diagnostics(
     light_curve: LightCurve,
     teff: float | None,
     missing_reasons: dict[str, MissingReason],
+    odd_even_method: str,
 ) -> Candidate:
     """Attach odd/even and secondary-eclipse diagnostics, with physically motivated flags."""
     key = cand.candidate_id
     time = dual_final.prepared.time_days
     flux = np.asarray(dual_final.detrended_flux, dtype=np.float64)
-    model = np.asarray(refined.trapezoid_model_curve, dtype=np.float64)
-    depth = refined.measured_depth_ppm / 1e6
     period, epoch = refined.period_days, refined.epoch_days
     duration = refined.duration_hours / 24.0
     flags = list(cand.flags)
     updates: dict[str, Any] = {}
-    if depth > 0:
-        template = np.clip((float(np.max(model)) - model) / depth, 0.0, None)
-        odd_even = odd_even_depths(time, flux, template, period, epoch, duration)
-    else:
-        odd_even = None
+    odd_even = _odd_even(refined, dual_final, odd_even_method)
     if odd_even is None:
         missing_reasons[f"{key}.odd_even"] = MissingReason.INSUFFICIENT_DATA
     else:
@@ -476,18 +508,25 @@ def analyze_light_curve(
         is_fast_screened = pass1_snr < screen_snr_threshold
 
         # When fast-screened, skip batman fit by using a high batman threshold
-        try:
-            refined = refine_candidate(
-                cand,
+        def refine(candidate: Candidate, fast: bool = is_fast_screened) -> RefinedCandidate:
+            return refine_candidate(
+                candidate,
                 dual_final.prepared.time_days,
                 dual_final.detrended_flux,
                 dual_final.prepared.flux_error_normalized,
                 crowdsap=crowdsap,
-                batman_snr_threshold=1e9 if is_fast_screened else 7.0,
+                batman_snr_threshold=1e9 if fast else 7.0,
                 teff=teff,
                 exposure_days=fit_exposure_days,
                 robust_scale_sigma=settings.fit_robust_scale_sigma,
             )
+
+        try:
+            refined = refine(cand)
+            if settings.eclipse_diagnostics and settings.resolve_half_period:
+                doubled = _at_double_period(cand, refined, dual_final, settings)
+                if doubled is not None:
+                    cand, refined = doubled, refine(doubled)
         except Exception as exc:
             logger.exception("Candidate fit failed for %s", cand.candidate_id)
             candidate_errors[cand.candidate_id] = f"{type(exc).__name__}: {exc}"
@@ -595,6 +634,7 @@ def analyze_light_curve(
         if settings.eclipse_diagnostics:
             updated_cand = _with_eclipse_diagnostics(
                 updated_cand, refined, dual_final, light_curve, teff, missing_reasons,
+                settings.odd_even_method,
             )
         if settings.centroid_diagnostic:
             updated_cand = _with_centroid_diagnostic(updated_cand, refined, dual_final, missing_reasons)

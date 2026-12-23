@@ -52,6 +52,8 @@ from transiteye.io.fits import read_tess_light_curve
 
 LOGGER = logging.getLogger(__name__)
 SCHEMA_VERSION = "transiteye_vetting_reliability.v1"
+VETTING_SETTINGS = frozenset({"density_diagnostic_min_snr", "odd_even_method",
+                              "resolve_half_period"})
 SNR_LEVELS = (7.0, 8.0, 9.0, 10.0, 12.0, 20.0)
 
 
@@ -99,13 +101,13 @@ def _analyse(light_curve: LightCurve, settings: AnalysisSettings) -> list[dict[s
     return _vetted_rows(result)
 
 
-def _run_item(payload: tuple[str, dict[str, Any], dict[str, Any] | None, dict[str, Any]]
-              ) -> dict[str, Any]:
-    arm, host_dict, trial, config_dict = payload
+def _run_item(payload: tuple[str, dict[str, Any], dict[str, Any] | None, dict[str, Any],
+                             dict[str, Any]]) -> dict[str, Any]:
+    arm, host_dict, trial, config_dict, overrides = payload
     config = CompletenessConfig(**config_dict)
     host = SubstrateHost(**host_dict)
     # Bootstrap intervals are not a vetting input; a few replicates keep the run short.
-    settings = replace(config.analysis_settings, bootstrap_replicates=10)
+    settings = replace(config.analysis_settings, bootstrap_replicates=10, **overrides)
     key = f"{arm}:{trial['trial_id'] if trial else host.host_id}"
     row: dict[str, Any] = {"key": key, "arm": arm, "host_id": host.host_id, "failure": None,
                            "host_has_own_signal": bool(host.own_candidates)}
@@ -201,8 +203,16 @@ def sample_recovered(trials: Sequence[Mapping[str, Any]], count: int, seed: int
 
 def run_vetting_reliability(config_path: Path, run_dir: Path, output_dir: Path, *,
                             injections: int = 300, workers: int = 1, limit: int | None = None,
-                            archive_root: Path | None = None) -> dict[str, Any]:
-    """Vet both arms on the hosts and trials of a finished completeness run (resumable)."""
+                            archive_root: Path | None = None,
+                            overrides: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Vet both arms on the hosts and trials of a finished completeness run (resumable).
+
+    ``overrides`` replaces vetting settings of the analysis; the search settings stay those of
+    the run. They are written to the summary, and a resumed run must use the same ones.
+    """
+    changed = dict(overrides or {})
+    if set(changed) - VETTING_SETTINGS:
+        raise ValueError(f"Not vetting settings: {sorted(set(changed) - VETTING_SETTINGS)}")
     config = load_config(config_path, archive_root=archive_root)
     substrate = json.loads((run_dir / "substrate.json").read_text(encoding="utf-8"))
     if substrate["config_sha256"] != config.identity():
@@ -211,12 +221,16 @@ def run_vetting_reliability(config_path: Path, run_dir: Path, output_dir: Path, 
     trials = sample_recovered(_read_jsonl(sorted((run_dir / "trials").glob("*.jsonl"))),
                               injections, config.seed)
     config_dict = _config_dict(config)
-    items = [("null", host, None, config_dict) for host in substrate["hosts"]]
-    items += [("signal", hosts[t["host_id"]], dict(t), config_dict) for t in trials]
+    items = [("null", host, None, config_dict, changed) for host in substrate["hosts"]]
+    items += [("signal", hosts[t["host_id"]], dict(t), config_dict, changed) for t in trials]
     if limit is not None:
         items = items[:limit] + items[len(hosts):][:limit]
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint = output_dir / "vetting_rows.jsonl"
+    used = output_dir / "vetting_settings.json"
+    if used.exists() and json.loads(used.read_text(encoding="utf-8")) != changed:
+        raise ValueError(f"{output_dir} was started with different vetting settings.")
+    used.write_text(json.dumps(changed, sort_keys=True), encoding="utf-8")
     done = {r["key"] for r in _read_jsonl([checkpoint])} if checkpoint.exists() else set()
     todo = [i for i in items if f"{i[0]}:{i[2]['trial_id'] if i[2] else i[1]['host_id']}"
             not in done]
@@ -227,6 +241,7 @@ def run_vetting_reliability(config_path: Path, run_dir: Path, output_dir: Path, 
             stream.flush()
     rows = sorted(_read_jsonl([checkpoint]), key=lambda r: r["key"])
     summary = summarise_vetting(rows) | {
+        "vetting_overrides": changed,
         "config_sha256": config.identity(), "manifest_sha256": substrate["manifest_sha256"]}
     (output_dir / "vetting_reliability.json").write_text(
         json.dumps(summary, indent=1, sort_keys=True), encoding="utf-8")

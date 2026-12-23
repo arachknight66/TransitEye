@@ -129,6 +129,8 @@ def _measure_vetting(args: argparse.Namespace) -> int:
     summary = run_vetting_reliability(
         args.config, args.run, args.out, injections=args.injections, workers=args.workers,
         limit=args.limit, archive_root=args.archive_root,
+        overrides=({"density_diagnostic_min_snr": args.density_min_snr}
+                   if args.density_min_snr is not None else None),
     )
     print(json.dumps(summary, indent=1, sort_keys=True))
     return 0
@@ -140,6 +142,7 @@ def _compare_parameters(args: argparse.Namespace) -> int:
     summary = run_parameter_comparison(
         args.audit_rows, args.manifest, args.archive_root, args.archive_table, args.out,
         count=args.count, workers=args.workers, max_steps=args.mcmc_max_steps,
+        seed=args.seed, exclude_rows=args.exclude_rows,
     )
     print(json.dumps(summary, indent=1, sort_keys=True))
     return 0
@@ -748,6 +751,8 @@ def build_parser() -> argparse.ArgumentParser:
     vetting.add_argument("--workers", type=int, default=1)
     vetting.add_argument("--limit", type=int, help="run at most this many items per arm")
     vetting.add_argument("--archive-root", type=Path, help="override the FITS archive root")
+    vetting.add_argument("--density-min-snr", type=float,
+                         help="lowest SNR at which density and radius are fitted (default 10)")
     vetting.set_defaults(handler=_measure_vetting)
     parameters = subparsers.add_parser(
         "compare-parameters",
@@ -762,6 +767,9 @@ def build_parser() -> argparse.ArgumentParser:
     parameters.add_argument("--count", type=int, default=60)
     parameters.add_argument("--workers", type=int, default=1)
     parameters.add_argument("--mcmc-max-steps", type=int, default=60000)
+    parameters.add_argument("--seed", type=int, default=20261223)
+    parameters.add_argument("--exclude-rows", type=Path,
+                            help="parameter_rows.jsonl of an earlier comparison to leave out")
     parameters.set_defaults(handler=_compare_parameters)
     detect = subparsers.add_parser(
         "detect",

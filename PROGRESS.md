@@ -490,6 +490,28 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     21 (13%) reach 7 and 5 (3%) reach 10. A detection alone is therefore weak evidence at any
     SNR on a variable star, and the vetting stage has to be measured on the same nulls.
 
+  - Vetting of those false alarms, with the thresholds as they stood (2026-12-23,
+    `measure-vetting`; map v3 stars, JSON sha256 e16655ce...). Null arm: of 135 stars with a false
+    detection, 25 (8.5% of 294 stars) pass vetting, 39 are not fully vetted and 71 are rejected.
+    Signal arm: of 296 re-found injected planets, 245 (82.8%) are kept, 36 rejected and 15 not
+    fully vetted. Failed tests: odd/even 23, density 8, radius 6, centroid 6. The development stars
+    (v2, JSON sha256 7facd4d5...) give 36 of 298 (12%) and 253 of 298 (84.9%).
+  - Causes, from the development stars only: the odd/even test rejected 21 of 298 planets.
+    10 were folded at half their period, so every second event was absent; 10 lie on stars with
+    signals of their own, nine of them with fewer than three events per parity, where the test's
+    error was white noise alone; one is marginal (z = -3.09, 26 events). None of the 30 passing
+    false alarms below SNR 10 had a density or radius, which are only fitted from SNR 10.
+  - Under test (PLAN Phase 5): local baseline and control-window errors, period doubling when
+    every second event is absent, and density and radius below SNR 10. Not yet measured.
+- [~] Completeness plan Phase 4 (b): comparison with published values (2026-12-23). **FAILED**.
+  60 planets, no failures, 48 usable posteriors. Median |pull|: T0 1.032 (14 planets), Rp/R* 0.944
+  (48), P 0.619 (48), rho* 0.564 (33), b 0.409 (41); the limit is 1 for each. Seven Rp/R* pulls
+  exceed 3 sigma (KELT-17 b, KELT-19 A b, Kepler-1590 b, TIC 9344899 b, TOI-1181 b, TOI-2109 b,
+  TOI-4492 b); NGTS-33 b does in P and T0. Kepler-1590 b was accepted on a grazing solution
+  (b = 1.02, Rp/R* 0.343 against 0.0093). 12 chains did not converge in 60,000 steps.
+  `parameter_comparison.json` sha256 91c21311....
+  - Response: `red_noise_factor` tempers the likelihood by the measured time-averaging excess;
+    grazing fits are withheld. The repeat on 60 other planets is fixed in PLAN.
 - [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
   - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
     A matcher bug folded the catalogue reference epoch with the found period, so a 0.03% period

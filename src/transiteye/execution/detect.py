@@ -27,7 +27,13 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from transiteye.characterization.mcmc import MISFIT_FLAG, McmcResult, McmcSettings, sample_transit
+from transiteye.characterization.mcmc import (
+    GRAZING_FLAG,
+    MISFIT_FLAG,
+    McmcResult,
+    McmcSettings,
+    sample_transit,
+)
 from transiteye.config import AppConfig
 from transiteye.domain.models import (
     AnalysisResult,
@@ -264,8 +270,12 @@ def vetting_figure(arrays: Mapping[str, NDArray[Any]], candidate: Candidate) -> 
 
 
 def usable_posterior(row: Mapping[str, Any]) -> bool:
-    """Only a converged chain of a model that fits the data has meaningful intervals."""
-    return bool(row["converged"]) and MISFIT_FLAG not in row["flags"]
+    """Only a converged chain of a model that fits the data has meaningful intervals.
+
+    A grazing solution is withheld too: there the light curve fixes neither the radius ratio nor
+    the impact parameter, and the two grow together without limit.
+    """
+    return bool(row["converged"]) and not {MISFIT_FLAG, GRAZING_FLAG} & set(row["flags"])
 
 
 def candidate_posterior(arrays: Mapping[str, NDArray[Any]], candidate: Candidate,
@@ -501,7 +511,9 @@ def render_html(report: Mapping[str, Any]) -> str:
                     out.append("</table>")
                 else:
                     reason = ("the transit model does not describe this light curve"
-                              if MISFIT_FLAG in mcmc["flags"] else "the chain did not converge")
+                              if MISFIT_FLAG in mcmc["flags"]
+                              else "the transit may be grazing, which leaves its radius unconstrained"
+                              if GRAZING_FLAG in mcmc["flags"] else "the chain did not converge")
                     out.append(f"<p class='na'>Parameters withheld: {reason}. The raw values are "
                                "in report.json.</p>")
             else:
