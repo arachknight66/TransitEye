@@ -113,6 +113,8 @@ Goal: P(recovered | period, radius) with honest binomial errors, from one comman
   stars (sectors 17, 33, 46, 58 and 72, sharing no TIC with the development cohort or the v1/v2
   substrate); search settings unchanged from v2. If v3 fails, Phase 2 is recorded as not met and
   the gate is not revised again. The failures of v1 and v2 stay on record.
+- Gate passed 2026-12-23 on map v3 (PROGRESS, "Phase 2, map v3"): 1,517 of 1,517 strong trials,
+  95% Wilson lower bound 0.9975, 22 of 22 cells.
 - Reliability, reported without a gate: completeness says nothing about false detections. The
   search-wide false-alarm probability at the SNR 7 threshold is measured on the v3 stars with
   sign-inverted light curves (`transiteye calibrate-fap`).
