@@ -38,7 +38,12 @@ import numpy as np
 
 from transiteye.detection.search import blind_search, characterisation_pass
 from transiteye.domain.models import AnalysisSettings
-from transiteye.evaluation.completeness import DEFAULT_ALIASES, _candidate_rows, match_candidate
+from transiteye.evaluation.completeness import (
+    DEFAULT_ALIASES,
+    _candidate_rows,
+    _read_jsonl,
+    match_candidate,
+)
 from transiteye.evaluation.physical_injection import R_EARTH_CM, R_SUN_CM, transit_epochs_in_data
 from transiteye.io.fits import read_tess_light_curve
 from transiteye.preprocessing.representation import prepare_light_curve
@@ -80,9 +85,12 @@ def _box_depth(time: np.ndarray, flux: np.ndarray, period: float, epoch: float,
 
 
 def _at_gap_alias(row: Mapping[str, Any]) -> bool:
-    rank, _ = match_candidate(row.get("candidates", ()), row["period_days"],
-                              row.get("epoch_days", 0.0), row.get("duration_hours", 0.0),
-                              aliases=GAP_ALIASES)
+    # The two ephemerides share only every second or third transit, and the reported epoch may be
+    # one they do not share (it can fall in the gap), so its next events are tried as well.
+    shifted = [candidate | {"epoch_days": candidate["epoch_days"] + n * candidate["period_days"]}
+               for candidate in row.get("candidates", ()) for n in range(3)]
+    rank, _ = match_candidate(shifted, row["period_days"], row.get("epoch_days", 0.0),
+                              row.get("duration_hours", 0.0), aliases=GAP_ALIASES)
     return rank is not None
 
 
@@ -249,13 +257,77 @@ def snr_lookup(completeness: Mapping[str, Any]) -> Callable[[Mapping[str, Any]],
     return probability
 
 
+def noise_matched_calibration(
+    rows: Sequence[Mapping[str, Any]], hosts: Sequence[Mapping[str, Any]],
+    trials: Sequence[Mapping[str, Any]], grid: Sequence[Mapping[str, Any]], *, max_ratio: float = 1.5, min_trials: int = 10,
+) -> dict[str, Any]:
+    """Map calibration that compares each planet only with map hosts as noisy as its own.
+
+    At fixed period and radius the transit signal depends on the host through ``R*^2 sigma``
+    (depth is ``(Rp / R*)^2``, noise is ``sigma`` per cadence). Each planet's probability is the
+    recovery fraction of the counted trials in its (period, radius) cell whose host has that
+    product within a factor ``max_ratio``; planets with fewer than ``min_trials`` such trials are
+    left out and counted. The standard deviation includes the finite number of trials, whose
+    errors are shared between planets.
+    """
+    scale = {h["host_id"]: h["radius_rsun"] ** 2 * h["noise_ppm"] for h in hosts}
+    counted = [t for t in trials if t.get("failure") is None and not t.get("excluded")]
+    cells: dict[tuple[int, int], list[Mapping[str, Any]]] = {}
+    for t in counted:
+        cells.setdefault((t["period_bin"], t["radius_bin"]), []).append(t)
+    expected = variance = 0.0
+    observed = used = unmatched = 0
+    weight: dict[str, float] = {}
+    probability: dict[str, list[float]] = {}
+    planet_scale, plain = [], 0.0
+    for row in rows:
+        radius = row.get("radius_rearth_from_depth")
+        if row.get("failure") is not None or radius is None:
+            continue
+        cell = next(((c["period_bin"], c["radius_bin"]) for c in grid
+                     if c["period_days"][0] <= row["period_days"] < c["period_days"][1]
+                     and c["radius_rearth"][0] <= radius < c["radius_rearth"][1]), None)
+        if cell not in cells:
+            continue
+        radius_rsun = radius * R_EARTH_CM / R_SUN_CM / math.sqrt(row["true_depth_ppm"] * 1e-6)
+        own = radius_rsun ** 2 * row["noise_ppm"]
+        near = [t for t in cells[cell]
+                if own > 0 and abs(math.log(scale[t["host_id"]] / own)) <= math.log(max_ratio)]
+        if len(near) < min_trials:
+            unmatched += 1
+            continue
+        p = sum(bool(t["recovered"]) for t in near) / len(near)
+        used += 1
+        observed += bool(row["recovered"])
+        expected += p
+        variance += p * (1 - p)
+        plain += (sum(bool(t["recovered"]) for t in cells[cell]) / len(cells[cell]))
+        planet_scale.append(own)
+        for t in near:
+            weight[t["trial_id"]] = weight.get(t["trial_id"], 0.0) + 1.0 / len(near)
+            probability.setdefault(t["trial_id"], []).append(p)
+    variance += sum(w * w * np.mean(probability[key]) * (1 - np.mean(probability[key]))
+                    for key, w in weight.items())
+    return {
+        "planets_matched": used, "planets_without_similar_hosts": unmatched,
+        "expected_recovered": expected, "expected_sd": math.sqrt(variance),
+        "observed_recovered": observed,
+        "z": (observed - expected) / math.sqrt(variance) if variance > 0 else None,
+        "expected_without_noise_matching": plain,
+        "median_host_scale_map": float(np.median([scale[t["host_id"]] for t in counted])),
+        "median_host_scale_planets": float(np.median(planet_scale)) if planet_scale else None,
+        "max_ratio": max_ratio, "min_trials": min_trials,
+    }
+
+
 def rescore_audit(output_dir: Path, settings: AnalysisSettings,
-                  completeness: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                  completeness: Mapping[str, Any] | None = None,
+                  map_run: Path | None = None) -> dict[str, Any]:
     """Re-score ``audit_rows.jsonl`` into ``audit_rows_rescored.jsonl`` and a new summary.
 
     With a completeness map the summary adds two calibration checks: ``map_calibration`` at each
     planet's (period, radius), which is the pre-declared one and assumes the audit's hosts are as
-    noisy as the map's, and ``snr_calibration`` at its expected SNR, which does not.
+    noisy as the map's, and ``snr_calibration`` at its expected SNR, which does not. With the map's run directory it adds ``noise_matched_calibration``.
     """
     rows = [json.loads(line) for line in
             (output_dir / "audit_rows.jsonl").read_text().splitlines() if line.strip()]
@@ -269,6 +341,11 @@ def rescore_audit(output_dir: Path, settings: AnalysisSettings,
     if completeness is not None:
         summary["snr_calibration"] = summarise_audit(
             rescored, snr_lookup(completeness))["map_calibration"]
+        if map_run is not None:
+            substrate = json.loads((map_run / "substrate.json").read_text())
+            trials = _read_jsonl(sorted((map_run / "trials").glob("*.jsonl")))
+            summary["noise_matched_calibration"] = noise_matched_calibration(
+                rescored, substrate["hosts"], trials, completeness["cells"])
         summary["completeness_config_sha256"] = completeness.get("config_sha256")
     summary |= {
         "manifest_sha256": previous.get("manifest_sha256"),
