@@ -187,7 +187,9 @@ def _audit_known_planets(args: argparse.Namespace) -> int:
                                 snr_threshold=args.snr_threshold, screen_snr_threshold=5.0,
                                 device="cpu")
     if args.rescore:
-        print(json.dumps(rescore_audit(args.out, settings), sort_keys=True))
+        completeness = (json.loads(args.completeness.read_text(encoding="utf-8"))
+                        if args.completeness else None)
+        print(json.dumps(rescore_audit(args.out, settings, completeness), sort_keys=True))
         return 0
     summary = run_audit(args.manifest, args.archive_root, args.out, settings,
                         workers=args.workers, limit=args.limit)
@@ -756,6 +758,9 @@ def build_parser() -> argparse.ArgumentParser:
     audit_planets.add_argument(
         "--rescore", action="store_true",
         help="re-match the saved audit_rows.jsonl in --out with the current matcher (no search)")
+    audit_planets.add_argument(
+        "--completeness", type=Path,
+        help="with --rescore: completeness.json to check the recovered count against")
     audit_planets.set_defaults(handler=_audit_known_planets)
     calibrate = subparsers.add_parser(
         "calibrate-fap", help="calibrate search-wide false-alarm probability on null light curves"

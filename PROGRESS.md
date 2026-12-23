@@ -465,6 +465,31 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     cells, 76 had correlated-noise SNR below 7 and 2 above 20. Trial by trial, 1,539 of 1,542
     searchable injections above SNR 20 were recovered (99.8%).
 
+- [x] Completeness plan Phase 2, map v3: the frozen per-trial gate passes (2026-12-23).
+  - Confirmatory run on new stars and a new seed, with rule, code and settings frozen beforehand
+    (e257e8f): code eaa8fa3, `configs/completeness.v3.toml` (config sha256 5aaf7e1d…), star
+    manifest sha256 c7b5e1c0…, completeness.json sha256 26043ca9…. 294 hosts (106 of 400 products
+    lack TIC radius, log g or Teff); none shared with the v1/v2 substrate or the development
+    cohort. 6,400 trials, 0 failures, 6,123 counted, 2,369 recovered.
+  - (a) Passes: completeness.json rebuilt byte-identically; 20 of 20 random trials reproduce.
+  - (b) Passes: recovery reaches 50% at expected SNR 8.2 (allowed 7 +/- 1.5). The rise is
+    monotonic apart from 81.0% at SNR 12–15 against 80.5% at 15–20, within errors.
+  - (c) Passes: 1,517 of 1,517 strong trials recovered (95% Wilson lower bound 0.9975), all 22
+    cells with at least 20 strong trials pass. One match is at half the period.
+  - (d) Passes: no cell has fewer than 50 counted trials.
+  - To be quoted with its history: v1 and v2 failed the earlier forms of (c), and v3 also fails
+    the superseded cell-median rule (11 of 18 qualifying cells). The pass says that a planet
+    whose signal is strong against the star's own correlated noise is found; it does not say
+    that every large planet is found on every star.
+  - Departure in how stars were fetched: MAST's query service timed out, so sectors 46, 58 and 72
+    were drawn from its published per-sector file lists. For sectors 14, 17 and 33 the lists gave
+    exactly the picks of the normal query; 46, 58 and 72 could not be compared.
+  - False alarms on the same 294 stars, inverted light curves, strongest signal per star:
+    135 (46%) reach SNR 7, 120 reach 8, 110 reach 9, 104 reach 10 and 86 (29%) reach 12. Of the
+    135, 114 are on the 129 stars whose own upright search finds a signal; on the other 165 stars
+    21 (13%) reach 7 and 5 (3%) reach 10. A detection alone is therefore weak evidence at any
+    SNR on a variable star, and the vetting stage has to be measured on the same nulls.
+
 - [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
   - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
     A matcher bug folded the catalogue reference epoch with the found period, so a 0.03% period
