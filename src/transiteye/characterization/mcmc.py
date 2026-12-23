@@ -19,6 +19,15 @@ Parameters (sampled vector):
   posterior runs to the lower bound, a long flat direction that slowed mixing for every parameter.
   ``f0`` is the out-of-transit level of the detrended flux.
 
+* Correlated noise (2026-12-23). A Gaussian likelihood with independent points underestimates every
+  error when the noise drifts over hours: ``beta`` only absorbs the point-to-point scatter. The
+  log-likelihood is therefore divided by ``F^2``, where ``F >= 1`` is the ratio of the measured
+  scatter of out-of-transit averages, over ingress-like to transit-like times, to the white-noise
+  expectation (Pont et al. 2006; the time-averaging method of Winn et al. 2008). This widens every
+  interval by F and leaves the optimum unchanged. Inflating the errors instead would do nothing,
+  because ``beta`` is free and would shrink to cancel it. F describes noise that averages down more
+  slowly than white noise; it does not cover dilution, spots crossed in transit or a wrong model.
+
 Priors are uniform on the bounds in ``bounds_ok`` (log-uniform for T14 and beta). The sampler is
 emcee's affine-invariant ensemble (Goodman & Weare 2010; Foreman-Mackey et al. 2013).
 
@@ -52,6 +61,7 @@ def _moves():
 QUANTILES = (2.5, 16.0, 50.0, 84.0, 97.5)
 MAX_ERROR_SCALE = 5.0
 MISFIT_FLAG = "model_misfit_error_scale_at_ceiling"
+GRAZING_FLAG = "grazing_or_degenerate_impact_parameter"
 PARAMETERS = ("t0", "period", "k", "b", "ln_t14", "q1", "q2", "ln_error_scale", "f0")
 
 
@@ -63,6 +73,7 @@ class McmcSettings:
     tau_factor: float = 50.0
     tau_tolerance: float = 0.05
     window_durations: float = 2.0
+    red_noise: bool = True  # divide the log-likelihood by F^2 (see the module docstring)
     seed: int = 0
 
 
@@ -82,6 +93,7 @@ class McmcResult:
     # exclude a truth that sits at the edge of the posterior's support by construction (b = 0,
     # where rho* is at its maximum for a given T14); the shortest interval does not.
     hpd: dict[str, tuple[float, float, float, float]] = field(default_factory=dict)
+    red_noise_factor: float = 1.0
 
 
 def hpd_interval(samples: NDArray[np.float64] | list[float], mass: float) -> tuple[float, float]:
@@ -96,6 +108,45 @@ def hpd_interval(samples: NDArray[np.float64] | list[float], mass: float) -> tup
     spans = values[width - 1:] - values[: n - width + 1]
     start = int(np.argmin(spans))
     return (float(values[start]), float(values[start + width - 1]))
+
+
+def red_noise_factor(time: NDArray[np.float64], flux: NDArray[np.float64], period: float,
+                     epoch: float, duration_days: float) -> float:
+    """Excess scatter F >= 1 of averaged out-of-transit flux over the white-noise expectation.
+
+    Averages are taken in bins of 0.25, 0.5 and 1 transit durations (ingress to full transit) and
+    the largest excess is returned. Timescales with fewer than 20 usable bins are skipped.
+    """
+    phase = (time - epoch + 0.5 * period) % period - 0.5 * period
+    keep = np.isfinite(time) & np.isfinite(flux) & (np.abs(phase) > 0.75 * duration_days)
+    t, f = time[keep], flux[keep]
+    if t.size < 100:
+        return 1.0
+    cadence = float(np.median(np.diff(t)))
+
+    def spread(values: NDArray[np.float64]) -> float:
+        return 1.4826 * float(np.median(np.abs(values - np.median(values))))
+
+    # Point-to-point scatter: the part of the noise that is white at the cadence.
+    white = spread(np.diff(f)) / math.sqrt(2.0)
+    if not white > 0:
+        return 1.0
+    factor = 1.0
+    for fraction in (0.25, 0.5, 1.0):
+        width = fraction * duration_days
+        expected = width / cadence
+        if expected < 2:
+            continue
+        index = np.floor((t - t[0]) / width).astype(np.int64)
+        counts = np.bincount(index)
+        usable = counts >= 0.5 * expected
+        if np.count_nonzero(usable) < 20:
+            continue
+        means = np.bincount(index, weights=f)[usable] / counts[usable]
+        # Each mean is scaled by its own count, so partly filled bins do not add scatter.
+        scaled = (means - np.median(means)) * np.sqrt(counts[usable])
+        factor = max(factor, spread(scaled) / white)
+    return factor
 
 
 def _a_over_rstar(period_days: float, rho_gcc: float) -> float:
@@ -125,7 +176,9 @@ class TransitPosterior:
 
     def __init__(self, time: NDArray[np.float64], flux: NDArray[np.float64],
                  error: NDArray[np.float64], exposure_days: float,
-                 t0_bounds: tuple[float, float], period_bounds: tuple[float, float]):
+                 t0_bounds: tuple[float, float], period_bounds: tuple[float, float],
+                 red_noise: float = 1.0):
+        self.temperature = red_noise**2
         self.time = np.asarray(time, dtype=np.float64)
         self.flux = np.asarray(flux, dtype=np.float64)
         self.error = np.asarray(error, dtype=np.float64)
@@ -168,7 +221,8 @@ class TransitPosterior:
             return -math.inf
         residual = self.flux - self.light_curve(theta)
         variance = (math.exp(theta[7]) * self.error) ** 2
-        return float(-0.5 * np.sum(residual**2 / variance + np.log(2.0 * math.pi * variance)))
+        return float(-0.5 * np.sum(residual**2 / variance + np.log(2.0 * math.pi * variance))
+                     / self.temperature)
 
 
 def window_mask(time: NDArray[np.float64], period: float, epoch: float, duration_hours: float,
@@ -224,10 +278,13 @@ def sample_transit(
     cycle = round((np.median(t) - epoch) / period)
     t0_ref = epoch + cycle * period
     n_cycles = max(1.0, (t.max() - t.min()) / period)
+    red_noise = (red_noise_factor(time[finite], flux[finite], period, epoch, duration_days)
+                 if settings.red_noise else 1.0)
     posterior = TransitPosterior(
         t, f, e, exposure_days,
         t0_bounds=(t0_ref - 0.5 * duration_days, t0_ref + 0.5 * duration_days),
         period_bounds=(period - duration_days / n_cycles, period + duration_days / n_cycles),
+        red_noise=red_noise,
     )
     k0 = min(0.45, max(1e-3, math.sqrt(max(depth, 1e-8))))
     t14_0 = min(max(duration_days, 6.0 / 1440.0), 0.2 * period)
@@ -290,10 +347,11 @@ def sample_transit(
         flags.append(MISFIT_FLAG)
     upper_b = np.percentile([v["b"] for v in values], 84)
     if upper_b > 0.9:
-        flags.append("grazing_or_degenerate_impact_parameter")
+        flags.append(GRAZING_FLAG)
     return McmcResult(
         converged=converged, steps=int(sampler.iteration), walkers=walkers,
         tau={name: float(value) for name, value in zip(PARAMETERS, tau, strict=True)},
         acceptance_fraction=float(np.mean(sampler.acceptance_fraction)), burn_in=burn,
         thin=thin, samples=int(chain.shape[0]), summary=summary, flags=tuple(flags), hpd=hpd,
+        red_noise_factor=red_noise,
     )
