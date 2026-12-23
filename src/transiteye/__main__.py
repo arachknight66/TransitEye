@@ -123,6 +123,17 @@ def _completeness(args: argparse.Namespace) -> int:
     return 0
 
 
+def _measure_vetting(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.vetting_reliability import run_vetting_reliability
+
+    summary = run_vetting_reliability(
+        args.config, args.run, args.out, injections=args.injections, workers=args.workers,
+        limit=args.limit, archive_root=args.archive_root,
+    )
+    print(json.dumps(summary, indent=1, sort_keys=True))
+    return 0
+
+
 def _detect(args: argparse.Namespace) -> int:
     from transiteye.characterization.mcmc import McmcSettings
     from transiteye.execution.detect import DetectSettings, detect_target
@@ -711,6 +722,19 @@ def build_parser() -> argparse.ArgumentParser:
     completeness.add_argument("--manifest", type=Path, help="override the config's manifest path")
     completeness.add_argument("--archive-root", type=Path, help="override the FITS archive root")
     completeness.set_defaults(handler=_completeness)
+    vetting = subparsers.add_parser(
+        "measure-vetting",
+        help="false detections rejected and injected planets kept by vetting, on the hosts of a "
+             "finished completeness run",
+    )
+    vetting.add_argument("--config", type=Path, required=True)
+    vetting.add_argument("--run", type=Path, required=True, help="output of `completeness`")
+    vetting.add_argument("--out", type=Path, required=True)
+    vetting.add_argument("--injections", type=int, default=300)
+    vetting.add_argument("--workers", type=int, default=1)
+    vetting.add_argument("--limit", type=int, help="run at most this many items per arm")
+    vetting.add_argument("--archive-root", type=Path, help="override the FITS archive root")
+    vetting.set_defaults(handler=_measure_vetting)
     detect = subparsers.add_parser(
         "detect",
         help="search, vet and characterise a TIC end to end and write an HTML report",
