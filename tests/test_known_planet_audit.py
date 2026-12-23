@@ -40,6 +40,12 @@ def test_ladder_takes_the_first_applicable_reason():
         "period_found_epoch_mismatch"
     assert classify_miss(BASE | {"candidate_count": 3}, SETTINGS, 13.0) == \
         "outranked_by_other_signals"
+    # Real transits at 100, 103, 106, ...; a candidate at 4.5 d on the transit at 103.
+    gap = {"epoch_days": 100.0, "duration_hours": 2.0, "candidate_count": 3,
+           "candidates": [{"period_days": 4.5, "epoch_days": 103.0, "duration_hours": 2.0}]}
+    assert classify_miss(BASE | gap, SETTINGS, 13.0) == "found_at_gap_alias"
+    gap["candidates"][0]["epoch_days"] = 101.4
+    assert classify_miss(BASE | gap, SETTINGS, 13.0) == "outranked_by_other_signals"
     assert classify_miss(BASE, SETTINGS, 13.0) == "unexplained"
 
 
@@ -122,3 +128,35 @@ def test_rescore_turns_drift_mismatches_into_recoveries():
     (new,), changes = rescore_rows([row], settings)
     assert new["reason"] == "recovered" and new["matched_rank"] == 0
     assert changes == {"period_found_epoch_mismatch -> recovered": 1}
+
+
+def test_rescore_moves_gap_aliases_and_checks_the_map(tmp_path):
+    import json
+
+    from transiteye.evaluation.known_planet_audit import rescore_audit
+
+    base = {"failure": None, "period_days": 3.0, "epoch_days": 100.0, "duration_hours": 2.0,
+            "transits_in_data": 2, "expected_snr": 12.0, "searched_max_period": 13.0,
+            "radius_rearth_from_depth": 2.0}
+    rows = [
+        base | {"reason": "unexplained", "candidates": [
+            {"period_days": 4.5, "epoch_days": 103.0, "duration_hours": 2.0}]},
+        base | {"reason": "recovered", "candidates": [
+            {"period_days": 3.0, "epoch_days": 100.0, "duration_hours": 2.0}]},
+        base | {"reason": "expected_snr_below_threshold", "expected_snr": 3.0, "candidates": [],
+                "radius_rearth_from_depth": None},
+    ]
+    (tmp_path / "audit_rows.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    (tmp_path / "audit_summary.json").write_text("{}")
+    completeness = {
+        "config_sha256": "x",
+        "cells": [{"period_days": [2.0, 4.0], "radius_rearth": [1.0, 3.0], "fraction": 0.5}],
+        "recovery_vs_expected_snr": [{"expected_snr": [0, 10], "fraction": 0.1},
+                                     {"expected_snr": [10, 1e9], "fraction": 0.8}],
+    }
+    summary = rescore_audit(tmp_path, SETTINGS, completeness)
+    assert summary["reasons"]["found_at_gap_alias"] == 1
+    assert summary["recovered"] == 1  # a gap alias is still a miss
+    by_map, by_snr = summary["map_calibration"], summary["snr_calibration"]
+    assert (by_map["planets_in_map"], by_map["expected_recovered"]) == (2, 1.0)
+    assert by_snr["planets_in_map"] == 3 and abs(by_snr["expected_recovered"] - 1.7) < 1e-12

@@ -15,10 +15,13 @@ The first applicable rung of a fixed ladder explains a miss:
 2. ``fewer_than_two_transits`` - fewer than two covered transits;
 3. ``expected_snr_below_threshold`` - true-depth SNR below the detection threshold;
 4. ``removed_by_detrending`` - search-view depth below half the true depth;
-5. ``outranked_by_other_signals`` - every candidate slot is taken by other signals;
+5. ``found_at_gap_alias`` - a candidate sits on the planet's transits at 3/2 or 2/3 of its
+   period. With few covered transits and the others in data gaps both periods fit almost
+   equally. The planet still counts as missed: 3/2 is not an accepted alias ratio;
 6. ``period_found_epoch_mismatch`` - the period (or an alias) is reported but not at the
    catalogue epoch, which points to ephemeris drift since the catalogue epoch;
-7. ``unexplained``.
+7. ``outranked_by_other_signals`` - every candidate slot is taken by other signals;
+8. ``unexplained``.
 """
 
 from __future__ import annotations
@@ -26,7 +29,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -45,10 +48,12 @@ LADDER = (
     "fewer_than_two_transits",
     "expected_snr_below_threshold",
     "removed_by_detrending",
-    "outranked_by_other_signals",
+    "found_at_gap_alias",
     "period_found_epoch_mismatch",
+    "outranked_by_other_signals",
     "unexplained",
 )
+GAP_ALIASES = (1.5, 2.0 / 3.0)
 
 
 def _robust_sigma(values: np.ndarray) -> float:
@@ -74,6 +79,13 @@ def _box_depth(time: np.ndarray, flux: np.ndarray, period: float, epoch: float,
             int(np.count_nonzero(_in_transit(time, period, epoch, duration_hours))))
 
 
+def _at_gap_alias(row: Mapping[str, Any]) -> bool:
+    rank, _ = match_candidate(row.get("candidates", ()), row["period_days"],
+                              row.get("epoch_days", 0.0), row.get("duration_hours", 0.0),
+                              aliases=GAP_ALIASES)
+    return rank is not None
+
+
 def classify_miss(row: Mapping[str, Any], settings: AnalysisSettings,
                   searched_max_period: float) -> str:
     """First applicable rung of the ladder for a planet the search did not recover."""
@@ -87,6 +99,8 @@ def classify_miss(row: Mapping[str, Any], settings: AnalysisSettings,
     if row["true_depth_ppm"] > 0 and not (
             row["search_depth_ppm"] >= 0.5 * row["true_depth_ppm"]):
         return "removed_by_detrending"
+    if _at_gap_alias(row):
+        return "found_at_gap_alias"
     if row["period_only_match"]:
         return "period_found_epoch_mismatch"
     if row["candidate_count"] >= settings.max_candidates:
@@ -190,6 +204,9 @@ def rescore_rows(rows: Sequence[Mapping[str, Any]], settings: AnalysisSettings
             elif row["reason"] in ("recovered", "recovered_at_alias"):
                 new["reason"] = classify_miss(
                     new, settings, float(row.get("searched_max_period", math.inf)))
+            elif (row["reason"] in LADDER[LADDER.index("found_at_gap_alias"):]
+                  and _at_gap_alias(new)):
+                new["reason"] = "found_at_gap_alias"
             if new["reason"] != row["reason"]:
                 key = f"{row['reason']} -> {new['reason']}"
                 changes[key] = changes.get(key, 0) + 1
@@ -197,8 +214,49 @@ def rescore_rows(rows: Sequence[Mapping[str, Any]], settings: AnalysisSettings
     return out, changes
 
 
-def rescore_audit(output_dir: Path, settings: AnalysisSettings) -> dict[str, Any]:
-    """Re-score ``audit_rows.jsonl`` into ``audit_rows_rescored.jsonl`` and a new summary."""
+def map_lookup(completeness: Mapping[str, Any]) -> Callable[[Mapping[str, Any]], float | None]:
+    """Map recovery fraction of the cell holding a planet's catalogue period and its radius
+    (from its measured depth and the TIC stellar radius); None outside the grid."""
+    cells = completeness["cells"]
+
+    def probability(row: Mapping[str, Any]) -> float | None:
+        radius = row.get("radius_rearth_from_depth")
+        if radius is None:
+            return None
+        for cell in cells:
+            (p_lo, p_hi), (r_lo, r_hi) = cell["period_days"], cell["radius_rearth"]
+            if p_lo <= row["period_days"] < p_hi and r_lo <= radius < r_hi:
+                return cell["fraction"]
+        return None
+
+    return probability
+
+
+def snr_lookup(completeness: Mapping[str, Any]) -> Callable[[Mapping[str, Any]], float | None]:
+    """Map recovery fraction at a planet's expected SNR, for planets the search could cover."""
+    curve = completeness["recovery_vs_expected_snr"]
+
+    def probability(row: Mapping[str, Any]) -> float | None:
+        if (row["transits_in_data"] < 2
+                or row["period_days"] > row.get("searched_max_period", math.inf)):
+            return None
+        for bin_ in curve:
+            low, high = bin_["expected_snr"]
+            if low <= row["expected_snr"] < high:
+                return bin_["fraction"]
+        return None
+
+    return probability
+
+
+def rescore_audit(output_dir: Path, settings: AnalysisSettings,
+                  completeness: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Re-score ``audit_rows.jsonl`` into ``audit_rows_rescored.jsonl`` and a new summary.
+
+    With a completeness map the summary adds two calibration checks: ``map_calibration`` at each
+    planet's (period, radius), which is the pre-declared one and assumes the audit's hosts are as
+    noisy as the map's, and ``snr_calibration`` at its expected SNR, which does not.
+    """
     rows = [json.loads(line) for line in
             (output_dir / "audit_rows.jsonl").read_text().splitlines() if line.strip()]
     rescored, changes = rescore_rows(rows, settings)
@@ -206,7 +264,13 @@ def rescore_audit(output_dir: Path, settings: AnalysisSettings) -> dict[str, Any
         for row in rescored:
             stream.write(json.dumps(row, sort_keys=True, default=float) + "\n")
     previous = json.loads((output_dir / "audit_summary.json").read_text())
-    summary = summarise_audit(rescored) | {
+    summary = summarise_audit(
+        rescored, map_lookup(completeness) if completeness is not None else None)
+    if completeness is not None:
+        summary["snr_calibration"] = summarise_audit(
+            rescored, snr_lookup(completeness))["map_calibration"]
+        summary["completeness_config_sha256"] = completeness.get("config_sha256")
+    summary |= {
         "manifest_sha256": previous.get("manifest_sha256"),
         "products": previous.get("products"), "rescored_from": "audit_rows.jsonl",
         "reason_changes": changes,
