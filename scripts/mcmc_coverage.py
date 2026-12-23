@@ -36,7 +36,15 @@ EXPOSURE = 2.0 / 1440.0
 NAMES = ("period", "t0", "k", "b", "duration_hours", "rho_star")
 
 
-def trial(index: int) -> dict:
+def _red(rng: np.random.Generator, size: int, ratio: float) -> np.ndarray:
+    """AR(1) noise with a 1.2-hour correlation time and ``ratio`` x the white amplitude."""
+    from scipy.signal import lfilter
+
+    phi = math.exp(-EXPOSURE / 0.05)
+    return ratio * NOISE * lfilter([math.sqrt(1 - phi * phi)], [1, -phi], rng.normal(size=size))
+
+
+def trial(index: int, red: float = 0.0, correct: bool = True) -> dict:
     rng = np.random.default_rng([20261213, index])
     period = float(np.exp(rng.uniform(math.log(1.0), math.log(10.0))))
     radius = float(np.exp(rng.uniform(math.log(2.0), math.log(12.0))))
@@ -46,6 +54,8 @@ def trial(index: int) -> dict:
     planet = PlanetInjection(period, epoch, radius, b)
     model, geometry = transit_model(time, planet, SUN, EXPOSURE)
     flux = model + rng.normal(0.0, NOISE, time.size)
+    if red > 0:  # a separate stream, so white-noise trials are unchanged
+        flux = flux + _red(np.random.default_rng([20261223, index]), time.size, red)
     in_transit = model < 1
     snr = float(np.mean(1 - model[in_transit]) * math.sqrt(in_transit.sum()) / NOISE)
     result = sample_transit(
@@ -53,7 +63,7 @@ def trial(index: int) -> dict:
         period=period * (1 + rng.normal(0, 3e-4)), epoch=epoch + rng.normal(0, 0.005),
         duration_hours=geometry.duration_hours * rng.uniform(0.8, 1.2),
         depth=float(1 - model.min()), exposure_days=EXPOSURE,
-        settings=McmcSettings(seed=index, max_steps=60000),
+        settings=McmcSettings(seed=index, max_steps=60000, red_noise=correct),
     )
     cycle = round((result.summary["t0"][2] - epoch) / period)
     truth = {"period": period, "t0": epoch + cycle * period, "k": geometry.radius_ratio, "b": b,
@@ -68,7 +78,7 @@ def trial(index: int) -> dict:
     return {"index": index, "period": period, "radius_rearth": radius, "b": b, "snr": snr,
             "converged": result.converged, "steps": result.steps,
             "tau_max": max(result.tau.values()), "inside": inside, "inside_hpd": inside_hpd,
-            "flags": list(result.flags)}
+            "flags": list(result.flags), "red_noise_factor": result.red_noise_factor}
 
 
 def main() -> None:
@@ -78,6 +88,10 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--start", type=int, default=0,
                         help="first trial index (lets two machines split the trial range)")
+    parser.add_argument("--red", type=float, default=0.0,
+                        help="add correlated noise of this amplitude relative to the white noise")
+    parser.add_argument("--no-correction", action="store_true",
+                        help="sample with the uncorrected white-noise likelihood")
     args = parser.parse_args()
     done = set()
     if args.out.exists():
@@ -85,7 +99,7 @@ def main() -> None:
     todo = [i for i in range(args.start, args.trials) if i not in done]
     with ProcessPoolExecutor(args.workers) as pool, args.out.open("a") as stream:
         # Written as each trial finishes, so an interrupted run loses at most the running trials.
-        for future in as_completed([pool.submit(trial, index) for index in todo]):
+        for future in as_completed([pool.submit(trial, index, args.red, not args.no_correction) for index in todo]):
             stream.write(json.dumps(future.result()) + "\n")
             stream.flush()
     rows = [json.loads(line) for line in args.out.read_text().splitlines() if line]
