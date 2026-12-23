@@ -200,7 +200,10 @@ def _audit_known_planets(args: argparse.Namespace) -> int:
     if args.rescore:
         completeness = (json.loads(args.completeness.read_text(encoding="utf-8"))
                         if args.completeness else None)
-        print(json.dumps(rescore_audit(args.out, settings, completeness), sort_keys=True))
+        run = args.completeness.parent if args.completeness else None
+        if run is not None and not (run / "substrate.json").exists():
+            run = None
+        print(json.dumps(rescore_audit(args.out, settings, completeness, run), sort_keys=True))
         return 0
     summary = run_audit(args.manifest, args.archive_root, args.out, settings,
                         workers=args.workers, limit=args.limit)
@@ -784,7 +787,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="re-match the saved audit_rows.jsonl in --out with the current matcher (no search)")
     audit_planets.add_argument(
         "--completeness", type=Path,
-        help="with --rescore: completeness.json to check the recovered count against")
+        help="with --rescore: completeness.json to check the recovered count against "
+             "(noise-matched too when the map's substrate.json and trials are beside it)")
     audit_planets.set_defaults(handler=_audit_known_planets)
     calibrate = subparsers.add_parser(
         "calibrate-fap", help="calibrate search-wide false-alarm probability on null light curves"
