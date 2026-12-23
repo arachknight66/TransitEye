@@ -538,7 +538,16 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
   - The other 23 unexplained planets have expected SNR 7.0–10.9, where the map itself recovers
     only 31–76%: they are the misses expected of a threshold search in noise. The SNR calibration
     above tests that as a whole; no single planet's miss can be attributed beyond it.
-  - Open: the noise-matched result.
+  - Noise-matched result (2026-12-23): 901 planets have at least 10 map trials in their cell on
+    hosts of similar R*^2 x noise; 374.3 +/- 9.3 recoveries expected, 375 observed, z = 0.07. The
+    hypothesis is supported where it can be tested. It cannot be tested for the other 554 planets,
+    whose stars have too few counterparts in the map, and they hold most of the shortfall
+    (89 recovered, about 254 expected from the plain map). Median host scale: map 1,897, tested
+    planets 3,182.
+  - Status: the pre-declared (period, radius) calibration **remains failed**. A map cell is an
+    average over random 2-minute targets and must not be quoted as the recovery probability for a
+    particular star, least of all a faint one. Reasons after re-scoring: 2 gap aliases, 23
+    unexplained, all other counts unchanged.
 
 - [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
 
