@@ -517,8 +517,23 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
   TOI-4492 b); NGTS-33 b does in P and T0. Kepler-1590 b was accepted on a grazing solution
   (b = 1.02, Rp/R* 0.343 against 0.0093). 12 chains did not converge in 60,000 steps.
   `parameter_comparison.json` sha256 91c21311....
-  - Response: `red_noise_factor` tempers the likelihood by the measured time-averaging excess;
-    grazing fits are withheld. The repeat on 60 other planets is fixed in PLAN.
+  - First response, dropped: tempering the likelihood by the time-averaging excess F^2. Coverage
+    with correlated noise at 0.4 of the white amplitude (2026-12-24, HPD 68% / 95%):
+
+    | | no correction (96 of 100 converged) | F^2 (160 of 200 converged) |
+    |---|---|---|
+    | P | 0.46 / 0.83 | 0.95 / 1.00 |
+    | T0 | 0.58 / 0.84 | 0.96 / 1.00 |
+    | Rp/R* | 0.61 / 0.92 | 0.96 / 1.00 |
+    | b | 0.62 / 0.96 | 0.81 / 0.99 |
+    | rho* | 0.71 / 0.97 | 0.92 / 1.00 |
+
+    Without a correction the intervals are too narrow, most of all in P and T0; with F^2 (median
+    2.7) they are too wide, because one factor cannot fit parameters that average the noise over
+    different times. In white noise F^2 was harmless (median 1.03) but b fell outside at 68%
+    (0.56 [0.46, 0.66], 98 converged).
+  - Second response: a Gaussian-process noise model; grazing fits are withheld. Coverage and the
+    repeat on 60 other planets are fixed in PLAN and not yet run.
 - [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
   - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
     A matcher bug folded the catalogue reference epoch with the found period, so a 0.03% period

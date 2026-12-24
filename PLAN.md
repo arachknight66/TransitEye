@@ -161,14 +161,18 @@ Goal: posteriors for each candidate, with a convergence check that cannot be ski
   (`transiteye compare-parameters`).
 - Outcome 2026-12-23: (b) FAILED on T0 (median |pull| 1.03, limit 1); the other four parameters
   passed (PROGRESS). One accepted fit was grazing (Kepler-1590 b, radius ratio 37 times too large).
-- Repeat, fixed 2026-12-23 before any of its fits exist. Changes: the log-likelihood is divided by
-  F^2, the measured excess of out-of-transit averages over white noise (time-averaging method), and
-  grazing solutions are withheld like unconverged ones. The repeat uses 60 *other* planets (the
-  first 60 excluded, seed 20261224), the same selection rule, pull definition and limit. Medians
-  can fall simply because errors widen, so (a) is also repeated with correlated noise added: the
-  68% and 95% intervals must cover the truth at nominal rates there too, which fails if they are
-  too wide as well as too narrow. The first result stays on record. If the repeat fails, (b) is
-  recorded as not met.
+- Repeat, fixed 2026-12-23 before any of its fits existed; noise model replaced on 2026-12-24,
+  still before any. The first correction (log-likelihood divided by F^2, the time-averaging excess)
+  failed the coverage test below: 68% intervals covered the truth 78-96% of the time. The noise is
+  now a Gaussian process, white noise plus a damped random walk, fitted to the out-of-transit flux.
+  Grazing solutions are withheld like unconverged ones.
+  - Coverage first, by the unchanged rule of (a): Wilson intervals of the HPD coverage include 0.68
+    and 0.95 for P, T0, Rp/R*, b and rho*, with exponential correlated noise at 0.4 of the white
+    amplitude (200 trials) and with white noise (100). A third set with smoothly filtered noise,
+    which the model does not describe, is reported without a gate (100). If this fails, the
+    comparison is not run and (b) stays recorded as failed.
+  - Then the comparison on 60 *other* planets (the first 60 excluded, seed 20261224), with the same
+    selection rule, pull definition and limit. If it fails, (b) is recorded as not met.
 - Verification: simulation-based coverage test (small version in CI); known-planet comparison
   table in PROGRESS.
 
