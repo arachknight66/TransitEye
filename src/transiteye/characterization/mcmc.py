@@ -19,14 +19,17 @@ Parameters (sampled vector):
   posterior runs to the lower bound, a long flat direction that slowed mixing for every parameter.
   ``f0`` is the out-of-transit level of the detrended flux.
 
-* Correlated noise (2026-12-23). A Gaussian likelihood with independent points underestimates every
-  error when the noise drifts over hours: ``beta`` only absorbs the point-to-point scatter. The
-  log-likelihood is therefore divided by ``F^2``, where ``F >= 1`` is the ratio of the measured
-  scatter of out-of-transit averages, over ingress-like to transit-like times, to the white-noise
-  expectation (Pont et al. 2006; the time-averaging method of Winn et al. 2008). This widens every
-  interval by F and leaves the optimum unchanged. Inflating the errors instead would do nothing,
-  because ``beta`` is free and would shrink to cancel it. F describes noise that averages down more
-  slowly than white noise; it does not cover dilution, spots crossed in transit or a wrong model.
+* Correlated noise (2026-12-24). Independent errors are too small when the noise drifts over
+  hours, and by a different factor for each parameter: the depth averages the noise over the whole
+  transit, the mid-time only over ingress and egress. The noise is therefore a Gaussian process
+  with covariance ``err_i^2 s^2 delta_ij + sigma_r^2 exp(-|t_i - t_j| / tau)``, white noise plus a
+  damped random walk. ``s``, ``sigma_r`` and ``tau`` are maximum-likelihood values from the
+  out-of-transit flux of the whole light curve and stay fixed in the fit, so the transit cannot be
+  absorbed by adjusting them; ``beta`` scales the whole covariance, so it measures the scatter
+  around the transit against the rest of the star, not against ``err``. celerite2 evaluates it in
+  O(n) (Foreman-Mackey et al. 2017). A first version divided the log-likelihood by one
+  time-averaging factor F^2 for all parameters; its 68% intervals covered the truth 78-96% of the
+  time in simulations and it was dropped.
 
 Priors are uniform on the bounds in ``bounds_ok`` (log-uniform for T14 and beta). The sampler is
 emcee's affine-invariant ensemble (Goodman & Weare 2010; Foreman-Mackey et al. 2013).
@@ -43,7 +46,7 @@ the estimator's own scatter between 2,000-step blocks is a few per cent). Burn-i
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 import batman
 import numpy as np
@@ -73,7 +76,7 @@ class McmcSettings:
     tau_factor: float = 50.0
     tau_tolerance: float = 0.05
     window_durations: float = 2.0
-    red_noise: bool = True  # divide the log-likelihood by F^2 (see the module docstring)
+    red_noise: bool = True  # model correlated noise (see the module docstring)
     seed: int = 0
 
 
@@ -93,7 +96,7 @@ class McmcResult:
     # exclude a truth that sits at the edge of the posterior's support by construction (b = 0,
     # where rho* is at its maximum for a given T14); the shortest interval does not.
     hpd: dict[str, tuple[float, float, float, float]] = field(default_factory=dict)
-    red_noise_factor: float = 1.0
+    noise: dict[str, float] = field(default_factory=dict)  # fitted NoiseModel, if any
 
 
 def hpd_interval(samples: NDArray[np.float64] | list[float], mass: float) -> tuple[float, float]:
@@ -110,43 +113,62 @@ def hpd_interval(samples: NDArray[np.float64] | list[float], mass: float) -> tup
     return (float(values[start]), float(values[start + width - 1]))
 
 
-def red_noise_factor(time: NDArray[np.float64], flux: NDArray[np.float64], period: float,
-                     epoch: float, duration_days: float) -> float:
-    """Excess scatter F >= 1 of averaged out-of-transit flux over the white-noise expectation.
+@dataclass(frozen=True, slots=True)
+class NoiseModel:
+    """White noise ``white_scale * err`` plus a damped random walk of the flux."""
 
-    Averages are taken in bins of 0.25, 0.5 and 1 transit durations (ingress to full transit) and
-    the largest excess is returned. Timescales with fewer than 20 usable bins are skipped.
-    """
+    white_scale: float = 1.0
+    red_sigma: float = 0.0
+    red_timescale_days: float = 1.0
+
+    def process(self, time: NDArray[np.float64], error: NDArray[np.float64]):
+        """Factorised celerite2 process at ``time`` (sorted), or None for pure white noise."""
+        if self.red_sigma <= 0:
+            return None
+        import celerite2
+        from celerite2 import terms
+
+        process = celerite2.GaussianProcess(
+            terms.RealTerm(a=self.red_sigma**2, c=1.0 / self.red_timescale_days))
+        process.compute(time, diag=(self.white_scale * error) ** 2)
+        return process
+
+
+def fit_noise(time: NDArray[np.float64], flux: NDArray[np.float64], error: NDArray[np.float64],
+              period: float, epoch: float, duration_days: float) -> NoiseModel:
+    """Maximum-likelihood noise model of the out-of-transit flux (``time`` sorted)."""
+    from scipy.optimize import minimize
+
     phase = (time - epoch + 0.5 * period) % period - 0.5 * period
-    keep = np.isfinite(time) & np.isfinite(flux) & (np.abs(phase) > 0.75 * duration_days)
-    t, f = time[keep], flux[keep]
-    if t.size < 100:
-        return 1.0
+    keep = np.abs(phase) > 0.75 * duration_days
+    level = np.median(flux[keep]) if keep.any() else 1.0
+    # Flares and dips of other objects are not Gaussian noise.
+    spread = 1.4826 * float(np.median(np.abs(flux[keep] - level))) if keep.any() else 0.0
+    keep &= np.abs(flux - level) < 5.0 * spread
+    if np.count_nonzero(keep) < 100 or spread <= 0:
+        return NoiseModel()
+    t, f, e = time[keep], flux[keep] - level, error[keep]
     cadence = float(np.median(np.diff(t)))
-
-    def spread(values: NDArray[np.float64]) -> float:
-        return 1.4826 * float(np.median(np.abs(values - np.median(values))))
-
     # Point-to-point scatter: the part of the noise that is white at the cadence.
-    white = spread(np.diff(f)) / math.sqrt(2.0)
-    if not white > 0:
-        return 1.0
-    factor = 1.0
-    for fraction in (0.25, 0.5, 1.0):
-        width = fraction * duration_days
-        expected = width / cadence
-        if expected < 2:
-            continue
-        index = np.floor((t - t[0]) / width).astype(np.int64)
-        counts = np.bincount(index)
-        usable = counts >= 0.5 * expected
-        if np.count_nonzero(usable) < 20:
-            continue
-        means = np.bincount(index, weights=f)[usable] / counts[usable]
-        # Each mean is scaled by its own count, so partly filled bins do not add scatter.
-        scaled = (means - np.median(means)) * np.sqrt(counts[usable])
-        factor = max(factor, spread(scaled) / white)
-    return factor
+    white = max(1.4826 * float(np.median(np.abs(np.diff(f)))) / math.sqrt(2.0), 0.05 * spread)
+    white_scale = white / float(np.median(e))
+    bounds = [(math.log(0.3 * white_scale), math.log(3.0 * white_scale)),
+              (math.log(1e-3 * spread), math.log(3.0 * spread)),
+              (math.log(3.0 * cadence), math.log(2.0))]
+
+    def model(x: NDArray[np.float64]) -> NoiseModel:
+        return NoiseModel(*(math.exp(value) for value in x))
+
+    def cost(x: NDArray[np.float64]) -> float:
+        try:
+            return -float(model(x).process(t, e).log_likelihood(f))
+        except Exception:  # celerite2 raises its own error for a singular covariance
+            return 1e25
+
+    best = min((minimize(cost, [math.log(white_scale), math.log(0.3 * spread), math.log(tau)],
+                         method="L-BFGS-B", bounds=bounds) for tau in (0.02, 0.2)),
+               key=lambda r: r.fun)
+    return model(best.x)
 
 
 def _a_over_rstar(period_days: float, rho_gcc: float) -> float:
@@ -177,11 +199,12 @@ class TransitPosterior:
     def __init__(self, time: NDArray[np.float64], flux: NDArray[np.float64],
                  error: NDArray[np.float64], exposure_days: float,
                  t0_bounds: tuple[float, float], period_bounds: tuple[float, float],
-                 red_noise: float = 1.0):
-        self.temperature = red_noise**2
+                 noise: NoiseModel | None = None):
         self.time = np.asarray(time, dtype=np.float64)
         self.flux = np.asarray(flux, dtype=np.float64)
-        self.error = np.asarray(error, dtype=np.float64)
+        noise = noise or NoiseModel()
+        self.error = noise.white_scale * np.asarray(error, dtype=np.float64)
+        self.process = noise.process(self.time, np.asarray(error, dtype=np.float64))
         self.t0_bounds = t0_bounds
         self.period_bounds = period_bounds
         self.params = batman.TransitParams()
@@ -220,9 +243,12 @@ class TransitPosterior:
         if not math.isfinite(a_rs) or a_rs < 1.5:
             return -math.inf
         residual = self.flux - self.light_curve(theta)
+        if self.process is not None:
+            # Scaling the covariance by beta^2 rescales the residual and adds the determinant.
+            return float(self.process.log_likelihood(residual * math.exp(-theta[7]))
+                         - residual.size * theta[7])
         variance = (math.exp(theta[7]) * self.error) ** 2
-        return float(-0.5 * np.sum(residual**2 / variance + np.log(2.0 * math.pi * variance))
-                     / self.temperature)
+        return float(-0.5 * np.sum(residual**2 / variance + np.log(2.0 * math.pi * variance)))
 
 
 def window_mask(time: NDArray[np.float64], period: float, epoch: float, duration_hours: float,
@@ -262,6 +288,8 @@ def sample_transit(
     settings = settings or McmcSettings()
     time = np.asarray(time, dtype=np.float64)
     flux = np.asarray(flux, dtype=np.float64)
+    order = np.argsort(time, kind="stable")
+    time, flux = time[order], flux[order]
     finite = np.isfinite(time) & np.isfinite(flux)
     keep = finite & window_mask(time, period, epoch, duration_hours, settings.window_durations)
     if np.count_nonzero(keep) < 20:
@@ -269,22 +297,27 @@ def sample_transit(
     t, f = time[keep], flux[keep]
     if error is None:
         scatter = float(1.4826 * np.median(np.abs(f - np.median(f))))
-        e = np.full_like(f, max(scatter, 1e-6))
+        full_error = np.full_like(flux, max(scatter, 1e-6))
     else:
-        e = np.asarray(error, dtype=np.float64)[keep]
-        e = np.where(np.isfinite(e) & (e > 0), e, np.nanmedian(e))
+        full_error = np.asarray(error, dtype=np.float64)[order]
+        good = np.isfinite(full_error) & (full_error > 0)
+        full_error = np.where(good, full_error, np.median(full_error[keep & good])
+                              if np.any(keep & good) else 1e-3)
+    e = full_error[keep]
     duration_days = duration_hours / 24.0
     # Reference epoch near the middle of the data reduces the T0-P correlation.
     cycle = round((np.median(t) - epoch) / period)
     t0_ref = epoch + cycle * period
     n_cycles = max(1.0, (t.max() - t.min()) / period)
-    red_noise = (red_noise_factor(time[finite], flux[finite], period, epoch, duration_days)
-                 if settings.red_noise else 1.0)
+    noise = None
+    if settings.red_noise:
+        noise = fit_noise(time[finite], flux[finite], full_error[finite], period, epoch,
+                          duration_days)
     posterior = TransitPosterior(
         t, f, e, exposure_days,
         t0_bounds=(t0_ref - 0.5 * duration_days, t0_ref + 0.5 * duration_days),
         period_bounds=(period - duration_days / n_cycles, period + duration_days / n_cycles),
-        red_noise=red_noise,
+        noise=noise,
     )
     k0 = min(0.45, max(1e-3, math.sqrt(max(depth, 1e-8))))
     t14_0 = min(max(duration_days, 6.0 / 1440.0), 0.2 * period)
@@ -355,5 +388,5 @@ def sample_transit(
         tau={name: float(value) for name, value in zip(PARAMETERS, tau, strict=True)},
         acceptance_fraction=float(np.mean(sampler.acceptance_fraction)), burn_in=burn,
         thin=thin, samples=int(chain.shape[0]), summary=summary, flags=tuple(flags), hpd=hpd,
-        red_noise_factor=red_noise,
+        noise=asdict(noise) if noise is not None else {},
     )
