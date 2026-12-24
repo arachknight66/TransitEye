@@ -26,6 +26,7 @@
 | `scikit-learn` | BSD-3-Clause | Grouped cross-validation, classifiers, and Platt calibration |
 | `pyarrow` | Apache-2.0 | Columnar Parquet serialization |
 | `joblib` | BSD-3-Clause | Model bundle persistence |
+| `celerite2` | MIT | Correlated-noise likelihood of the transit posterior |
 | `matplotlib` | PSF / Matplotlib License | Headless publication figure and vetting sheet generation |
 | `cupy-cuda13x` | MIT | Optional CUDA GPU acceleration for detrending and periodograms |
 | `pyqtgraph` | MIT | Fast interactive scientific plotting widgets |
