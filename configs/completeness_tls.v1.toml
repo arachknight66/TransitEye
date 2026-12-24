@@ -1,0 +1,53 @@
+# Transit Least Squares on the identical Phase 2 injections (PLAN.md Phase 5): this file must stay
+# identical to completeness.v1.toml except for the [search] table, so the two runs pair trial by
+# trial (same seed, grid, hosts, planets). Compare with:
+#   uv run transiteye compare-completeness <bls_out> <tls_out> --out <file.json>
+# TLS needs the optional extra: uv sync --extra tls
+seed = 20261212
+
+[grid]
+period_min_days = 0.5
+period_max_days = 30.0
+period_bins = 8
+radius_min_rearth = 0.5
+radius_max_rearth = 16.0
+radius_bins = 8
+trials_per_cell = 50          # 95% Wilson half-width <= 0.14 per cell
+
+[injection]
+max_impact_parameter = 0.9    # b ~ U(0, 0.9); grazing geometries excluded
+# Quadratic TESS-band coefficients for a Sun-like star. Approximate values; a per-star
+# Teff/log g table (Claret 2017) replaces them once verified. Across u1 = 0.2-0.6 the mean
+# in-transit depth changes by about 10%, i.e. about 5% in radius, well inside one radius bin
+# (a factor 1.54).
+limb_darkening = [0.38, 0.21]
+
+[substrate]
+# Random SPOC 2-minute light curves from sectors 14, 27, 40, 55 and 67, excluding every TIC in the
+# development manifest (scripts/build_completeness_substrate.py). The development cohort is not
+# used: it was selected for catalogued eclipsing binaries and TOIs.
+manifest = ".transiteye-workspace/completeness_substrate/substrate_manifest.json"
+archive_root = ".transiteye-workspace/completeness_substrate"
+split = "completeness_substrate"
+size = 300
+
+[recovery]
+period_tolerance = 0.01
+aliases = [1.0, 0.5, 2.0, 0.3333333333333333, 3.0]
+
+[analysis]
+# The tool's blind search with default AnalysisSettings (physical duration grid, biweight v1,
+# robust out-of-transit SNR). Three candidates per light curve, so a host's own signal can
+# occupy a slot as it would in real use.
+max_candidates = 3
+snr_threshold = 7.0
+screen_snr_threshold = 5.0
+device = "cpu"
+
+[search]
+# TLS searches the same period bands on the same band-detrended flux as the BLS; each band's
+# strongest peak is admitted at SDE >= 7 (Hippke & Heller 2019, about 1% false alarms on white
+# noise) after dropping harmonics of stronger peaks. The TLS SNR is recorded for a
+# common-threshold comparison.
+backend = "tls"
+tls_sde_threshold = 7.0

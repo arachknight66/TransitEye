@@ -173,6 +173,39 @@ def test_config_file_in_repository_loads():
     assert config.trials_per_cell >= 50
 
 
+def test_bls_identity_unchanged_by_search_backend_option():
+    # The identity of a BLS run must not move when the TLS option was added (resumability).
+    assert _config().identity() == _config(search_backend="bls", tls_sde_threshold=9.0).identity()
+    assert _config().identity() != _config(search_backend="tls").identity()
+    with pytest.raises(ValueError):
+        _config(search_backend="fft")
+
+
+def test_tls_and_bls_runs_pair_trial_by_trial(tmp_path):
+    pytest.importorskip("transitleastsquares")
+    from transiteye.evaluation.search_comparison import compare_runs, holm, mcnemar_exact
+
+    config_path = _miniature(tmp_path)
+    tls_path = tmp_path / "tls.toml"
+    tls_path.write_text(config_path.read_text() + '\n[search]\nbackend = "tls"\n')
+    bls = run_completeness(config_path, tmp_path / "bls", workers=1)
+    tls = run_completeness(tls_path, tmp_path / "tls", workers=1)
+    assert tls["config_sha256"] != bls["config_sha256"]
+    assert tls["failures"] == 0 and tls["recovered"] == tls["counted"]
+    comparison = compare_runs(tmp_path / "bls", tmp_path / "tls")
+    assert comparison["overall"]["paired"] == bls["counted"]
+    assert comparison["overall"]["mcnemar_p"] == 1.0
+    assert mcnemar_exact(0, 6) == pytest.approx(2 / 64)
+    assert holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
+
+
+def test_tls_config_differs_from_bls_config_only_in_search():
+    root = Path(__file__).resolve().parent.parent / "configs"
+    bls, tls = load_config(root / "completeness.v1.toml"), load_config(root / "completeness_tls.v1.toml")
+    assert tls.search_backend == "tls"
+    assert dataclasses.replace(tls, search_backend="bls", tls_sde_threshold=7.0) == bls
+
+
 def test_match_carries_an_old_reference_epoch_with_the_true_period():
     # Catalogue epoch ~800 cycles before the data; the search's period is 0.03% off.
     true_period, true_epoch = 3.0, -1000.0

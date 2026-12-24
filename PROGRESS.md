@@ -324,7 +324,108 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     Open for Phase 4: the trapezoid fit's duration bound is also 3x the search duration. On the
     synthetic identity test a spurious third candidate (P = 6.45 d, SNR 15.6, residual of the
     injected sinusoid) was fitted at 36–40 h, at that bound. Fits that end on a bound must be
-    flagged; the MCMC stage will replace this path.
+    flagged; the MCMC stage will replace this path. Done in Phase 4: see below.
+
+- [ ] Completeness plan Phase 4: MCMC characterisation (in progress, 2026-12-13).
+  - `characterization/mcmc.py`: emcee stretch move over (t0, P, k, b, ln T14, q1, q2,
+    ln error scale, f0); a/R* follows from T14 and rho* from a/R* by Kepler's third law; Kipping
+    (2013) q -> u. A multiplicative error scale replaces the planned additive jitter: it mixed
+    2-5x faster (tau 200-450 vs ~1,100 steps) and is the same model for white noise of unknown
+    amplitude. Stopping rule: 2,000-step blocks until steps > 50 tau_max with every tau stable to
+    5% (1% was never met, the tau estimate itself scatters by a few per cent), cap 60,000 steps,
+    otherwise `mcmc_unconverged`; burn-in 5 tau_max, thinning tau_min/2.
+  - Trapezoid fits whose optimum lies on a box bound now record `parameters_at_bounds` and the
+    service adds `fit_at_bound` (ingress-shape bounds excepted: a box-shaped optimum is
+    legitimate). A 4 h transit seeded with a 1 h search duration is flagged (test).
+  - Coverage test v1 (`scripts/mcmc_coverage.py`, 100 injections, b ~ U(0, 0.8), 500 ppm,
+    27 d, equal-tailed intervals): 96 converged, 4 flagged `mcmc_unconverged` at the 60,000-step
+    cap (none reported as converged). 68% / 95% coverage with 95% Wilson intervals:
+    P 0.74 [0.64, 0.82] / 0.95 [0.88, 0.98]; T0 0.70 [0.60, 0.78] / 1.00 [0.96, 1.00];
+    k 0.77 [0.68, 0.84] / 0.97 [0.91, 0.99]; b 0.65 [0.55, 0.73] / 0.96 [0.90, 0.98];
+    T14 0.67 [0.57, 0.75] / 0.98 [0.93, 0.99]; rho* 0.58 [0.48, 0.68] / 0.96 [0.90, 0.98].
+    The gate fails on rho* at 68% (undercovered) and T0 at 95% (96/96, conservative).
+    Diagnosis: the rho* misses concentrate at small impact parameter. 68% coverage of rho* is
+    9/29 = 0.31 for b < 0.2 but 47/67 = 0.70 for b >= 0.2 (b itself: 0.38 vs 0.76). At b = 0 the
+    truth sits on the edge of the posterior's support, and for fixed T14 rho* is at its maximum
+    there, so an equal-tailed interval excludes it by construction. This is a property of the
+    interval, not of the sampler. The sampler now also reports highest-posterior-density (HPD)
+    intervals, which can reach the boundary, and the coverage test records both.
+    Results: `/mnt/project-files/transiteye-completeness/phase4/`.
+  - Coverage test v2 (2026-12-22, same 100 injections and seeds, HPD intervals; rows sha256
+    66190a78…): 96 converged. 68% / 95% HPD coverage with 95% Wilson intervals:
+    P 0.74 [0.64, 0.82] / 0.96 [0.90, 0.98]; T0 0.68 [0.58, 0.76] / 0.99 [0.94, 1.00];
+    k 0.72 [0.62, 0.80] / 0.95 [0.88, 0.98]; b 0.60 [0.50, 0.70] / 0.97 [0.91, 0.99];
+    T14 0.67 [0.57, 0.75] / 0.99 [0.94, 1.00]; rho* 0.72 [0.62, 0.80] / 0.99 [0.94, 1.00].
+    Every interval contains its nominal level, so the coverage part of the Phase 4 gate passes
+    with HPD intervals; rho* 68% coverage for b < 0.2 rises from 9/29 to 22/29. T0 and T14 lean
+    conservative at 95%. Caveat: Bayesian intervals are calibrated on average over the prior,
+    and the injected b ~ U(0, 0.8) differs from it, so exact nominal coverage is not expected
+    per stratum. The report quotes HPD intervals. Open: known-planet pulls (median |pull| < 1).
+  - Exposure supersampling was tested as the cause of an early undercovering trial and ruled out
+    (factor 5 vs 1 changed nothing at 2-min cadence).
+
+- [ ] Completeness plan Phase 5: end-to-end tool and TLS comparison (in progress, 2026-12-13).
+  - `transiteye detect TIC <id>` (`execution/detect.py`): fetch verified products (or `--fits`),
+    blind search per sector, fixed vetting limits (|odd/even z| < 3, secondary SNR < 7.1,
+    |centroid z| < 3, |density z| < 3, radius < 2 R_Jup), emcee posterior above SNR 7, the
+    completeness-map cell at the candidate's (P, Rp), and `report.json` plus a self-contained
+    `report.html` that states candidates are not confirmed planets. Unconverged chains, failed
+    fits and untested diagnostics are shown as such. Each sector is searched alone because the
+    combined multi-sector service is not integrated yet. Smoke test: a k = 0.1 planet on a
+    Sun-like star (true 10.91 R_earth) gives P = 3.4999 d and 10.83 (+0.11/-0.09) R_earth from a
+    converged chain (20,000 steps, tau_max 331).
+  - TLS back end (`detection/tls.py`, optional extra `tls`): the same period bands on the same
+    band-detrended flux as the BLS, so a recovery difference isolates the template. Each band's
+    peak is admitted at SDE >= 7 after removing harmonics of stronger peaks (each band normalises
+    its own SDE, so one signal reappears at its harmonics). TLS cannot build a period grid for
+    the 0.30-0.57 d band with its default stellar limits; that band contributes no TLS peak and
+    the lowest-period map column must be read with this in mind.
+  - `transiteye compare-completeness` pairs two runs trial by trial (identical config except
+    `[search]`, enforced) and tests each cell with McNemar's exact test, Holm-adjusted.
+    Adding the backend option leaves the identity hash of BLS runs unchanged (test).
+  - Limb darkening cross-check: the Claret (2017) TESS table shipped with TLS gives
+    (u1, u2) = (0.371, 0.209) at Teff 5700 K, log g 4.5, so the map's (0.38, 0.21) is within
+    0.01 of the tabulated Sun-like value.
+  - TLS map v1 vs BLS map v1 (2026-12-22, identical injections and hosts, both with the
+    historical residual masking): 3,061 paired trials (139 excluded, a/R* < 2). BLS 1,201
+    recovered (0.392 [0.375, 0.410]), TLS 1,065 (0.348 [0.331, 0.365]); only BLS 171, only TLS
+    35, McNemar p = 1e-22; 3 of 64 cells significant after Holm, all favouring BLS (6.5–18 d,
+    6.7–16 R_earth). The two agree within 1 point below 2.3 d and diverge with period (10.8–18 d:
+    26.0% vs 14.5%). Excluding injections below 0.60 d (outside the TLS grid): 38.5% vs 34.0%.
+    Of the 171 BLS-only trials, TLS found the planet as its band's strongest peak in 160, but
+    157 of those had SDE < 7 (127 of them at TLS SNR >= 7). So the difference is mainly the
+    admission threshold, not the template; per-band SDE normalisation at long periods is the
+    likely cause (untested). This is not a "BLS beats TLS" result: the TLS threshold must first
+    be calibrated to BLS's false-alarm rate, and neither map measures false alarms. BLS stays
+    the default. Files outside Git: `completeness_tls_v1/completeness.json` sha256 92c1a3d3…,
+    BLS sha256 2f88fe84…, comparison `completeness_bls_vs_tls_v1.json`.
+  - Ten-target `transiteye detect` run (2026-12-22, laptop, code 01d98f8, before the residual
+    masking fix; one training-split sector each; lowest TICs with local FITS). Known planets:
+    WASP-154 b, WASP-77 A b, NGTS-17 b, Qatar-2 b and TOI-2382 b all found at the catalogue
+    period, depths within 3% of the audit's, vetting passed, chains converged, completeness
+    cells 0.96–0.98. Their extra candidates (WASP-77 A at 8.16 and 6.35 d, NGTS-17 at 14.37 d)
+    fail odd/even or secondary tests. Eclipse-like stars: 3 of 5 found at the catalogue period
+    or half of it and all fail vetting (odd/even, centroid, density or radius); 2 missed
+    (TIC 101462 at 4.174 d, TIC 927579 at 6.071 d). TIC 927579 gave a 0.8615 d candidate that
+    passes vetting with SNR rising 7 -> 13 -> 54 across candidates, the signature of the
+    residual-masking noise bug (not yet confirmed on this star). MCMC: 15 of 22 converged,
+    4 hit the step cap and 3 raised at start-up, all on eclipse-like or extra signals. Two
+    eclipsing stars listed one signal twice; `detect` now reports a repeated ephemeris once
+    (test). All five planets are giants, so the run does not test small planets.
+    Reports outside Git: `.transiteye-workspace/detect_ten/<TIC>/`.
+  - Rerun with the fixed search (2026-12-22, `detect_ten_v2`, completeness from map v2): the
+    five planets are again found at their catalogue periods with unchanged depths and are the
+    only candidates; TIC 927579's false 0.8615 d candidate is gone (its 6.07 d binary is still
+    missed: two weak signals at 1.22 and 1.43 d, SNR 7.3, vetting incomplete). TIC 101462
+    (4.174 d) is still missed. Binaries 91961, 627436 and 737546 are found (two at half the
+    period) and rejected. One MCMC error remained (emcee's condition-number check on TIC
+    737546's 0.76 d eclipse). Diagnosis: the start walkers are healthy (condition number 2.4);
+    the check failed on a transient state between blocks, which the chain then left. It is now
+    applied to the final state, as a condition for convergence. That chain still does not
+    converge, and its error scale sits at the ceiling (5.0): the transit model does not fit an
+    eclipsing binary. Such fits are now flagged, and reports withhold the parameters of
+    unconverged or misfitting chains.
+    6 other chains were flagged unconverged, none on a planet.
 
 - [~] Completeness plan Phase 2: injection-recovery map v1 (2026-12-22). Gate not met.
   - Run: `transiteye completeness --config configs/completeness.v1.toml` on the
@@ -389,6 +490,78 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     21 (13%) reach 7 and 5 (3%) reach 10. A detection alone is therefore weak evidence at any
     SNR on a variable star, and the vetting stage has to be measured on the same nulls.
 
+  - Vetting of those false alarms, with the thresholds as they stood (2026-12-23,
+    `measure-vetting`; map v3 stars, JSON sha256 e16655ce...). Null arm: of 135 stars with a false
+    detection, 25 (8.5% of 294 stars) pass vetting, 39 are not fully vetted and 71 are rejected.
+    Signal arm: of 296 re-found injected planets, 245 (82.8%) are kept, 36 rejected and 15 not
+    fully vetted. Failed tests: odd/even 23, density 8, radius 6, centroid 6. The development stars
+    (v2, JSON sha256 7facd4d5...) give 36 of 298 (12%) and 253 of 298 (84.9%).
+  - Causes, from the development stars only: the odd/even test rejected 21 of 298 planets.
+    10 were folded at half their period, so every second event was absent; 10 lie on stars with
+    signals of their own, nine of them with fewer than three events per parity, where the test's
+    error was white noise alone; one is marginal (z = -3.09, 26 events). None of the 30 passing
+    false alarms below SNR 10 had a density or radius, which are only fitted from SNR 10.
+  - Under test (PLAN Phase 5): local baseline and control-window errors, period doubling when
+    every second event is absent, and density and radius below SNR 10.
+  - Development stars with the new rules (2026-12-23, JSON sha256 f8ce558e...): 262 of 298 planets
+    kept (253 before), a false alarm passes on 26 of 298 stars (36 before). Six half-period finds
+    moved to the true period, four of them now pass. The gain in false alarms comes entirely from
+    density and radius below SNR 10 (without it 44 stars pass), and strong ones got worse: at
+    SNR 20 and above, 5 stars against 1. Calling candidates with a correlated-noise SNR below 5
+    "not fully vetted" gives 20 stars (3 at SNR 20 and above) and 261 planets. These stars chose
+    the rules, so the numbers are optimistic; the test is the v3 run frozen in PLAN Phase 5.
+  - Confirming run on the map v3 stars (2026-12-24, one run at b4243ec, JSON sha256 22194495...):
+    the frozen condition is met and the new rules are adopted.
+
+    | | old rules | new rules |
+    |---|---|---|
+    | injected planets kept, of 296 | 245 (82.8%) | 255 (86.1%) [81.7, 89.6] |
+    | stars with a passing false alarm, of 294 | 25 (8.5%) | 17 (5.8%) [3.6, 9.1] |
+    | the same at SNR >= 10 | 8 | 11 |
+    | the same at SNR >= 20 | 0 | 2 |
+
+    Paired: 13 planets gained and 3 lost (exact McNemar p = 0.02); 13 false-alarm stars removed and
+    5 added (p = 0.10), so the second gain is not established by itself. Strong false alarms became
+    slightly more common, as on the development stars; all of them at SNR >= 10 are on stars with a
+    signal of their own. A strong candidate on a variable star still needs inspection by eye.
+- [~] Completeness plan Phase 4 (b): comparison with published values (2026-12-23). **FAILED**.
+  60 planets, no failures, 48 usable posteriors. Median |pull|: T0 1.032 (14 planets), Rp/R* 0.944
+  (48), P 0.619 (48), rho* 0.564 (33), b 0.409 (41); the limit is 1 for each. Seven Rp/R* pulls
+  exceed 3 sigma (KELT-17 b, KELT-19 A b, Kepler-1590 b, TIC 9344899 b, TOI-1181 b, TOI-2109 b,
+  TOI-4492 b); NGTS-33 b does in P and T0. Kepler-1590 b was accepted on a grazing solution
+  (b = 1.02, Rp/R* 0.343 against 0.0093). 12 chains did not converge in 60,000 steps.
+  `parameter_comparison.json` sha256 91c21311....
+  - First response, dropped: tempering the likelihood by the time-averaging excess F^2. Coverage
+    with correlated noise at 0.4 of the white amplitude (2026-12-24, HPD 68% / 95%):
+
+    | | no correction (96 of 100 converged) | F^2 (160 of 200 converged) |
+    |---|---|---|
+    | P | 0.46 / 0.83 | 0.95 / 1.00 |
+    | T0 | 0.58 / 0.84 | 0.96 / 1.00 |
+    | Rp/R* | 0.61 / 0.92 | 0.96 / 1.00 |
+    | b | 0.62 / 0.96 | 0.81 / 0.99 |
+    | rho* | 0.71 / 0.97 | 0.92 / 1.00 |
+
+    Without a correction the intervals are too narrow, most of all in P and T0; with F^2 (median
+    2.7) they are too wide, because one factor cannot fit parameters that average the noise over
+    different times. In white noise F^2 was harmless (median 1.03) but b fell outside at 68%
+    (0.56 [0.46, 0.66], 98 converged).
+  - Second response: a Gaussian-process noise model; grazing fits are withheld. Coverage at 8e06560
+    (2026-12-24, HPD 68% / 95%, converged fits). **The fixed rule FAILS**: 17 of 20 checks pass.
+
+    | | drifting noise (191 of 200) | white (99 of 100) | smooth, no gate (94 of 100) |
+    |---|---|---|---|
+    | P | 0.670 / 0.969 | 0.758 / 0.949 | 0.691 / 0.979 |
+    | T0 | **0.749** / 0.963 | 0.667 / **1.000** | 0.702 / 0.989 |
+    | Rp/R* | 0.675 / 0.963 | 0.758 / 0.960 | 0.691 / 0.979 |
+    | b | 0.654 / 0.958 | **0.586** / 0.949 | 0.596 / 0.936 |
+    | rho* | 0.665 / 0.963 | 0.677 / 0.970 | 0.638 / 0.968 |
+
+    The failing Wilson intervals (bold) miss their targets by 0.003, 0.013 and 0.002. A calibrated
+    method would fail about one of 20 such checks by chance, and the checks are not independent,
+    so this is weak evidence of a fault; the rule has no allowance for that and stands. The b
+    intervals are the most suspect: 68% coverage is low in all three sets, which share their
+    planets. The repeat comparison was therefore not run and (b) stays failed.
 - [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
   - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
     A matcher bug folded the catalogue reference epoch with the found period, so a 0.03% period
