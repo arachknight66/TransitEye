@@ -195,6 +195,15 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
   a local baseline and control-window errors (`odd_even_method`), moving a candidate to twice its
   period when every second event is absent (`resolve_half_period`), and fitting density and radius
   below SNR 10 (`density_diagnostic_min_snr`). The final choice is frozen here before the v3 run.
+  Frozen 2026-12-24, before any v3 star was vetted with them: (1) `odd_even_method =
+  "local_control"`; (2) `resolve_half_period = true`; (3) `density_diagnostic_min_snr = 7`; (4) a
+  candidate whose correlated-noise SNR is below 5 is "not fully vetted", never a candidate. All
+  other thresholds are unchanged. On the v2 stars, where they were chosen, they keep 261 of 298
+  planets (253 before) and leave 20 of 298 stars with a passing false alarm (36 before; 1 before
+  and 3 after at SNR 20 and above). One run on the v3 stars follows, with the same hosts and
+  injections as the baseline (245 of 296 kept, 25 of 294 stars passing), and is reported whatever
+  it shows. The rules replace the old ones if both numbers are no worse than the baseline;
+  otherwise the old ones stay and the result is recorded. No further tuning.
 - [ ] Release gate: all phase gates pass, full test suite and CI pass, `make`-style one-command
   regeneration of the map, audit and comparison documented in README.
 - Done when: the end-to-end command runs on at least five known planets and five eclipsing binaries

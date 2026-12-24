@@ -752,7 +752,7 @@ def build_parser() -> argparse.ArgumentParser:
     vetting.add_argument("--limit", type=int, help="run at most this many items per arm")
     vetting.add_argument("--archive-root", type=Path, help="override the FITS archive root")
     vetting.add_argument("--density-min-snr", type=float,
-                         help="lowest SNR at which density and radius are fitted (default 10)")
+                         help="lowest SNR at which density and radius are fitted")
     vetting.set_defaults(handler=_measure_vetting)
     parameters = subparsers.add_parser(
         "compare-parameters",

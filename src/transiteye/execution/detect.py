@@ -61,6 +61,9 @@ ODD_EVEN_Z_LIMIT = 3.0
 SECONDARY_SNR_LIMIT = 7.1  # same white-noise detection threshold that a primary would need
 CENTROID_Z_LIMIT = 3.0
 DENSITY_Z_LIMIT = 3.0
+# Below this SNR against the star's own correlated noise a dip cannot be told from variability,
+# so the candidate is reported as not fully vetted rather than rejected.
+RED_NOISE_SNR_MINIMUM = 5.0
 MAX_PLANET_RADIUS_REARTH = 22.4  # 2 R_Jupiter: larger companions are stellar
 
 
@@ -84,6 +87,7 @@ class VettingVerdict:
     radius: bool | None
     fit_at_bound: bool
     notes: tuple[str, ...]
+    above_red_noise: bool | None = None
 
     @property
     def failed(self) -> tuple[str, ...]:
@@ -95,6 +99,8 @@ class VettingVerdict:
         if self.failed:
             return "likely_false_positive"
         if any(getattr(self, n) is None for n in ("odd_even", "secondary")):
+            return "insufficient_vetting"
+        if self.above_red_noise is False:
             return "insufficient_vetting"
         return "candidate"
 
@@ -125,7 +131,14 @@ def vet_candidate(candidate: Candidate, radius_rearth: float | None) -> VettingV
     at_bound = "fit_at_bound" in candidate.flags
     if at_bound:
         notes.append("trapezoid fit ended on a parameter bound: fitted values are bound-limited")
-    return VettingVerdict(odd_even, secondary, centroid, density, radius_ok, at_bound, tuple(notes))
+    above: bool | None = None
+    red = candidate.red_noise_snr
+    if red is not None and math.isfinite(red):
+        above = red >= RED_NOISE_SNR_MINIMUM
+        notes.append(f"SNR against correlated noise: {red:.2f} (minimum {RED_NOISE_SNR_MINIMUM:g})"
+                     f" -> {'pass' if above else 'too low to tell from variability'}")
+    return VettingVerdict(odd_even, secondary, centroid, density, radius_ok, at_bound,
+                          tuple(notes), above)
 
 
 def completeness_at(summary: Mapping[str, Any] | None, period_days: float | None,

@@ -59,6 +59,10 @@ def test_vetting_thresholds():
     assert vet_candidate(_candidate(secondary_snr=12.0), 10.0).failed == ("secondary",)
     assert vet_candidate(_candidate(), 30.0).failed == ("radius",)
     assert vet_candidate(_candidate(odd_even_depth_z=None), 10.0).status == "insufficient_vetting"
+    # A dip no stronger than the star's own drifting noise is neither accepted nor rejected.
+    assert vet_candidate(_candidate(red_noise_snr=4.9), 10.0).status == "insufficient_vetting"
+    assert vet_candidate(_candidate(red_noise_snr=5.0), 10.0).status == "candidate"
+    assert vet_candidate(_candidate(red_noise_snr=4.9), 30.0).status == "likely_false_positive"
 
 
 def test_completeness_lookup():
