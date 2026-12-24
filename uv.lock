@@ -1326,6 +1326,18 @@ wheels = [
 ]
 
 [[package]]
+name = "tqdm"
+version = "4.70.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0d/ea/b2a5bd54b28a324dae8211928b2d730b6547500342c7e6c6dea08bd0a485/tqdm-4.70.1.tar.gz", hash = "sha256:cefd0eca11b2a37a3aee776544d4f4ae913f02688135b5556b8788dfa474afc4", size = 171846, upload-time = "2026-09-11T07:25:16.601Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl", hash = "sha256:c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73", size = 80199, upload-time = "2026-09-11T07:25:14.599Z" },
+]
+
+[[package]]
 name = "transiteye"
 version = "0.1.0"
 source = { editable = "." }
@@ -1350,6 +1362,9 @@ cuda = [
 desktop = [
     { name = "pyqt6" },
     { name = "pyqtgraph" },
+]
+tls = [
+    { name = "transitleastsquares" },
 ]
 torch-cuda = [
     { name = "torch" },
@@ -1379,9 +1394,10 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.4,<2" },
     { name = "scipy", specifier = ">=1.13,<2" },
     { name = "torch", marker = "extra == 'torch-cuda'", specifier = "==2.15.0", index = "https://download.pytorch.org/whl/cu132" },
+    { name = "transitleastsquares", marker = "extra == 'tls'", specifier = ">=2.3,<3" },
     { name = "wotan", specifier = ">=1.10,<3" },
 ]
-provides-extras = ["cuda", "desktop", "torch-cuda"]
+provides-extras = ["cuda", "desktop", "torch-cuda", "tls"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1389,6 +1405,20 @@ dev = [
     { name = "pytest", specifier = ">=8.2,<9" },
     { name = "pytest-qt", specifier = ">=4.4,<5" },
     { name = "ruff", specifier = ">=0.5,<1" },
+]
+
+[[package]]
+name = "transitleastsquares"
+version = "2.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numba" },
+    { name = "numpy" },
+    { name = "tqdm" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/bc/2e/1bd203831e9dd87cd6a1d45f78db491e8fd7f207b2dec14318117bde1dd1/transitleastsquares-2.3.0.tar.gz", hash = "sha256:add63801804b0d8634a0953063b71a100cb76ae038e37a2d767ae5a307f43c3f", size = 243230, upload-time = "2026-11-12T21:39:02.725Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/23/b5/0d5a3442c80031b5455d5d5d7a972596db9b96509d5ace7dc2061660cb39/transitleastsquares-2.3.0-py3-none-any.whl", hash = "sha256:5d034d04f8eb78bc943a40faaef6db1044ae017a1d9bffd8eadcb16885205133", size = 197113, upload-time = "2026-11-12T21:39:01.159Z" },
 ]
 
 [[package]]

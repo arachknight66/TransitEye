@@ -152,6 +152,27 @@ Goal: posteriors for each candidate, with a convergence check that cannot be ski
   (Wilson intervals include 0.68 and 0.95) for P, T0, Rp/R*, b and ρ*; (b) on recovered known
   planets, pulls against archive values have median |pull| < 1 and no unconverged fit is reported as
   converged.
+- Comparison protocol for (b), fixed 2026-12-23 before any fit was compared: 60 planets drawn by
+  hash (seed 20261223) from those the audit recovered at their own period and whose NASA Exoplanet
+  Archive default parameter set gives Rp/R* and P with errors; the tool's chain unchanged; pull =
+  difference over the quadrature sum of the facing errors; T0 only where the archive states
+  BJD-TDB. Passes if the median |pull| is below 1 for each of P, T0, Rp/R*, b and rho*.
+  Unconverged or misfitting fits are left out of the medians and listed
+  (`transiteye compare-parameters`).
+- Outcome 2026-12-23: (b) FAILED on T0 (median |pull| 1.03, limit 1); the other four parameters
+  passed (PROGRESS). One accepted fit was grazing (Kepler-1590 b, radius ratio 37 times too large).
+- Repeat, fixed 2026-12-23 before any of its fits existed; noise model replaced on 2026-12-24,
+  still before any. The first correction (log-likelihood divided by F^2, the time-averaging excess)
+  failed the coverage test below: 68% intervals covered the truth 78-96% of the time. The noise is
+  now a Gaussian process, white noise plus a damped random walk, fitted to the out-of-transit flux.
+  Grazing solutions are withheld like unconverged ones.
+  - Coverage first, by the unchanged rule of (a): Wilson intervals of the HPD coverage include 0.68
+    and 0.95 for P, T0, Rp/R*, b and rho*, with exponential correlated noise at 0.4 of the white
+    amplitude (200 trials) and with white noise (100). A third set with smoothly filtered noise,
+    which the model does not describe, is reported without a gate (100). If this fails, the
+    comparison is not run and (b) stays recorded as failed.
+  - Then the comparison on 60 *other* planets (the first 60 excluded, seed 20261224), with the same
+    selection rule, pull definition and limit. If it fails, (b) is recorded as not met.
 - Verification: simulation-based coverage test (small version in CI); known-planet comparison
   table in PROGRESS.
 
@@ -166,6 +187,29 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
 - [ ] Transit Least Squares as an optional search back end, compared with BLS on the identical
   Phase 2 injections (same seeds and hosts): a second map and a per-cell difference with paired
   binomial tests.
+- [ ] Vetting reliability (added 2026-12-23 after map v3 measured false detections on 46% of its
+  stars; reported without a gate, since no criterion was set in advance). `transiteye
+  measure-vetting` applies the unchanged vetting thresholds to inverted light curves (every
+  detection is false) and to 300 recovered injections (every match is a planet), so rejection and
+  its cost are always quoted together. The first run on the v3 stars is the baseline of the
+  current rules. Any change to the rules is designed on the v2 stars only, frozen here, and then
+  run once on the v3 stars. Inverted light curves represent variability and systematics, not
+  real eclipses that mimic planets.
+  Baseline (PROGRESS) 2026-12-23. Rule changes under design on the v2 stars: the odd/even test with
+  a local baseline and control-window errors (`odd_even_method`), moving a candidate to twice its
+  period when every second event is absent (`resolve_half_period`), and fitting density and radius
+  below SNR 10 (`density_diagnostic_min_snr`). The final choice is frozen here before the v3 run.
+  Frozen 2026-12-24, before any v3 star was vetted with them: (1) `odd_even_method =
+  "local_control"`; (2) `resolve_half_period = true`; (3) `density_diagnostic_min_snr = 7`; (4) a
+  candidate whose correlated-noise SNR is below 5 is "not fully vetted", never a candidate. All
+  other thresholds are unchanged. On the v2 stars, where they were chosen, they keep 261 of 298
+  planets (253 before) and leave 20 of 298 stars with a passing false alarm (36 before; 1 before
+  and 3 after at SNR 20 and above). One run on the v3 stars follows, with the same hosts and
+  injections as the baseline (245 of 296 kept, 25 of 294 stars passing), and is reported whatever
+  it shows. The rules replace the old ones if both numbers are no worse than the baseline;
+  otherwise the old ones stay and the result is recorded. No further tuning.
+  Outcome 2026-12-24: the condition is met (255 of 296 planets kept, false alarms passing on 17 of
+  294 stars), so the new rules replace the old ones (PROGRESS).
 - [ ] Release gate: all phase gates pass, full test suite and CI pass, `make`-style one-command
   regeneration of the map, audit and comparison documented in README.
 - Done when: the end-to-end command runs on at least five known planets and five eclipsing binaries

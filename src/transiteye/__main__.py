@@ -123,6 +123,88 @@ def _completeness(args: argparse.Namespace) -> int:
     return 0
 
 
+def _measure_vetting(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.vetting_reliability import run_vetting_reliability
+
+    summary = run_vetting_reliability(
+        args.config, args.run, args.out, injections=args.injections, workers=args.workers,
+        limit=args.limit, archive_root=args.archive_root,
+        overrides=({"density_diagnostic_min_snr": args.density_min_snr}
+                   if args.density_min_snr is not None else None),
+    )
+    print(json.dumps(summary, indent=1, sort_keys=True))
+    return 0
+
+
+def _compare_parameters(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.planet_parameters import run_parameter_comparison
+
+    summary = run_parameter_comparison(
+        args.audit_rows, args.manifest, args.archive_root, args.archive_table, args.out,
+        count=args.count, workers=args.workers, max_steps=args.mcmc_max_steps,
+        seed=args.seed, exclude_rows=args.exclude_rows,
+    )
+    print(json.dumps(summary, indent=1, sort_keys=True))
+    return 0
+
+
+def _detect(args: argparse.Namespace) -> int:
+    from transiteye.characterization.mcmc import McmcSettings
+    from transiteye.execution.detect import DetectSettings, detect_target
+
+    config = load_config(args.config)
+    paths = list(args.fits or ())
+    if not paths:
+        target = TargetReference.parse(" ".join(args.target), catalog=args.catalog)
+        products = discover_target(target)
+        if not products:
+            print(json.dumps({"target_id": target.canonical_id, "status": "no_products"}))
+            return 1
+        ensure_workspace(config)
+        _, completed = acquire_target_products(
+            target, products, AstroqueryMastClient(), config.workspace.cache_directory,
+            config.acquisition,
+        )
+        paths = sorted(Path(p) for p in completed.values() if str(p).endswith("lc.fits"))
+    if args.max_sectors is not None:
+        paths = paths[: args.max_sectors]
+    light_curves = [read_tess_light_curve(path, flux_preference=args.flux) for path in paths]
+    report = detect_target(
+        light_curves, config=config, analysis_settings=_settings_from_args(args),
+        detect_settings=DetectSettings(
+            mcmc=McmcSettings(max_steps=args.mcmc_max_steps, seed=args.seed),
+            mcmc_snr_threshold=args.mcmc_snr_threshold, completeness_path=args.completeness,
+        ),
+        output_dir=args.out,
+    )
+    print(json.dumps({
+        "report_html": str(args.out / "report.html"),
+        "report_json": str(args.out / "report.json"),
+        "sectors": len(report["sectors"]),
+        "candidates": [
+            {"sector": section["sector"], "candidate_id": entry["candidate"]["candidate_id"],
+             "period_days": entry["candidate"]["period_days"],
+             "vetting": entry["vetting"]["status"]}
+            for section in report["sectors"] for entry in section["candidates"]
+        ],
+        "note": "candidates are not confirmed planets",
+    }, indent=2))
+    return 0
+
+
+def _compare_completeness(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.search_comparison import compare_runs
+
+    result = compare_runs(args.run_a, args.run_b, label_a=args.label_a, label_b=args.label_b)
+    text = json.dumps(result, indent=1, sort_keys=True)
+    if args.out:
+        args.out.write_text(text + "\n", encoding="utf-8")
+    print(json.dumps({"overall": result["overall"], "cells": len(result["cells"]),
+                      "significant_cells_holm_0.05": sum(
+                          c["mcnemar_p_holm"] < 0.05 for c in result["cells"])}, indent=1))
+    return 0
+
+
 def _audit_known_planets(args: argparse.Namespace) -> int:
     from transiteye.evaluation.known_planet_audit import rescore_audit, run_audit
 
@@ -657,6 +739,71 @@ def build_parser() -> argparse.ArgumentParser:
     completeness.add_argument("--manifest", type=Path, help="override the config's manifest path")
     completeness.add_argument("--archive-root", type=Path, help="override the FITS archive root")
     completeness.set_defaults(handler=_completeness)
+    vetting = subparsers.add_parser(
+        "measure-vetting",
+        help="false detections rejected and injected planets kept by vetting, on the hosts of a "
+             "finished completeness run",
+    )
+    vetting.add_argument("--config", type=Path, required=True)
+    vetting.add_argument("--run", type=Path, required=True, help="output of `completeness`")
+    vetting.add_argument("--out", type=Path, required=True)
+    vetting.add_argument("--injections", type=int, default=300)
+    vetting.add_argument("--workers", type=int, default=1)
+    vetting.add_argument("--limit", type=int, help="run at most this many items per arm")
+    vetting.add_argument("--archive-root", type=Path, help="override the FITS archive root")
+    vetting.add_argument("--density-min-snr", type=float,
+                         help="lowest SNR at which density and radius are fitted")
+    vetting.set_defaults(handler=_measure_vetting)
+    parameters = subparsers.add_parser(
+        "compare-parameters",
+        help="fit a sample of recovered known planets and compare with published values",
+    )
+    parameters.add_argument("--audit-rows", type=Path, required=True)
+    parameters.add_argument("--manifest", type=Path, required=True)
+    parameters.add_argument("--archive-root", type=Path, required=True)
+    parameters.add_argument("--archive-table", type=Path, required=True,
+                            help="frozen NASA Exoplanet Archive CSV; downloaded if missing")
+    parameters.add_argument("--out", type=Path, required=True)
+    parameters.add_argument("--count", type=int, default=60)
+    parameters.add_argument("--workers", type=int, default=1)
+    parameters.add_argument("--mcmc-max-steps", type=int, default=60000)
+    parameters.add_argument("--seed", type=int, default=20261223)
+    parameters.add_argument("--exclude-rows", type=Path,
+                            help="parameter_rows.jsonl of an earlier comparison to leave out")
+    parameters.set_defaults(handler=_compare_parameters)
+    detect = subparsers.add_parser(
+        "detect",
+        help="search, vet and characterise a TIC end to end and write an HTML report",
+    )
+    detect.add_argument("target", nargs="+", help="target, e.g. TIC 307210830")
+    detect.add_argument("--catalog", choices=("TIC", "KIC"), default="TIC")
+    detect.add_argument("--fits", type=Path, action="append",
+                        help="local light-curve FITS instead of fetching from MAST (repeatable)")
+    detect.add_argument("--out", type=Path, required=True)
+    detect.add_argument("--config", type=Path)
+    detect.add_argument("--flux", default="PDCSAP_FLUX")
+    detect.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"])
+    detect.add_argument("--max-candidates", type=int, default=3)
+    detect.add_argument("--snr-threshold", type=float, default=7.0)
+    detect.add_argument("--exposure-seconds", type=float)
+    detect.add_argument("--max-sectors", type=int)
+    detect.add_argument("--completeness", type=Path,
+                        help="completeness.json from `transiteye completeness`")
+    detect.add_argument("--mcmc-snr-threshold", type=float, default=7.0)
+    detect.add_argument("--mcmc-max-steps", type=int, default=60_000)
+    detect.add_argument("--seed", type=int, default=20261213)
+    _add_analysis_options(detect)
+    detect.set_defaults(handler=_detect)
+    compare = subparsers.add_parser(
+        "compare-completeness",
+        help="paired per-cell recovery test of two completeness runs (e.g. BLS vs TLS)",
+    )
+    compare.add_argument("run_a", type=Path)
+    compare.add_argument("run_b", type=Path)
+    compare.add_argument("--label-a", default="bls")
+    compare.add_argument("--label-b", default="tls")
+    compare.add_argument("--out", type=Path)
+    compare.set_defaults(handler=_compare_completeness)
     audit_planets = subparsers.add_parser(
         "audit-known-planets",
         help="blind-search confirmed-planet hosts and explain every miss",

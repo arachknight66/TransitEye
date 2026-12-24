@@ -1,0 +1,566 @@
+"""End-to-end detection tool: light curves -> blind search -> vetting -> MCMC -> HTML report.
+
+``detect_target`` is what ``transiteye detect`` runs. Each sector is searched on its own, because
+the combined multi-sector search is not yet integrated into one service (PLAN, TIC/KIC lookup
+extension). Every candidate that survives the search is vetted with the diagnostics the service
+already computes (odd/even depth, secondary eclipse, centroid offset, stellar density), its transit
+posterior is sampled with emcee when its detection SNR clears ``mcmc_snr_threshold``, and its
+period and radius are placed on the injection-recovery completeness map when one is supplied.
+
+The report never calls a candidate a planet. Passing every vetting test is necessary, not
+sufficient: blends, background eclipsing binaries and instrumental signals can pass all of them.
+"""
+
+from __future__ import annotations
+
+import base64
+import html
+import io
+import json
+import logging
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
+
+from transiteye.characterization.mcmc import (
+    GRAZING_FLAG,
+    MISFIT_FLAG,
+    McmcResult,
+    McmcSettings,
+    sample_transit,
+)
+from transiteye.config import AppConfig
+from transiteye.domain.models import (
+    AnalysisResult,
+    AnalysisSettings,
+    Candidate,
+    LightCurve,
+    as_jsonable,
+)
+from transiteye.execution.service import analyze_light_curve
+from transiteye.reporting.bundles import read_result_bundle
+
+logger = logging.getLogger(__name__)
+
+REPORT_SCHEMA_VERSION = "1"
+DISCLAIMER = (
+    "A TransitEye candidate is a periodic dimming that survived a blind search and automated "
+    "vetting. It is not a confirmed planet. Confirmation needs independent evidence such as "
+    "radial velocities, multi-colour transits, high-resolution imaging, or statistical "
+    "validation that models every astrophysical false-positive scenario."
+)
+
+INTERVAL_NOTE = (
+    "The intervals are approximate. In simulations with drifting noise the 68% ranges held the "
+    "true value 65-75% of the time, which narrowly failed the test fixed in advance."
+)
+
+# Vetting thresholds. Each is a Gaussian-equivalent z (or SNR) beyond which the statistic is
+# inconsistent, at roughly the 3-sigma level, with a planet transiting the catalogue target.
+ODD_EVEN_Z_LIMIT = 3.0
+SECONDARY_SNR_LIMIT = 7.1  # same white-noise detection threshold that a primary would need
+CENTROID_Z_LIMIT = 3.0
+DENSITY_Z_LIMIT = 3.0
+# Below this SNR against the star's own correlated noise a dip cannot be told from variability,
+# so the candidate is reported as not fully vetted rather than rejected.
+RED_NOISE_SNR_MINIMUM = 5.0
+MAX_PLANET_RADIUS_REARTH = 22.4  # 2 R_Jupiter: larger companions are stellar
+
+
+@dataclass(frozen=True, slots=True)
+class DetectSettings:
+    """Options of the end-to-end tool that are not analysis settings."""
+
+    mcmc: McmcSettings = field(default_factory=McmcSettings)
+    mcmc_snr_threshold: float = 7.0
+    completeness_path: Path | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class VettingVerdict:
+    """Outcome of each vetting test: True passed, False failed, None not computed."""
+
+    odd_even: bool | None
+    secondary: bool | None
+    centroid: bool | None
+    stellar_density: bool | None
+    radius: bool | None
+    fit_at_bound: bool
+    notes: tuple[str, ...]
+    above_red_noise: bool | None = None
+
+    @property
+    def failed(self) -> tuple[str, ...]:
+        names = ("odd_even", "secondary", "centroid", "stellar_density", "radius")
+        return tuple(name for name in names if getattr(self, name) is False)
+
+    @property
+    def status(self) -> str:
+        if self.failed:
+            return "likely_false_positive"
+        if any(getattr(self, n) is None for n in ("odd_even", "secondary")):
+            return "insufficient_vetting"
+        if self.above_red_noise is False:
+            return "insufficient_vetting"
+        return "candidate"
+
+
+def vet_candidate(candidate: Candidate, radius_rearth: float | None) -> VettingVerdict:
+    """Apply the fixed vetting thresholds to the service's diagnostics."""
+    notes: list[str] = []
+
+    def _limit(value: float | None, limit: float, label: str) -> bool | None:
+        if value is None or not math.isfinite(value):
+            notes.append(f"{label}: not computed")
+            return None
+        passed = abs(value) < limit
+        notes.append(f"{label}: {value:+.2f} (limit {limit:g}) -> {'pass' if passed else 'FAIL'}")
+        return passed
+
+    odd_even = _limit(candidate.odd_even_depth_z, ODD_EVEN_Z_LIMIT, "odd/even depth z")
+    secondary = _limit(candidate.secondary_snr, SECONDARY_SNR_LIMIT, "secondary eclipse SNR")
+    centroid = _limit(candidate.centroid_shift_z, CENTROID_Z_LIMIT, "centroid shift z")
+    density = _limit(candidate.stellar_density_z, DENSITY_Z_LIMIT, "stellar density z")
+    radius_ok: bool | None = None
+    if radius_rearth is not None and math.isfinite(radius_rearth):
+        radius_ok = radius_rearth < MAX_PLANET_RADIUS_REARTH
+        notes.append(f"companion radius {radius_rearth:.2f} R_earth "
+                     f"(limit {MAX_PLANET_RADIUS_REARTH:g}) -> {'pass' if radius_ok else 'FAIL'}")
+    else:
+        notes.append("companion radius: not computed (no catalogue stellar radius)")
+    at_bound = "fit_at_bound" in candidate.flags
+    if at_bound:
+        notes.append("trapezoid fit ended on a parameter bound: fitted values are bound-limited")
+    above: bool | None = None
+    red = candidate.red_noise_snr
+    if red is not None and math.isfinite(red):
+        above = red >= RED_NOISE_SNR_MINIMUM
+        notes.append(f"SNR against correlated noise: {red:.2f} (minimum {RED_NOISE_SNR_MINIMUM:g})"
+                     f" -> {'pass' if above else 'too low to tell from variability'}")
+    return VettingVerdict(odd_even, secondary, centroid, density, radius_ok, at_bound,
+                          tuple(notes), above)
+
+
+def completeness_at(summary: Mapping[str, Any] | None, period_days: float | None,
+                    radius_rearth: float | None) -> dict[str, Any] | None:
+    """Recovery fraction of the completeness-map cell holding (period, radius), if any."""
+    if summary is None or period_days is None or radius_rearth is None:
+        return None
+    for cell in summary.get("cells", ()):
+        p_lo, p_hi = cell["period_days"]
+        r_lo, r_hi = cell["radius_rearth"]
+        if p_lo <= period_days < p_hi and r_lo <= radius_rearth < r_hi:
+            return {"fraction": cell["fraction"], "wilson68": cell["wilson68"],
+                    "counted": cell["counted"], "period_days": [p_lo, p_hi],
+                    "radius_rearth": [r_lo, r_hi]}
+    return {"fraction": None, "note": "outside the completeness grid"}
+
+
+MATCHED_NOISE_RATIO = 1.5
+MATCHED_MIN_TRIALS = 10
+
+
+def load_completeness(path: Path) -> dict[str, Any]:
+    """The map summary and, when the run's substrate and trials lie beside it, the per-trial
+    records that ``matched_completeness`` needs."""
+    from transiteye.evaluation.completeness import _read_jsonl
+
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    substrate, trials = path.parent / "substrate.json", path.parent / "trials"
+    if substrate.is_file() and trials.is_dir():
+        hosts = json.loads(substrate.read_text(encoding="utf-8"))["hosts"]
+        scale = {h["host_id"]: h["radius_rsun"] ** 2 * h["noise_ppm"] for h in hosts}
+        summary["matched_trials"] = [
+            (t["period_bin"], t["radius_bin"], scale[t["host_id"]], bool(t["recovered"]))
+            for t in _read_jsonl(sorted(trials.glob("*.jsonl")))
+            if t.get("failure") is None and not t.get("excluded") and t["host_id"] in scale]
+    return summary
+
+
+def matched_completeness(summary: Mapping[str, Any] | None, period_days: float | None,
+                         radius_rearth: float | None, radius_rsun: float | None,
+                         noise_ppm: float | None) -> dict[str, Any] | None:
+    """Recovery fraction in the map cell from hosts about as noisy as this star.
+
+    At fixed period and radius the signal-to-noise depends on the host through R*^2 x noise. The
+    plain cell fraction averages over all map hosts and overstates the chance of recovery on a
+    noisier star: known planets were recovered far less often than it predicts (PROGRESS,
+    2026-12-23). None when the per-trial records or the star's radius or noise are unknown.
+    """
+    if (summary is None or "matched_trials" not in summary or not period_days
+            or not radius_rearth or not radius_rsun or not noise_ppm):
+        return None
+    from transiteye.evaluation.completeness import Z_68, wilson_interval
+
+    cell = next((c for c in summary["cells"]
+                 if c["period_days"][0] <= period_days < c["period_days"][1]
+                 and c["radius_rearth"][0] <= radius_rearth < c["radius_rearth"][1]), None)
+    if cell is None:
+        return None
+    own, limit = radius_rsun**2 * noise_ppm, math.log(MATCHED_NOISE_RATIO)
+    hits = [hit for i, j, scale, hit in summary["matched_trials"]
+            if (i, j) == (cell["period_bin"], cell["radius_bin"])
+            and abs(math.log(scale / own)) <= limit]
+    enough = len(hits) >= MATCHED_MIN_TRIALS
+    return {"counted": len(hits), "fraction": sum(hits) / len(hits) if enough else None,
+            "wilson68": list(wilson_interval(sum(hits), len(hits), Z_68)) if enough else None}
+
+
+def _metadata_float(light_curve: LightCurve, key: str) -> float | None:
+    try:
+        value = float(light_curve.metadata.get(key, "nan"))
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _png(figure: Any) -> str:
+    buffer = io.BytesIO()
+    figure.savefig(buffer, format="png", dpi=110)
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def _fold(time: NDArray[np.float64], period: float, epoch: float) -> NDArray[np.float64]:
+    return ((time - epoch + 0.5 * period) % period) - 0.5 * period
+
+
+def _binned(x: NDArray[np.float64], y: NDArray[np.float64], edges: NDArray[np.float64]
+            ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    index = np.digitize(x, edges) - 1
+    centres, values = [], []
+    for i in range(len(edges) - 1):
+        chosen = y[index == i]
+        if chosen.size >= 3:
+            centres.append(0.5 * (edges[i] + edges[i + 1]))
+            values.append(float(np.median(chosen)))
+    return np.asarray(centres), np.asarray(values)
+
+
+def vetting_figure(arrays: Mapping[str, NDArray[Any]], candidate: Candidate) -> str | None:
+    """Odd and even transits overlaid, and the folded light curve around the secondary phase."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    time = np.asarray(arrays.get("time_days", ()), dtype=np.float64)
+    flux = np.asarray(arrays.get("flux_detrended", ()), dtype=np.float64)
+    period, epoch = candidate.period_days, candidate.epoch_days
+    duration = (candidate.duration_hours or 0.0) / 24.0
+    if time.size == 0 or not period or epoch is None or duration <= 0:
+        return None
+    good = np.isfinite(time) & np.isfinite(flux)
+    time, flux = time[good], flux[good]
+    phase = _fold(time, period, epoch)
+    cycle = np.round((time - epoch) / period).astype(np.int64)
+    window = np.abs(phase) < 2.5 * duration
+    edges = np.linspace(-2.5 * duration, 2.5 * duration, 61)
+    figure, (left, right) = plt.subplots(1, 2, figsize=(11, 3.6))
+    for parity, colour, label in ((0, "tab:blue", "even"), (1, "tab:orange", "odd")):
+        chosen = window & (cycle % 2 == parity)
+        left.plot(24 * phase[chosen], flux[chosen], ".", ms=1.5, alpha=0.25, color=colour)
+        x, y = _binned(phase[chosen], flux[chosen], edges)
+        left.plot(24 * x, y, "-", color=colour, lw=1.8, label=f"{label} transits")
+    z = candidate.odd_even_depth_z
+    left.set_title("Odd vs even transits" + (f" (depth z = {z:+.2f})" if z is not None else ""))
+    left.set_xlabel("Hours from mid-transit")
+    left.set_ylabel("Detrended flux")
+    left.legend(fontsize=8)
+    centre = candidate.secondary_phase if candidate.secondary_phase is not None else 0.5
+    phase2 = _fold(time, period, epoch + centre * period)
+    window2 = np.abs(phase2) < 2.5 * duration
+    right.plot(24 * phase2[window2], flux[window2], ".", ms=1.5, alpha=0.25, color="0.4")
+    x, y = _binned(phase2[window2], flux[window2], edges)
+    right.plot(24 * x, y, "-", color="tab:red", lw=1.8)
+    snr = candidate.secondary_snr
+    right.set_title(f"Around phase {centre:.3f} (secondary search)"
+                    + (f", SNR = {snr:.1f}" if snr is not None else ""))
+    right.set_xlabel("Hours from expected secondary")
+    figure.tight_layout()
+    encoded = _png(figure)
+    plt.close(figure)
+    return encoded
+
+
+def usable_posterior(row: Mapping[str, Any]) -> bool:
+    """Only a converged chain of a model that fits the data has meaningful intervals.
+
+    A grazing solution is withheld too: there the light curve fixes neither the radius ratio nor
+    the impact parameter, and the two grow together without limit.
+    """
+    return bool(row["converged"]) and not {MISFIT_FLAG, GRAZING_FLAG} & set(row["flags"])
+
+
+def candidate_posterior(arrays: Mapping[str, NDArray[Any]], candidate: Candidate,
+                        exposure_days: float, settings: McmcSettings,
+                        radius_rsun: float | None) -> McmcResult:
+    """Transit posterior of one reported candidate from its result bundle's arrays."""
+    return sample_transit(
+        arrays["time_days"], arrays["flux_detrended"], arrays.get("flux_error"),
+        period=candidate.period_days or 0.0, epoch=candidate.epoch_days or 0.0,
+        duration_hours=candidate.duration_hours or 0.0,
+        depth=max(1e-6, (candidate.depth_ppm or 0.0) / 1e6),
+        exposure_days=exposure_days, settings=settings, radius_rsun=radius_rsun,
+    )
+
+
+def _mcmc_row(result: McmcResult) -> dict[str, Any]:
+    return {"converged": result.converged, "steps": result.steps, "walkers": result.walkers,
+            "tau_max": max(result.tau.values()) if result.tau else None,
+            "acceptance_fraction": result.acceptance_fraction, "samples": result.samples,
+            "flags": list(result.flags),
+            "summary": {k: list(v) for k, v in result.summary.items()},
+            "hpd": {k: list(v) for k, v in result.hpd.items()}}
+
+
+def duplicate_of(candidate: Any, earlier: Sequence[Any], tolerance: float = 0.01) -> str | None:
+    """Id of an earlier candidate with the same ephemeris, if any.
+
+    A deep eclipse wider than the residual-search mask can be found again at the same period
+    and phase; it is the same signal, so it is reported once.
+    """
+    period, epoch = candidate.period_days, candidate.epoch_days
+    if not period or epoch is None:
+        return None
+    for other in earlier:
+        if not other.period_days or other.epoch_days is None:
+            continue
+        if abs(period / other.period_days - 1.0) > tolerance:
+            continue
+        half = 0.5 * max(candidate.duration_hours or 0.0, other.duration_hours or 0.0) / 24.0
+        offset = (epoch - other.epoch_days + 0.5 * other.period_days) % other.period_days
+        if abs(offset - 0.5 * other.period_days) <= half:
+            return other.candidate_id
+    return None
+
+
+def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
+                   analysis_settings: AnalysisSettings, detect_settings: DetectSettings,
+                   output_dir: Path, completeness: Mapping[str, Any] | None,
+                   analyse: Callable[..., tuple[AnalysisResult, Path]] = analyze_light_curve,
+                   ) -> dict[str, Any]:
+    """Search, vet and characterise one sector; returns the report section for it."""
+    result, bundle_path = analyse(light_curve, config=config, analysis_settings=analysis_settings,
+                                  output_dir=output_dir)
+    bundle = read_result_bundle(bundle_path)
+    arrays = bundle["arrays"]
+    radius_rsun = _metadata_float(light_curve, "radius")
+    exposure = result.fit_exposure_days or 2.0 / 1440.0
+    section: dict[str, Any] = {
+        "target_id": light_curve.provenance.target_id,
+        "sector": light_curve.provenance.sector,
+        "status": result.status.value,
+        "bundle_path": str(bundle_path),
+        "stellar_radius_rsun": radius_rsun,
+        "fit_exposure_days": exposure,
+        "candidates": [],
+    }
+    # Same definition as the map hosts': robust scatter of the detrended flux per cadence.
+    flux = np.asarray(arrays.get("flux_detrended", ()), dtype=np.float64)
+    flux = flux[np.isfinite(flux)]
+    noise_ppm = (1.4826e6 * float(np.median(np.abs(flux - np.median(flux)))) if flux.size
+                 else None)
+    section["noise_ppm"] = noise_ppm
+    for index, candidate in enumerate(result.candidates):
+        entry: dict[str, Any] = {"candidate": as_jsonable(candidate), "mcmc": None,
+                                 "mcmc_error": None}
+        duplicate = duplicate_of(candidate, result.candidates[:index])
+        if duplicate is not None:
+            entry["duplicate_of"] = duplicate
+            section.setdefault("duplicates", []).append(entry)
+            continue
+        radius = candidate.companion_radius_rearth
+        snr = candidate.detection_snr or 0.0
+        fit_failed = "fit_failed" in candidate.flags
+        if snr >= detect_settings.mcmc_snr_threshold and not fit_failed:
+            try:
+                mcmc = candidate_posterior(arrays, candidate, exposure, detect_settings.mcmc,
+                                           radius_rsun)
+                entry["mcmc"] = _mcmc_row(mcmc)
+                if usable_posterior(entry["mcmc"]) and "radius_rearth" in mcmc.summary:
+                    radius = mcmc.summary["radius_rearth"][2]
+            except Exception as exc:  # reported, never hidden
+                logger.warning("MCMC failed for %s: %s", candidate.candidate_id, exc)
+                entry["mcmc_error"] = f"{type(exc).__name__}: {exc}"
+        elif fit_failed:
+            entry["mcmc_error"] = "not run: trapezoid fit failed"
+        else:
+            entry["mcmc_error"] = (f"not run: detection SNR {snr:.2f} below "
+                                   f"{detect_settings.mcmc_snr_threshold:g}")
+        verdict = vet_candidate(candidate, radius)
+        entry["radius_rearth"] = radius
+        entry["vetting"] = {**asdict(verdict), "status": verdict.status,
+                            "failed": list(verdict.failed)}
+        entry["completeness"] = completeness_at(completeness, candidate.period_days, radius)
+        entry["completeness_similar_stars"] = matched_completeness(
+            completeness, candidate.period_days, radius, radius_rsun, noise_ppm)
+        entry["figure_png"] = vetting_figure(arrays, candidate)
+        section["candidates"].append(entry)
+    section["missing_reasons"] = as_jsonable(result.missing_reasons)
+    section["candidate_errors"] = as_jsonable(result.candidate_errors)
+    return section
+
+
+def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | None,
+                  analysis_settings: AnalysisSettings, detect_settings: DetectSettings,
+                  output_dir: Path,
+                  analyse: Callable[..., tuple[AnalysisResult, Path]] = analyze_light_curve,
+                  ) -> dict[str, Any]:
+    """Run the tool on every supplied sector and write report.json and report.html."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    completeness = None
+    if detect_settings.completeness_path is not None:
+        completeness = load_completeness(detect_settings.completeness_path)
+    sections = []
+    for index, light_curve in enumerate(light_curves):
+        sector = light_curve.provenance.sector
+        name = f"sector_{sector:03d}" if sector is not None else f"product_{index:02d}"
+        sections.append(analyse_sector(
+            light_curve, config=config, analysis_settings=analysis_settings,
+            detect_settings=detect_settings, output_dir=output_dir / name,
+            completeness=completeness, analyse=analyse,
+        ))
+    report = {
+        "schema_version": REPORT_SCHEMA_VERSION,
+        "disclaimer": DISCLAIMER,
+        "interval_note": INTERVAL_NOTE,
+        "analysis_settings": as_jsonable(analysis_settings),
+        "mcmc_settings": asdict(detect_settings.mcmc),
+        "completeness_config_sha256": completeness.get("config_sha256") if completeness else None,
+        "sectors": sections,
+    }
+    figures_stripped = json.loads(json.dumps(report, default=str))
+    for section in figures_stripped["sectors"]:
+        for entry in section["candidates"]:
+            entry.pop("figure_png", None)
+    (output_dir / "report.json").write_text(json.dumps(figures_stripped, indent=2, sort_keys=True)
+                                            + "\n", encoding="utf-8")
+    (output_dir / "report.html").write_text(render_html(report), encoding="utf-8")
+    return figures_stripped
+
+
+def _fmt(value: Any, digits: int = 4) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, float):
+        return f"{value:.{digits}g}" if math.isfinite(value) else "—"
+    return html.escape(str(value))
+
+
+def _interval(q: Sequence[float] | None, hpd: Sequence[float] | None = None) -> str:
+    """Median and 68% interval, rounded to two significant figures of the smaller error.
+
+    With ``hpd`` (lo68, hi68, lo95, hi95) the 68% highest-posterior-density interval is used:
+    it can reach a support boundary (b = 0), where an equal-tailed interval undercovers.
+    """
+    if not q:
+        return "—"
+    lo, hi = (hpd[0], hpd[1]) if hpd else (q[1], q[3])
+    median, low, high = q[2], max(q[2] - lo, 0.0), max(hi - q[2], 0.0)
+    error = min(e for e in (low, high) if e > 0) if max(low, high) > 0 else 0.0
+    decimals = max(0, 1 - math.floor(math.log10(error))) if error > 0 else 4
+    return f"{median:.{decimals}f} <small>−{low:.{decimals}f} / +{high:.{decimals}f}</small>"
+
+
+def render_html(report: Mapping[str, Any]) -> str:
+    """A self-contained HTML page (figures inlined as base64 PNG)."""
+    out = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
+           "<title>TransitEye detection report</title><style>",
+           "body{font-family:system-ui,sans-serif;max-width:1100px;margin:2em auto;padding:0 1em;"
+           "color:#1d1d1f}table{border-collapse:collapse;margin:.6em 0}td,th{border:1px solid #ccc;"
+           "padding:.25em .6em;text-align:left;font-size:.92em}th{background:#f2f2f2}"
+           ".warn{background:#fff4d6;border-left:4px solid #e0a800;padding:.6em 1em}"
+           ".fail{color:#b00020;font-weight:600}.pass{color:#11703a}.na{color:#777}"
+           "img{max-width:100%}section{border-top:2px solid #ddd;margin-top:1.5em}</style></head><body>",
+           "<h1>TransitEye detection report</h1>",
+           f"<p class='warn'>{html.escape(report['disclaimer'])}</p>"]
+    for section in report["sectors"]:
+        out.append(f"<section><h2>Target {_fmt(section['target_id'])}, sector "
+                   f"{_fmt(section['sector'])}</h2><p>Status: {_fmt(section['status'])}. "
+                   f"Candidates: {len(section['candidates'])}. Catalogue stellar radius: "
+                   f"{_fmt(section['stellar_radius_rsun'])} R<sub>☉</sub>.</p>")
+        if not section["candidates"]:
+            out.append("<p>No periodic signal cleared the detection threshold.</p>")
+        for entry in section.get("duplicates", ()):
+            cand = entry["candidate"]
+            out.append(f"<p class='na'>{_fmt(cand['candidate_id'])} repeats "
+                       f"{_fmt(entry['duplicate_of'])} (same period and phase) and is not "
+                       "reported separately.</p>")
+        for entry in section["candidates"]:
+            cand, vet = entry["candidate"], entry["vetting"]
+            status = vet["status"].replace("_", " ")
+            out.append(f"<h3>{_fmt(cand['candidate_id'])} — {html.escape(status)}</h3>")
+            out.append("<table><tr><th>Search quantity</th><th>Value</th></tr>")
+            for key, label in (("period_days", "Period [d]"), ("epoch_days", "Epoch [BTJD]"),
+                               ("duration_hours", "Duration [h]"), ("depth_ppm", "Depth [ppm]"),
+                               ("detection_snr", "Detection SNR (white noise)"),
+                               ("red_noise_snr", "Red-noise SNR"),
+                               ("false_alarm_probability", "Search-wide FAP"),
+                               ("observed_event_count", "Transits observed")):
+                out.append(f"<tr><td>{label}</td><td>{_fmt(cand.get(key), 7)}</td></tr>")
+            out.append(f"<tr><td>Flags</td><td>{_fmt(', '.join(cand.get('flags') or []) or None)}"
+                       "</td></tr></table>")
+            out.append("<h4>Vetting</h4><ul>")
+            for note in vet["notes"]:
+                css = "fail" if "FAIL" in note else ("na" if "not computed" in note else "pass")
+                out.append(f"<li class='{css}'>{html.escape(note)}</li>")
+            out.append("</ul>")
+            if entry.get("figure_png"):
+                out.append(f"<img alt='odd/even and secondary' src='data:image/png;base64,"
+                           f"{entry['figure_png']}'>")
+            mcmc = entry.get("mcmc")
+            out.append("<h4>Transit posterior (emcee)</h4>")
+            if mcmc:
+                conv = "converged" if mcmc["converged"] else "NOT converged"
+                out.append(f"<p>{conv}: {mcmc['steps']} steps × {mcmc['walkers']} walkers, "
+                           f"max τ = {_fmt(mcmc['tau_max'])}, acceptance "
+                           f"{_fmt(mcmc['acceptance_fraction'], 3)}, {mcmc['samples']} samples.</p>")
+                if usable_posterior(mcmc):
+                    out.append("<p>Median with 68% highest-posterior-density interval.</p>"
+                               "<table><tr><th>Parameter</th><th>Posterior</th></tr>")
+                    hpd = mcmc.get("hpd", {})
+                    for key, values in mcmc["summary"].items():
+                        cell = _interval(values, hpd.get(key))
+                        out.append(f"<tr><td>{html.escape(key)}</td><td>{cell}</td></tr>")
+                    out.append("</table>")
+                    out.append(f"<p class='na'>{html.escape(INTERVAL_NOTE)}</p>")
+                else:
+                    reason = ("the transit model does not describe this light curve"
+                              if MISFIT_FLAG in mcmc["flags"]
+                              else "the transit may be grazing, which leaves its radius unconstrained"
+                              if GRAZING_FLAG in mcmc["flags"] else "the chain did not converge")
+                    out.append(f"<p class='na'>Parameters withheld: {reason}. The raw values are "
+                               "in report.json.</p>")
+            else:
+                out.append(f"<p class='na'>{_fmt(entry.get('mcmc_error'))}</p>")
+            comp = entry.get("completeness")
+            out.append("<h4>Survey completeness at this period and radius</h4>")
+            if comp and comp.get("fraction") is not None:
+                similar = entry.get("completeness_similar_stars")
+                if similar and similar["fraction"] is not None:
+                    low, high = similar["wilson68"]
+                    out.append(f"<p>On map stars about as noisy as this one: "
+                               f"{similar['fraction']:.2f} [{low:.2f}, {high:.2f}] (68% Wilson, "
+                               f"n = {similar['counted']}).</p>")
+                else:
+                    out.append("<p class='na'>No estimate for this star: the map holds too few "
+                               "stars of similar noise, or the star's radius is unknown. The "
+                               "average below may not apply to it.</p>")
+                low, high = comp["wilson68"]
+                out.append(f"<p>Average over all map stars: injection-recovery fraction {comp['fraction']:.2f} "
+                           f"[{low:.2f}, {high:.2f}] (68% Wilson, n = {comp['counted']}) in the cell "
+                           f"P ∈ [{comp['period_days'][0]:.3g}, {comp['period_days'][1]:.3g}] d, "
+                           f"R ∈ [{comp['radius_rearth'][0]:.3g}, {comp['radius_rearth'][1]:.3g}] "
+                           "R<sub>⊕</sub>.</p>")
+            elif comp:
+                out.append(f"<p class='na'>{_fmt(comp.get('note'))}</p>")
+            else:
+                out.append("<p class='na'>No completeness map supplied, or radius unknown.</p>")
+        out.append("</section>")
+    out.append("</body></html>")
+    return "\n".join(out)
