@@ -214,7 +214,7 @@ class AnalysisSettings:
     exposure_policy: str = "from_fits"
     # Profile-likelihood stellar-density diagnostic for candidates at or above this detection
     # SNR (about 1-5 s each). None disables it (frozen protocols).
-    density_diagnostic_min_snr: float | None = 10.0
+    density_diagnostic_min_snr: float | None = 7.0
     # Odd/even and full-phase secondary-eclipse diagnostics (False in frozen protocols).
     eclipse_diagnostics: bool = True
     # Depth errors of the odd/even test (2026-12-23). "local_control" gives each event its own

@@ -502,7 +502,14 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     error was white noise alone; one is marginal (z = -3.09, 26 events). None of the 30 passing
     false alarms below SNR 10 had a density or radius, which are only fitted from SNR 10.
   - Under test (PLAN Phase 5): local baseline and control-window errors, period doubling when
-    every second event is absent, and density and radius below SNR 10. Not yet measured.
+    every second event is absent, and density and radius below SNR 10.
+  - Development stars with the new rules (2026-12-23, JSON sha256 f8ce558e...): 262 of 298 planets
+    kept (253 before), a false alarm passes on 26 of 298 stars (36 before). Six half-period finds
+    moved to the true period, four of them now pass. The gain in false alarms comes entirely from
+    density and radius below SNR 10 (without it 44 stars pass), and strong ones got worse: at
+    SNR 20 and above, 5 stars against 1. Calling candidates with a correlated-noise SNR below 5
+    "not fully vetted" gives 20 stars (3 at SNR 20 and above) and 261 planets. These stars chose
+    the rules, so the numbers are optimistic; the test is the v3 run frozen in PLAN Phase 5.
 - [~] Completeness plan Phase 4 (b): comparison with published values (2026-12-23). **FAILED**.
   60 planets, no failures, 48 usable posteriors. Median |pull|: T0 1.032 (14 planets), Rp/R* 0.944
   (48), P 0.619 (48), rho* 0.564 (33), b 0.409 (41); the limit is 1 for each. Seven Rp/R* pulls
