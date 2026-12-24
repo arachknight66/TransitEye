@@ -55,6 +55,11 @@ DISCLAIMER = (
     "validation that models every astrophysical false-positive scenario."
 )
 
+INTERVAL_NOTE = (
+    "The intervals are approximate. In simulations with drifting noise the 68% ranges held the "
+    "true value 65-75% of the time, which narrowly failed the test fixed in advance."
+)
+
 # Vetting thresholds. Each is a Gaussian-equivalent z (or SNR) beyond which the statistic is
 # inconsistent, at roughly the 3-sigma level, with a planet transiting the catalogue target.
 ODD_EVEN_Z_LIMIT = 3.0
@@ -423,6 +428,7 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
     report = {
         "schema_version": REPORT_SCHEMA_VERSION,
         "disclaimer": DISCLAIMER,
+        "interval_note": INTERVAL_NOTE,
         "analysis_settings": as_jsonable(analysis_settings),
         "mcmc_settings": asdict(detect_settings.mcmc),
         "completeness_config_sha256": completeness.get("config_sha256") if completeness else None,
@@ -522,6 +528,7 @@ def render_html(report: Mapping[str, Any]) -> str:
                         cell = _interval(values, hpd.get(key))
                         out.append(f"<tr><td>{html.escape(key)}</td><td>{cell}</td></tr>")
                     out.append("</table>")
+                    out.append(f"<p class='na'>{html.escape(INTERVAL_NOTE)}</p>")
                 else:
                     reason = ("the transit model does not describe this light curve"
                               if MISFIT_FLAG in mcmc["flags"]
