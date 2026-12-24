@@ -510,6 +510,20 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     SNR 20 and above, 5 stars against 1. Calling candidates with a correlated-noise SNR below 5
     "not fully vetted" gives 20 stars (3 at SNR 20 and above) and 261 planets. These stars chose
     the rules, so the numbers are optimistic; the test is the v3 run frozen in PLAN Phase 5.
+  - Confirming run on the map v3 stars (2026-12-24, one run at b4243ec, JSON sha256 22194495...):
+    the frozen condition is met and the new rules are adopted.
+
+    | | old rules | new rules |
+    |---|---|---|
+    | injected planets kept, of 296 | 245 (82.8%) | 255 (86.1%) [81.7, 89.6] |
+    | stars with a passing false alarm, of 294 | 25 (8.5%) | 17 (5.8%) [3.6, 9.1] |
+    | the same at SNR >= 10 | 8 | 11 |
+    | the same at SNR >= 20 | 0 | 2 |
+
+    Paired: 13 planets gained and 3 lost (exact McNemar p = 0.02); 13 false-alarm stars removed and
+    5 added (p = 0.10), so the second gain is not established by itself. Strong false alarms became
+    slightly more common, as on the development stars; all of them at SNR >= 10 are on stars with a
+    signal of their own. A strong candidate on a variable star still needs inspection by eye.
 - [~] Completeness plan Phase 4 (b): comparison with published values (2026-12-23). **FAILED**.
   60 planets, no failures, 48 usable posteriors. Median |pull|: T0 1.032 (14 planets), Rp/R* 0.944
   (48), P 0.619 (48), rho* 0.564 (33), b 0.409 (41); the limit is 1 for each. Seven Rp/R* pulls
