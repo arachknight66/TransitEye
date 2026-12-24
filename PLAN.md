@@ -208,6 +208,8 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
   injections as the baseline (245 of 296 kept, 25 of 294 stars passing), and is reported whatever
   it shows. The rules replace the old ones if both numbers are no worse than the baseline;
   otherwise the old ones stay and the result is recorded. No further tuning.
+  Outcome 2026-12-24: the condition is met (255 of 296 planets kept, false alarms passing on 17 of
+  294 stars), so the new rules replace the old ones (PROGRESS).
 - [ ] Release gate: all phase gates pass, full test suite and CI pass, `make`-style one-command
   regeneration of the map, audit and comparison documented in README.
 - Done when: the end-to-end command runs on at least five known planets and five eclipsing binaries
