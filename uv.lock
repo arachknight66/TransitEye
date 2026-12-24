@@ -90,6 +90,20 @@ wheels = [
 ]
 
 [[package]]
+name = "celerite2"
+version = "0.3.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3b/33/2df25582cafd49dc61f4fbe540250011590b7f6459299c2f96133522e981/celerite2-0.3.3.tar.gz", hash = "sha256:794208355023c742f1b95e5478535eace1ca2e698cbdfd4757b541e23742384f", size = 3114647, upload-time = "2026-07-12T14:22:45.903Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a7/9c/d7e95756b9fb1ef6d815436ab45bfac679b6e60e2eb828afc59f04d6f04a/celerite2-0.3.3-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:f3d624e3d8ac2c3a27cfbf0db240f13eae84682d129bd31f299d60f6912dc975", size = 683379, upload-time = "2026-07-12T14:22:23.338Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/8a/334a286168da2740f40053babe87650404cbf1c5ed0f86bc7eb132a480d9/celerite2-0.3.3-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:ec0919e12dcade861907df75e5d1e73bef85385bafcd05cb342e1af682c30f16", size = 730786, upload-time = "2026-07-12T14:22:25.182Z" },
+    { url = "https://files.pythonhosted.org/packages/10/69/6d14b8ca2331b745acc801fa99026e743bb8e127b063c36e36c0f1910851/celerite2-0.3.3-cp311-cp311-win_amd64.whl", hash = "sha256:d69a07345d634305eec1669cf4068642231d9a61925b2d0003a6c6e38360a6a2", size = 883760, upload-time = "2026-07-12T14:22:26.949Z" },
+]
+
+[[package]]
 name = "certifi"
 version = "2026.7.22"
 source = { registry = "https://pypi.org/simple" }
@@ -1319,6 +1333,7 @@ dependencies = [
     { name = "astropy" },
     { name = "astroquery" },
     { name = "batman-package" },
+    { name = "celerite2" },
     { name = "emcee" },
     { name = "matplotlib" },
     { name = "numpy" },
@@ -1353,6 +1368,7 @@ requires-dist = [
     { name = "astropy", specifier = ">=6,<8" },
     { name = "astroquery", specifier = ">=0.4.11,<1" },
     { name = "batman-package", specifier = ">=2.4,<3" },
+    { name = "celerite2", specifier = ">=0.3.3,<0.4" },
     { name = "cupy-cuda13x", marker = "extra == 'cuda'", specifier = ">=14.0,<15" },
     { name = "emcee", specifier = ">=3.1" },
     { name = "matplotlib", specifier = ">=3.8,<4" },
