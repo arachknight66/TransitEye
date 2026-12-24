@@ -546,8 +546,22 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     2.7) they are too wide, because one factor cannot fit parameters that average the noise over
     different times. In white noise F^2 was harmless (median 1.03) but b fell outside at 68%
     (0.56 [0.46, 0.66], 98 converged).
-  - Second response: a Gaussian-process noise model; grazing fits are withheld. Coverage and the
-    repeat on 60 other planets are fixed in PLAN and not yet run.
+  - Second response: a Gaussian-process noise model; grazing fits are withheld. Coverage at 8e06560
+    (2026-12-24, HPD 68% / 95%, converged fits). **The fixed rule FAILS**: 17 of 20 checks pass.
+
+    | | drifting noise (191 of 200) | white (99 of 100) | smooth, no gate (94 of 100) |
+    |---|---|---|---|
+    | P | 0.670 / 0.969 | 0.758 / 0.949 | 0.691 / 0.979 |
+    | T0 | **0.749** / 0.963 | 0.667 / **1.000** | 0.702 / 0.989 |
+    | Rp/R* | 0.675 / 0.963 | 0.758 / 0.960 | 0.691 / 0.979 |
+    | b | 0.654 / 0.958 | **0.586** / 0.949 | 0.596 / 0.936 |
+    | rho* | 0.665 / 0.963 | 0.677 / 0.970 | 0.638 / 0.968 |
+
+    The failing Wilson intervals (bold) miss their targets by 0.003, 0.013 and 0.002. A calibrated
+    method would fail about one of 20 such checks by chance, and the checks are not independent,
+    so this is weak evidence of a fault; the rule has no allowance for that and stands. The b
+    intervals are the most suspect: 68% coverage is low in all three sets, which share their
+    planets. The repeat comparison was therefore not run and (b) stays failed.
 - [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
   - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
     A matcher bug folded the catalogue reference epoch with the found period, so a 0.03% period
