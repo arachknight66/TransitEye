@@ -36,15 +36,26 @@ EXPOSURE = 2.0 / 1440.0
 NAMES = ("period", "t0", "k", "b", "duration_hours", "rho_star")
 
 
-def _red(rng: np.random.Generator, size: int, ratio: float) -> np.ndarray:
-    """AR(1) noise with a 1.2-hour correlation time and ``ratio`` x the white amplitude."""
-    from scipy.signal import lfilter
+def _red(rng: np.random.Generator, size: int, ratio: float, shape: str) -> np.ndarray:
+    """Correlated noise of ``ratio`` x the white amplitude on a timescale of about an hour.
 
-    phi = math.exp(-EXPOSURE / 0.05)
-    return ratio * NOISE * lfilter([math.sqrt(1 - phi * phi)], [1, -phi], rng.normal(size=size))
+    "exponential" is the process the fit assumes. "smooth" is white noise under a Gaussian filter
+    (sigma 0.8 h): no power at short lags, so the fitted model is wrong by construction.
+    """
+    if shape == "exponential":
+        from scipy.signal import lfilter
+
+        phi = math.exp(-EXPOSURE / 0.05)
+        unit = lfilter([math.sqrt(1 - phi * phi)], [1, -phi], rng.normal(size=size))
+    else:
+        from scipy.ndimage import gaussian_filter1d
+
+        unit = gaussian_filter1d(rng.normal(size=size), 0.8 / 24.0 / EXPOSURE)
+        unit = unit / np.std(unit)
+    return ratio * NOISE * unit
 
 
-def trial(index: int, red: float = 0.0, correct: bool = True) -> dict:
+def trial(index: int, red: float = 0.0, correct: bool = True, shape: str = "exponential") -> dict:
     rng = np.random.default_rng([20261213, index])
     period = float(np.exp(rng.uniform(math.log(1.0), math.log(10.0))))
     radius = float(np.exp(rng.uniform(math.log(2.0), math.log(12.0))))
@@ -55,7 +66,7 @@ def trial(index: int, red: float = 0.0, correct: bool = True) -> dict:
     model, geometry = transit_model(time, planet, SUN, EXPOSURE)
     flux = model + rng.normal(0.0, NOISE, time.size)
     if red > 0:  # a separate stream, so white-noise trials are unchanged
-        flux = flux + _red(np.random.default_rng([20261223, index]), time.size, red)
+        flux = flux + _red(np.random.default_rng([20261223, index]), time.size, red, shape)
     in_transit = model < 1
     snr = float(np.mean(1 - model[in_transit]) * math.sqrt(in_transit.sum()) / NOISE)
     result = sample_transit(
@@ -78,7 +89,7 @@ def trial(index: int, red: float = 0.0, correct: bool = True) -> dict:
     return {"index": index, "period": period, "radius_rearth": radius, "b": b, "snr": snr,
             "converged": result.converged, "steps": result.steps,
             "tau_max": max(result.tau.values()), "inside": inside, "inside_hpd": inside_hpd,
-            "flags": list(result.flags), "red_noise_factor": result.red_noise_factor}
+            "flags": list(result.flags), "noise": result.noise}
 
 
 def main() -> None:
@@ -90,6 +101,7 @@ def main() -> None:
                         help="first trial index (lets two machines split the trial range)")
     parser.add_argument("--red", type=float, default=0.0,
                         help="add correlated noise of this amplitude relative to the white noise")
+    parser.add_argument("--red-shape", choices=("exponential", "smooth"), default="exponential")
     parser.add_argument("--no-correction", action="store_true",
                         help="sample with the uncorrected white-noise likelihood")
     args = parser.parse_args()
@@ -99,7 +111,9 @@ def main() -> None:
     todo = [i for i in range(args.start, args.trials) if i not in done]
     with ProcessPoolExecutor(args.workers) as pool, args.out.open("a") as stream:
         # Written as each trial finishes, so an interrupted run loses at most the running trials.
-        for future in as_completed([pool.submit(trial, index, args.red, not args.no_correction) for index in todo]):
+        for future in as_completed([
+                pool.submit(trial, index, args.red, not args.no_correction, args.red_shape)
+                for index in todo]):
             stream.write(json.dumps(future.result()) + "\n")
             stream.flush()
     rows = [json.loads(line) for line in args.out.read_text().splitlines() if line]
