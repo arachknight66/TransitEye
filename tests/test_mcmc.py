@@ -91,37 +91,50 @@ def test_scatter_beyond_the_error_scale_ceiling_is_flagged_as_misfit():
     result = sample_transit(
         time, flux, np.full(time.size, 4e-5), period=2.5005, epoch=0.801,  # errors 10x too small
         duration_hours=geometry.duration_hours, depth=1 - model.min(),
-        exposure_days=2.0 / 1440.0, settings=McmcSettings(max_steps=2000, seed=3),
+        exposure_days=2.0 / 1440.0, settings=McmcSettings(max_steps=2000, seed=3, red_noise=False),
     )
     assert MISFIT_FLAG in result.flags
 
 
-def test_red_noise_factor_is_one_for_white_noise_and_grows_with_drift():
+def _drifting(seed, red):
     from scipy.signal import lfilter
-
-    from transiteye.characterization.mcmc import red_noise_factor
 
     time = np.arange(0.0, 27.0, 2.0 / 1440.0)
     phi = math.exp(-(2 / 1440) / 0.05)
-    white, red = [], []
-    for seed in range(12):
-        rng = np.random.default_rng(seed)
-        flux = 1 + rng.normal(0, 5e-4, time.size)
-        drift = 2e-4 * lfilter([math.sqrt(1 - phi * phi)], [1, -phi], rng.normal(size=time.size))
-        white.append(red_noise_factor(time, flux, 3.5, 1.0, 0.12))
-        red.append(red_noise_factor(time, flux + drift, 3.5, 1.0, 0.12))
-    assert 1.0 <= np.median(white) < 1.12
-    # Expected excess of a T14 average: sqrt(1 + n r^2 g) with n = 86 points, r = 0.4 and
-    # g = 0.52, the variance an AR(1) process keeps when averaged over 2.4 correlation times.
-    assert np.median(red) == pytest.approx(math.sqrt(1 + 86 * 0.16 * 0.52), rel=0.15)
+    rng = np.random.default_rng(seed)
+    flux = 1 + rng.normal(0, 5e-4, time.size)
+    return time, flux + red * lfilter([math.sqrt(1 - phi * phi)], [1, -phi],
+                                      rng.normal(size=time.size))
 
 
-def test_correction_widens_the_posterior_and_keeps_its_centre():
-    from transiteye.characterization.mcmc import TransitPosterior
+def test_noise_model_recovers_white_and_correlated_parts():
+    from transiteye.characterization.mcmc import fit_noise
+
+    error = np.full(19440, 4e-4)  # quoted errors 20% too small
+    fits = [fit_noise(*_drifting(seed, 2e-4), error, 3.5, 1.0, 0.12) for seed in range(6)]
+    assert np.median([m.white_scale for m in fits]) == pytest.approx(1.25, rel=0.02)
+    assert np.median([m.red_sigma for m in fits]) == pytest.approx(2e-4, rel=0.1)
+    assert np.median([m.red_timescale_days for m in fits]) == pytest.approx(0.05, rel=0.25)
+    white = [fit_noise(*_drifting(seed, 0.0), error, 3.5, 1.0, 0.12) for seed in range(6)]
+    # Added variance of a transit-long average, relative to the white part, stays negligible.
+    n = 0.12 * 720
+    excess = [n * (m.red_sigma / 5e-4) ** 2 * min(1.0, 2 * m.red_timescale_days / 0.12)
+              for m in white]
+    assert np.median(excess) < 0.3
+
+
+def test_correlated_likelihood_matches_the_dense_covariance():
+    from transiteye.characterization.mcmc import NoiseModel, TransitPosterior
 
     time, flux, _, _, _ = _data()
-    args = (time, flux, np.full(time.size, 4e-4), 2.0 / 1440.0, (0.7, 0.9), (2.4, 2.6))
-    plain, wide = TransitPosterior(*args), TransitPosterior(*args, red_noise=2.0)
-    theta = np.array([0.8, 2.5, 0.073, 0.3, math.log(0.1), 0.36, 0.3, 0.0, 1.0])
-    other = theta + np.array([1e-3, 0, 0, 0, 0, 0, 0, 0, 0])
-    assert wide(theta) - wide(other) == pytest.approx((plain(theta) - plain(other)) / 4.0)
+    time, flux = time[:400], flux[:400]
+    error = np.full(time.size, 4e-4)
+    noise = NoiseModel(1.2, 3e-4, 0.05)
+    posterior = TransitPosterior(time, flux, error, 2.0 / 1440.0, (0.7, 0.9), (2.4, 2.6), noise)
+    theta = np.array([0.8, 2.5, 0.073, 0.3, math.log(0.1), 0.36, 0.3, 0.2, 1.0])
+    residual = flux - posterior.light_curve(theta)
+    covariance = math.exp(0.4) * (np.diag((1.2 * error) ** 2)
+                                  + 9e-8 * np.exp(-np.abs(time[:, None] - time) / 0.05))
+    _, logdet = np.linalg.slogdet(2 * math.pi * covariance)
+    dense = -0.5 * (residual @ np.linalg.solve(covariance, residual) + logdet)
+    assert posterior(theta) == pytest.approx(dense, rel=1e-9)
