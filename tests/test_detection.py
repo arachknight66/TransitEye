@@ -167,3 +167,23 @@ def test_find_candidates_iterative_multi_planet() -> None:
     assert c1.observed_event_count >= 2
     assert len(c1.aliases_days) == 2
     assert c1.candidate_id.startswith("TIC_12345_")
+
+
+def test_residual_search_excludes_masked_cadences_from_the_noise() -> None:
+    # A deep 0.38 d signal masks a third of the cadences. Filling them with 1.0 counts them as
+    # noise-free points, deflating the noise: a spurious third candidate appears. Excluding them
+    # keeps the planet's SNR honest and finds nothing else.
+    from dataclasses import replace
+
+    dual = _make_dual_curve(num_days=20.0, cadence_minutes=10.0,
+                            transit_params=((1.1, 0.38, 2.0, 3000.0), (2.3, 6.36, 3.0, 1500.0)))
+    noise = np.random.default_rng(1).normal(0.0, 1e-3, len(dual.detrended_flux))
+    dual = replace(dual, detrended_flux=dual.detrended_flux + noise)
+    kwargs = dict(max_candidates=3, snr_threshold=6.0, device="cpu", min_period=0.3,
+                  max_period=10.0, max_duration_hours=4.0, snr_noise="robust_oot")
+    legacy = find_candidates(dual, residual_masking="fill_unity", **kwargs).candidates
+    fixed = find_candidates(dual, residual_masking="exclude", **kwargs).candidates
+    assert len(legacy) == 3 and legacy[1].detection_snr > 10.0
+    assert len(fixed) == 2
+    assert abs(fixed[1].period_days - 6.36) / 6.36 < 0.01
+    assert 6.0 < fixed[1].detection_snr < legacy[1].detection_snr

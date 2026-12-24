@@ -52,7 +52,7 @@ def test_blind_search_is_the_configured_find_candidates_call():
                              device="cpu", estimator=SETTINGS.detrend_estimator)
     direct = find_candidates(
         pass1, max_candidates=2, snr_threshold=7.0, device="cpu",
-        duration_policy="physical", snr_noise="robust_oot",
+        duration_policy="physical", snr_noise="robust_oot", residual_masking="exclude",
         band_detrender=lambda w: two_pass_detrend(
             prepared, baseline_window_days=w, device="cpu",
             estimator=SETTINGS.detrend_estimator).detrended_flux,

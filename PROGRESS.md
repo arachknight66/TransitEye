@@ -326,6 +326,128 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     injected sinusoid) was fitted at 36–40 h, at that bound. Fits that end on a bound must be
     flagged; the MCMC stage will replace this path.
 
+- [~] Completeness plan Phase 2: injection-recovery map v1 (2026-12-22). Gate not met.
+  - Run: `transiteye completeness --config configs/completeness.v1.toml` on the
+    `completeness_substrate` split (400 random SPOC 2-min products from sectors 14/27/40/55/67,
+    no development TICs; 298 hosts used, 102 excluded for missing TIC radius, log g or Teff, so
+    the map is conditional on hosts with TIC parameters). Config sha256 6558147b…, output
+    `completeness.json` sha256 2f88fe84…; 3,200 trials, 0 failures, 1,201 recovered.
+  - Recovery against expected SNR reaches 50% at SNR 8–8.5 (gate: 7 +/- 1.5; passes at the edge).
+  - Strong-signal gate (>= 0.95 recovery in every cell with median expected SNR > 20 and at
+    least two transits) fails: 7 of 15 qualifying cells pass; on the 169 quiet hosts 11 of 17
+    pass, with only 16–32 trials per cell. Short-period cells have 36–47 counted trials (below
+    the 50 required) because injections with a/R* < 2 are excluded.
+  - Diagnosis of the 31 strong-signal misses (26 hosts): 29 are on hosts with their own
+    eclipses or variability, and 26 had filled all three candidate slots. Re-running them with
+    ten slots recovers only 2 (ranks 3 and 4); in 22 the search stopped on its own, so the
+    planet is hidden by the host signal, not crowded out. 5 have periods of 18–25 d, beyond the
+    searched maximum (about half the baseline). Two definitional flaws follow: the gate counts
+    periods the search does not cover, and expected SNR assumes white noise.
+  - Reproducibility: 20 randomly chosen trials re-run byte-identically; a full regeneration of
+    `completeness.json` has not been compared yet.
+  - Revising the gate after seeing these results is the user's decision (AGENTS.md); it is put
+    to the user with a recommendation to fix both flaws and confirm on a fresh-seed run.
+
+- [~] Completeness plan Phase 2, map v2 (fresh seed, revised gate, fixed residual search;
+  2026-12-22). Revised gate not met.
+  - `configs/completeness.v2.toml` (config sha256 d1e6e0d5…, completeness.json sha256
+    7ebae7fa…): 6,400 trials, 0 failures, 6,113 counted (287 a/R* < 2), 2,365 recovered;
+    298 hosts. Every cell has >= 50 counted trials (criterion d passes).
+  - (a) Byte reproducibility passes: completeness.json rebuilt from the saved trials is
+    byte-identical, and 20 random trials re-run from FITS match their rows exactly.
+  - (b) Recovery reaches 50% at expected SNR ~7.6 (threshold 7 +/- 1.5: passes); not strictly
+    monotonic (88% at SNR 12–15, 86% at 15–20, within errors).
+  - (c) Revised strong-signal gate fails: 18 qualifying cells, 11 below 0.95 searchable
+    recovery (82–93%); on quiet hosts 6 of 15 fail (87.5–94.8%).
+  - Post hoc diagnosis (does not change the verdict): the gate uses each cell's median
+    correlated-noise SNR, but cells mix quiet and noisy hosts. Of the 102 misses in failing
+    cells, 76 had correlated-noise SNR below 7 and 2 above 20. Trial by trial, 1,539 of 1,542
+    searchable injections above SNR 20 were recovered (99.8%).
+
+- [x] Completeness plan Phase 2, map v3: the frozen per-trial gate passes (2026-12-23).
+  - Confirmatory run on new stars and a new seed, with rule, code and settings frozen beforehand
+    (e257e8f): code eaa8fa3, `configs/completeness.v3.toml` (config sha256 5aaf7e1d…), star
+    manifest sha256 c7b5e1c0…, completeness.json sha256 26043ca9…. 294 hosts (106 of 400 products
+    lack TIC radius, log g or Teff); none shared with the v1/v2 substrate or the development
+    cohort. 6,400 trials, 0 failures, 6,123 counted, 2,369 recovered.
+  - (a) Passes: completeness.json rebuilt byte-identically; 20 of 20 random trials reproduce.
+  - (b) Passes: recovery reaches 50% at expected SNR 8.2 (allowed 7 +/- 1.5). The rise is
+    monotonic apart from 81.0% at SNR 12–15 against 80.5% at 15–20, within errors.
+  - (c) Passes: 1,517 of 1,517 strong trials recovered (95% Wilson lower bound 0.9975), all 22
+    cells with at least 20 strong trials pass. One match is at half the period.
+  - (d) Passes: no cell has fewer than 50 counted trials.
+  - To be quoted with its history: v1 and v2 failed the earlier forms of (c), and v3 also fails
+    the superseded cell-median rule (11 of 18 qualifying cells). The pass says that a planet
+    whose signal is strong against the star's own correlated noise is found; it does not say
+    that every large planet is found on every star.
+  - Departure in how stars were fetched: MAST's query service timed out, so sectors 46, 58 and 72
+    were drawn from its published per-sector file lists. For sectors 14, 17 and 33 the lists gave
+    exactly the picks of the normal query; 46, 58 and 72 could not be compared.
+  - False alarms on the same 294 stars, inverted light curves, strongest signal per star:
+    135 (46%) reach SNR 7, 120 reach 8, 110 reach 9, 104 reach 10 and 86 (29%) reach 12. Of the
+    135, 114 are on the 129 stars whose own upright search finds a signal; on the other 165 stars
+    21 (13%) reach 7 and 5 (3%) reach 10. A detection alone is therefore weak evidence at any
+    SNR on a variable star, and the vetting stage has to be measured on the same nulls.
+
+- [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
+  - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
+    A matcher bug folded the catalogue reference epoch with the found period, so a 0.03% period
+    error over hundreds of cycles became a phase offset. The epoch is now carried with the true
+    period to the transit nearest the candidate (test added). Injected epochs lie inside the
+    data, so the map is unaffected.
+  - `audit-known-planets --rescore` re-matches the saved rows: recovered 522 and aliases 27
+    (549, up from 373). Misses: expected SNR below threshold 1,148; period outside the searched
+    range 826; outranked 38; fewer than two transits 34; epoch mismatch 7; removed by detrending
+    5; unexplained 21 (strongest TOI-1472 b at SNR 22, TOI-4029 b at 19, TOI-5599 b at 12).
+    Files outside Git: `audit_rows_rescored.jsonl` (sha256 b4739686…),
+    `audit_summary_rescored.json` (sha256 22d75bbb…).
+  - The three strongest unexplained misses: TOI-4029 b and TOI-5599 b are gap aliases at 3/2 of
+    the catalogue period (two covered transits three periods apart; the two between fall in
+    data gaps, so P and 1.5P fit almost equally; 3/2 is not an accepted alias ratio). TOI-1472 b
+    is found in its own band (P = 6.3604 d, SNR 20.8) but outranked by the host's 0.3797 d
+    signal (SNR 23.6). Detrending keeps 95–104% of their depths.
+  - That diagnosis exposed a search bug: residual searches set masked transit cadences to 1.0,
+    so they entered the noise estimate as noise-free points. After masking the 0.38 d signal
+    twice (59% of cadences) the noise fell from 1598 to 59 ppm (a false SNR of 750.6), then to
+    zero, ending the search. Proxy for its reach: SNR more than doubles at a later candidate in
+    60 of 2,031 audit products and 240 of 3,200 map trials. Fixed (2026-12-22):
+    `bls_residual_masking = "exclude"` drops masked cadences from residual periodograms and
+    their noise; `"fill_unity"` stays pinned in frozen protocols and in map v1 (the completeness
+    config defaults to it, so v1's identity is unchanged). Regression test added. Map and
+    audit must be rerun with the fixed search.
+  - Audit v2 with the fixed search (2026-12-22): 553 recovered (523 at the true period, 30 at an
+    alias; v1 re-scored 549). Misses: expected SNR below threshold 1,149; period outside range
+    826; fewer than two transits 34; outranked 30; epoch mismatch 6; removed by detrending 5;
+    unexplained 25 (expected SNR 7.0–18.7; TOI-4029 b and TOI-5599 b are the 3/2 gap aliases,
+    the other 23 have expected SNR <= 10.9).
+  - Audit v2 against map v3 (2026-12-23; the audit rows re-scored, no new search). The
+    pre-declared check **fails**: map probabilities at the planets' (period, radius) predict
+    651.3 +/- 13.3 recoveries among 1,455 planets inside the grid; 464 were recovered
+    (z = -14.1). The same planets judged by their own expected SNR agree with the map's recovery
+    curve: 529 recovered, 538.9 +/- 7.8 expected, 1,307 planets, z = -1.3. So the search behaves
+    on real planets as it does on injections of equal SNR, but the map's (period, radius)
+    probabilities, which average over random 2-minute targets, are too high for these hosts.
+  - Hypothesis, stated before testing it: the audit hosts (many Kepler and K2 stars) are fainter
+    and noisier than the map's. Test: `noise_matched_calibration` predicts each planet only from
+    map trials in its cell whose host has R*^2 x noise within a factor 1.5 (at least 10 trials).
+    |z| < 1.96 supports the hypothesis; anything else leaves the failure unexplained.
+  - 3/2 and 2/3 gap aliases are now their own reason, still counted as misses. One was found on
+    the first pass (TOI-4029 b); TOI-5599 b (8.163 d against 5.437 d) was missed because the
+    reported epoch fell on an event the two ephemerides do not share, and is now caught.
+  - The other 23 unexplained planets have expected SNR 7.0–10.9, where the map itself recovers
+    only 31–76%: they are the misses expected of a threshold search in noise. The SNR calibration
+    above tests that as a whole; no single planet's miss can be attributed beyond it.
+  - Noise-matched result (2026-12-23): 901 planets have at least 10 map trials in their cell on
+    hosts of similar R*^2 x noise; 374.3 +/- 9.3 recoveries expected, 375 observed, z = 0.07. The
+    hypothesis is supported where it can be tested. It cannot be tested for the other 554 planets,
+    whose stars have too few counterparts in the map, and they hold most of the shortfall
+    (89 recovered, about 254 expected from the plain map). Median host scale: map 1,897, tested
+    planets 3,182.
+  - Status: the pre-declared (period, radius) calibration **remains failed**. A map cell is an
+    average over random 2-minute targets and must not be quoted as the recovery probability for a
+    particular star, least of all a faint one. Reasons after re-scoring: 2 gap aliases, 23
+    unexplained, all other counts unchanged.
+
 - [x] Colab artifact audit of 565 frozen training stars: 17 matched, 461 had no eligible repeated candidate, 72 had a timing mismatch and 15 had no peak. In the seed-42 sample of 40 misses, five had eligible repeat candidates and none matched the catalog period or allowed aliases. Three of 28 positive prepared dip contrasts weakened by at least half after detrending. The original BLS grid capped durations at 1.8 hours; 450 of the 548 misses exceed this duration. A supplemental 2–12 hour search on the same sample recovered two events and zero quarter-period phase controls. Full replay of all 565 training sources produced 483 repeated detections, 22 catalog-timed matches (one overlap with the original 17), and one quarter-period control match. Union of both searches: 38 distinct research candidates. Candidate selection and class admission remain frozen. The per-source results and replay script are on Drive in four-class-3a0e02e250ea.
 
 - [x] Cross-matched Gaia DR2 Cepheid, RR Lyrae and rotational modulation periods against TESS-SVC. Of 34 local verified files with agreement, five were excluded by the prior-source screen. On the remaining 29, a blind Lomb–Scargle search recovered the Gaia period within 1% (14 Cepheids, eight RR Lyrae, seven rotation candidates). All 29 original FITS were reacquired and checksum-verified on Colab. These are period-corroborated review records, pending candidate-level matching for the four-class experiment.
