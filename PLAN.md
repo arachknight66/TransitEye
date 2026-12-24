@@ -28,8 +28,15 @@ Shared definitions, fixed before any phase runs:
   lies within half a transit duration of an injected transit (after folding at the injected
   period). Alias recoveries are counted and reported separately.
 - **Binomial uncertainty.** Wilson score intervals at 68% and 95% for every recovery fraction.
-- **Substrate.** Real TESS light curves of development *train*-partition stars with TIC radius,
-  mass or log g, and Teff. The selection, calibration and spent 631-source partitions are not used.
+- **Substrate.** Real TESS light curves with TIC radius, log g and Teff. Amended 2026-12-12 after
+  the Phase 2 pilot: the development cohort was selected for catalogued eclipsing binaries and
+  TOIs (pilot: robust scatter 380 ppm to 19%, own signals in 20 of 28 hosts), so the map uses a
+  separate frozen substrate of randomly drawn SPOC 2-minute light curves from sectors 14, 27, 40,
+  55 and 67, excluding every TIC in the development manifest (split name
+  `completeness_substrate`; `scripts/build_completeness_substrate.py`). It is never used for
+  classifier training or evaluation. The selection, calibration and spent 631-source partitions
+  are never injected into. Results are also reported for "quiet" hosts whose own blind search
+  returns no candidate. Orbits with a/R* < 2 (inside the Roche limit) are excluded and counted.
 - **Determinism.** Every random draw is seeded from (config seed, host id, cell, trial index).
 
 ### Phase 1 — Search correctness and a single search entry point
@@ -60,14 +67,14 @@ Goal: the map must measure the detector the tool actually runs, not a frozen var
 
 Goal: P(recovered | period, radius) with honest binomial errors, from one command.
 
-- [ ] `transiteye completeness --config configs/completeness.v1.toml --out <dir>`: grid of
+- [x] `transiteye completeness --config configs/completeness.v1.toml --out <dir>`: grid of
   log-spaced cells (default 8 periods over 0.5–30 d × 8 radii over 0.5–16 R⊕); in each cell draw
   period and radius log-uniformly, impact parameter uniformly in [0, 0.9] and epoch uniformly; set
   a/R* from the host's TIC density and Kepler's third law; inject before detrending; run
   `blind_search`; record every trial (inputs, expected SNR, all candidates, match outcome).
-- [ ] Resumable per-trial checkpoints, a config hash and an input manifest hash in every output;
+- [x] Resumable per-trial checkpoints, a config hash and an input manifest hash in every output;
   parallel workers on CPU, CUDA when available.
-- [ ] Outputs: `trials.parquet`, `completeness.json` (cell counts, fractions, Wilson intervals),
+- [x] Outputs: `trials.parquet`, `completeness.json` (cell counts, fractions, Wilson intervals),
   `completeness.png` heatmap with per-cell counts, and `recovery_vs_snr.png`.
 - Done when: (a) rerunning the command with the same config reproduces `completeness.json`
   byte-for-byte; (b) recovery versus *expected* SNR rises monotonically and crosses 50% within
@@ -76,6 +83,41 @@ Goal: P(recovered | period, radius) with honest binomial errors, from one comman
   transits fall in valid data; (d) every cell has ≥ 50 trials, so 95% Wilson half-widths are ≤ 0.14.
 - Verification: a white-noise synthetic substrate test (analytic expectation), the reproducibility
   test in CI on a two-cell miniature grid, and the full map on the laptop, recorded in PROGRESS.
+- Gate revision (decided by the user on 2026-12-22, after map v1 failed criterion (c); recorded
+  here because it changes an evaluation criterion after seeing results). Map v1 showed two flaws
+  in how (c) was defined, not in the search: it counted periods beyond the searched range (about
+  half the baseline; 5 of 31 strong misses), and its expected SNR assumed white noise, so hosts
+  with their own variability or eclipses were called "strong" when their real SNR was lower
+  (29 of 31 strong misses). Revised (c): a trial is *searchable* if at least two transits fall in
+  valid data and its period is inside the searched range; a cell qualifies if its searchable
+  trials have median *correlated-noise* expected SNR above 20 (depth times sqrt(covered transits)
+  over the robust scatter of the host's flux averaged on the transit duration; equal to the
+  white-noise value for white noise) and it has at least 50 counted trials; every qualifying cell
+  must recover at least 0.95 of its searchable trials (`strong_signal_gate` in
+  `completeness.json`). Criteria (a), (b) and (d) are unchanged. Because the revision was made
+  after seeing v1, it is tested only on a fresh run: `configs/completeness.v2.toml` (new seed,
+  so new injections; 100 trials per cell; the corrected residual search,
+  which excludes masked cadences from later periodograms and their noise). Map v1 stays as
+  measured. The v2 run starts only on the user's go-ahead.
+  Correction (2026-12-22): this entry first said v2 had "a new host draw". It did not. Only 298 of
+  the 400 substrate products are usable and the config asks for 300, so v1 and v2 used the same 298
+  stars with different injections.
+- Second gate revision (approved by the user on 2026-12-22, after map v2 failed the first one;
+  frozen here before map v3 exists). The cell-median rule tests a mixture: a cell with median SNR
+  above 20 still holds injections far below the threshold on noisy stars. Final (c): a *strong*
+  trial is searchable and has its own correlated-noise expected SNR above 20. The gate passes when
+  (i) the pooled 95% Wilson lower bound of strong-trial recovery is at least 0.95 and (ii) every
+  cell with at least 20 strong trials recovers at least 0.95 of them
+  (`strong_signal_gate_per_trial`). On v2 the pooled rate was 1,539/1,542, so v2 suggested this
+  rule and cannot confirm it. The test is map v3, `configs/completeness.v3.toml`: new seed and new
+  stars (sectors 17, 33, 46, 58 and 72, sharing no TIC with the development cohort or the v1/v2
+  substrate); search settings unchanged from v2. If v3 fails, Phase 2 is recorded as not met and
+  the gate is not revised again. The failures of v1 and v2 stay on record.
+- Gate passed 2026-12-23 on map v3 (PROGRESS, "Phase 2, map v3"): 1,517 of 1,517 strong trials,
+  95% Wilson lower bound 0.9975, 22 of 22 cells.
+- Reliability, reported without a gate: completeness says nothing about false detections. The
+  search-wide false-alarm probability at the SNR 7 threshold is measured on the v3 stars with
+  sign-inverted light curves (`transiteye calibrate-fap`).
 
 ### Phase 3 — Known-planet audit
 

@@ -57,6 +57,7 @@ def _settings_from_args(args: argparse.Namespace) -> AnalysisSettings:
         bls_frequency_factor=args.bls_frequency_factor,
         bls_duration_policy=args.bls_duration_policy,
         bls_snr_noise=args.bls_snr_noise,
+        bls_residual_masking=args.bls_residual_masking,
         detrend_estimator=args.detrend_estimator,
         exposure_policy=args.exposure_policy,
         trapezoid_exposure_days=(args.exposure_seconds / 86400.0 if args.exposure_seconds is not None else None),
@@ -85,6 +86,11 @@ def _add_analysis_options(parser: argparse.ArgumentParser) -> None:
         help="noise estimate for the BLS detection SNR",
     )
     parser.add_argument(
+        "--bls-residual-masking", choices=("exclude", "fill_unity"), default="exclude",
+        help="how earlier candidates' transits are removed before residual searches "
+        "(fill_unity: historical)",
+    )
+    parser.add_argument(
         "--detrend-estimator", choices=("transiteye_biweight_v1", "wotan_legacy"),
         default="transiteye_biweight_v1",
         help="biweight definition; wotan_legacy reproduces historical results",
@@ -103,6 +109,38 @@ def _known_ephemeris(value: str) -> tuple[float, float, float]:
     if not (np.isfinite(epoch) and period > 0 and hours > 0):
         raise argparse.ArgumentTypeError("period and duration must be positive")
     return epoch, period, hours
+
+
+def _completeness(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.completeness import run_completeness
+
+    summary = run_completeness(
+        args.config, args.out, workers=args.workers, max_trials=args.max_trials,
+        manifest=args.manifest, archive_root=args.archive_root,
+    )
+    print(json.dumps({key: summary[key] for key in (
+        "config_sha256", "trials", "failures", "recovered", "complete")}, sort_keys=True))
+    return 0
+
+
+def _audit_known_planets(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.known_planet_audit import rescore_audit, run_audit
+
+    settings = AnalysisSettings(max_candidates=args.max_candidates,
+                                snr_threshold=args.snr_threshold, screen_snr_threshold=5.0,
+                                device="cpu")
+    if args.rescore:
+        completeness = (json.loads(args.completeness.read_text(encoding="utf-8"))
+                        if args.completeness else None)
+        run = args.completeness.parent if args.completeness else None
+        if run is not None and not (run / "substrate.json").exists():
+            run = None
+        print(json.dumps(rescore_audit(args.out, settings, completeness, run), sort_keys=True))
+        return 0
+    summary = run_audit(args.manifest, args.archive_root, args.out, settings,
+                        workers=args.workers, limit=args.limit)
+    print(json.dumps(summary, sort_keys=True))
+    return 0
 
 
 def _load_fap_table(path: Path | None):
@@ -608,6 +646,36 @@ def build_parser() -> argparse.ArgumentParser:
         "pass-2 trend for characterisation only; the blind search never sees it (repeatable)",
     )
     analyze_fits.set_defaults(handler=_analyze_fits)
+    completeness = subparsers.add_parser(
+        "completeness",
+        help="injection-recovery completeness map over period and planet radius",
+    )
+    completeness.add_argument("--config", type=Path, required=True)
+    completeness.add_argument("--out", type=Path, required=True)
+    completeness.add_argument("--workers", type=int, default=1)
+    completeness.add_argument("--max-trials", type=int, help="run at most this many new trials")
+    completeness.add_argument("--manifest", type=Path, help="override the config's manifest path")
+    completeness.add_argument("--archive-root", type=Path, help="override the FITS archive root")
+    completeness.set_defaults(handler=_completeness)
+    audit_planets = subparsers.add_parser(
+        "audit-known-planets",
+        help="blind-search confirmed-planet hosts and explain every miss",
+    )
+    audit_planets.add_argument("--manifest", type=Path, required=True)
+    audit_planets.add_argument("--archive-root", type=Path, required=True)
+    audit_planets.add_argument("--out", type=Path, required=True)
+    audit_planets.add_argument("--workers", type=int, default=1)
+    audit_planets.add_argument("--limit", type=int)
+    audit_planets.add_argument("--max-candidates", type=int, default=3)
+    audit_planets.add_argument("--snr-threshold", type=float, default=7.0)
+    audit_planets.add_argument(
+        "--rescore", action="store_true",
+        help="re-match the saved audit_rows.jsonl in --out with the current matcher (no search)")
+    audit_planets.add_argument(
+        "--completeness", type=Path,
+        help="with --rescore: completeness.json to check the recovered count against "
+             "(noise-matched too when the map's substrate.json and trials are beside it)")
+    audit_planets.set_defaults(handler=_audit_known_planets)
     calibrate = subparsers.add_parser(
         "calibrate-fap", help="calibrate search-wide false-alarm probability on null light curves"
     )
