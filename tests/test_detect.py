@@ -11,6 +11,7 @@ from transiteye.characterization.mcmc import GRAZING_FLAG, MISFIT_FLAG, McmcSett
 from transiteye.domain.models import AnalysisSettings, Candidate, LightCurve, Provenance
 from transiteye.execution.detect import (
     DISCLAIMER,
+    INTERVAL_NOTE,
     DetectSettings,
     _interval,
     completeness_at,
@@ -18,6 +19,7 @@ from transiteye.execution.detect import (
     duplicate_of,
     load_completeness,
     matched_completeness,
+    render_html,
     usable_posterior,
     vet_candidate,
 )
@@ -97,6 +99,10 @@ def test_detect_end_to_end(tmp_path):
     page = (tmp_path / "out" / "report.html").read_text()
     assert DISCLAIMER in page and "data:image/png;base64," in page
     assert "NOT converged" in page
+    # Intervals are shown only for a usable posterior, and then with their known limitation.
+    assert INTERVAL_NOTE not in page
+    entry["mcmc"] |= {"converged": True, "flags": []}
+    assert INTERVAL_NOTE in render_html(report)
     assert json.loads((tmp_path / "out" / "report.json").read_text())["disclaimer"] == DISCLAIMER
 
 
