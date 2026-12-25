@@ -1,5 +1,11 @@
 # TransitEye Model Card: Calibrated Morphology Classifier
 
+> **Scope (updated 2026-12-25):** This card covers the optional morphology classifiers only. The planet
+> search (`transiteye detect`) does not use a classifier. No model is approved for scientific use on
+> the current pipeline, and classifier development has been paused since 2026-12-12. The later
+> neural-network and hybrid-forest experiments (binary: transit-like against eclipse-like) are research
+> artifacts, recorded in `PROGRESS.md`; no analysis command or desktop view loads them.
+
 Following the framework of Mitchell et al. (2019) (*Model Cards for Model Reporting*), this document details the design, feature architecture, training protocol, calibration, locked evaluation, and scientific limitations of the TransitEye machine learning candidate classifier.
 
 > **Model status (updated 2026-11-01):** `morphology_real_catalog_v1` was historically evaluated
@@ -51,7 +57,7 @@ TransitEye strictly separates signal morphology from astrophysical source locali
 
 ## 3. Audited Feature Registry (25 Features across 6 Families)
 
-TransitEye uses an audited feature registry ([`src/transiteye/features/registry.py`](file:///home/arachknight/Documents/Projects/USICT/TransitEye/src/transiteye/features/registry.py)). Features are extracted purely from the prepared/detrended light curve and candidate properties. Target identifiers, coordinates ($\alpha, \delta$), TESS magnitudes, sector numbers, ephemeris priors, and split tags are strictly prohibited to prevent data leakage.
+TransitEye uses an audited feature registry ([`src/transiteye/features/registry.py`](../src/transiteye/features/registry.py)). Features are extracted purely from the prepared/detrended light curve and candidate properties. Target identifiers, coordinates ($\alpha, \delta$), TESS magnitudes, sector numbers, ephemeris priors, and split tags are strictly prohibited to prevent data leakage.
 
 ### Family 1: Morphology (5 Features)
 - `v_shape_ratio`: Fraction of transit half-duration spent in ingress/egress ramps ($0.0 \le \tau_{\text{ing}} \le 1.0$). Distinguishes flat-bottom transits ($\sim 0.1\text{--}0.3$) from grazing V-shaped binary eclipses ($\to 1.0$).

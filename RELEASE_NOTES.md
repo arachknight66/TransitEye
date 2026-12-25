@@ -1,3 +1,20 @@
+# Changes on `main` since v0.1.0 (2026-12-25, not a tagged release)
+
+- `transiteye detect`: search, vetting, transit fit and HTML report for one star.
+- `transiteye completeness`: measured recovery by period and radius, with `compare-completeness`,
+  `audit-known-planets`, `measure-vetting`, `compare-parameters` and `calibrate-fap`.
+- Search: durations that scale with period, one detrending estimator on CPU and GPU, and a fix for
+  inflated SNRs in later searches of the same light curve.
+- Vetting: stellar density, companion radius, odd/even depth with a local baseline, secondary eclipse
+  at any phase, centroid offset, half-period correction, and a minimum SNR against correlated noise.
+- Fits: product exposure instead of a fixed two minutes, and `emcee` posteriors with a
+  Gaussian-process noise model.
+- Not met: interval coverage failed its fixed rule narrowly, the comparison with published
+  parameters failed on transit time, and the map's period-radius values do not predict recoveries on
+  fainter known-planet hosts. See `PROGRESS.md`.
+
+Results from earlier versions can differ from new ones. `RELEASE_MANIFEST.sha256` describes v0.1.0 only.
+
 # Historical release notice
 
 The evaluation and performance claims in the historical notes below are invalidated by

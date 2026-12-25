@@ -9,12 +9,22 @@
 
 ## Project snapshot
 
-**Current phase:** R4 — Independent validation and release
-**Current implementation:** Historical phases are implemented, but their release and scientific gates
-require revalidation. R1 guardrails have passed. The real MAST cohort has a historical locked
-proxy-label evaluation; its test split is already open, and the later EB holdout remains sealed.
-**Last updated:** 2026-11-18
-**Status:** R1–R3 passed; R4 scientific and release gates remain open.
+**Last updated:** 2026-12-25
+**Current work:** Completeness map and detection tool (PLAN, approved 2026-12-12). All code is merged into
+`main` (PRs #18 to #21).
+
+| Phase | Result |
+|---|---|
+| 1 Search correctness | Passed |
+| 2 Completeness map | Passed on map v3; v1 and v2 failed earlier forms of the gate |
+| 3 Known-planet audit | Done; the map's (period, radius) calibration **failed**, the SNR calibration agrees |
+| 4 MCMC fits | Interval coverage **failed** narrowly (17 of 20 checks); published values **failed** on T0 |
+| 5 End-to-end tool | Built and measured; new vetting rules adopted; release gate open because of 3 and 4 |
+
+**Next, only when the user asks:** one coverage run with a new rule fixed in advance (drafted on branch
+`feature/interval-coverage-retest`). If it passes, the comparison with 60 other known planets follows.
+**Earlier remediation:** R1–R3 passed; the R4 release gates remain open. Classifier development is paused.
+The real MAST cohort's test split and the 631-source holdout are spent; the EB holdout remains sealed.
 
 ## Completed
 
@@ -326,7 +336,8 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
     injected sinusoid) was fitted at 36–40 h, at that bound. Fits that end on a bound must be
     flagged; the MCMC stage will replace this path. Done in Phase 4: see below.
 
-- [ ] Completeness plan Phase 4: MCMC characterisation (in progress, 2026-12-13).
+- [~] Completeness plan Phase 4: MCMC characterisation (from 2026-12-13; merged 2026-12-25, coverage and
+  published-value checks failed, see below).
   - `characterization/mcmc.py`: emcee stretch move over (t0, P, k, b, ln T14, q1, q2,
     ln error scale, f0); a/R* follows from T14 and rho* from a/R* by Kepler's third law; Kipping
     (2013) q -> u. A multiplicative error scale replaces the planned additive jitter: it mixed
@@ -364,7 +375,8 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
   - Exposure supersampling was tested as the cause of an early undercovering trial and ruled out
     (factor 5 vs 1 changed nothing at 2-min cadence).
 
-- [ ] Completeness plan Phase 5: end-to-end tool and TLS comparison (in progress, 2026-12-13).
+- [~] Completeness plan Phase 5: end-to-end tool and TLS comparison (from 2026-12-13; merged 2026-12-25,
+  release gate open).
   - `transiteye detect TIC <id>` (`execution/detect.py`): fetch verified products (or `--fits`),
     blind search per sector, fixed vetting limits (|odd/even z| < 3, secondary SNR < 7.1,
     |centroid z| < 3, |density z| < 3, radius < 2 R_Jup), emcee posterior above SNR 7, the
@@ -1103,8 +1115,15 @@ proxy-label evaluation; its test split is already open, and the later EB holdout
 
 ## Backlog
 
-See the working-product remediation sequence in `PLAN.md`. Independent visual review of
-catalog-derived labels, validated exposure integration and the larger evaluation remain future work.
+- One interval-coverage run under a rule fixed in advance, then the repeat comparison with published
+  values (only when the user asks).
+- Predicting recoveries on faint known-planet hosts from period and radius: 554 audited planets have too
+  few comparable stars in the map.
+- Strong false alarms on variable stars, which still pass vetting on 11 of 294 stars at SNR 10 and above.
+- Combined multi-sector search in `detect`, which now searches each sector alone.
+- TLS and BLS compared at equal false-alarm rates.
+- Independent visual review of catalog-derived labels, and an independent classifier evaluation. See the
+  working-product remediation sequence in `PLAN.md`.
 
 ## Progress log
 
@@ -1598,3 +1617,13 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   genuinely ambiguous low-mass companions, which a light curve alone cannot separate.
 - Limitations: catalogue-proxy labels; 52 held-out transits; only matched candidates (28.5% of
   transit-like sources matched); the spent 631-source holdout was not reopened.
+
+### Documentation brought up to date (2026-12-25)
+
+- Every current-state document was compared with the merged code. README, user guide, methodology,
+  result schema, model card, data statement, release notes, manifests README, PROJECT, PLAN and this
+  file were corrected. The dated experiment records and their results were not changed.
+- Main corrections: `detect` and the measurement commands are described with their failed checks; the
+  detrending, period search, exposure and noise model match the code; `run-locked-evaluation` is marked
+  as disabled; the clone address and desktop install command work; `report.json` has a schema.
+- No code, criterion, label, split or result changed.
