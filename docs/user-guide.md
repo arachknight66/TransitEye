@@ -121,23 +121,28 @@ uv run transiteye-desktop
 ```
 
 ### Desktop Features
-1. **Target Inspector**:
-   - Synchronized pan/zoom between raw light curves (with trend overlay) and detrended curves.
-   - Interactive BLS periodogram highlighting fundamental period and harmonic aliases ($P/2, 2P$).
-   - Phase-folded transit profile with real-time binned median curves, fitted limb-darkened trapezoid/batman curves, and residual plots.
-2. **Classification & Vetting Cards**:
-   - Class probabilities and abstention alerts, when a classification model is selected.
-   - Astrometric centroid shift display and companion TPF difference image viewer.
-3. **Sector Batch Runner**:
-   - Manage multi-worker batch processing with live target status, throughput (targets/sec), and pause/cancel controls.
-   - Double-click any completed target to load its diagnostic bundle into the inspector immediately.
-4. **Export Options**:
-   - Export result bundles as versioned directories, Parquet tables, or publication-grade 300 DPI Matplotlib summary sheets.
+1. **Target tab**, read from top to bottom:
+   - Light curve: measured flux with its slow trend, and the detrended flux with the predicted events of
+     the selected signal. Both plots pan and zoom together. Lines break where there are no observations.
+   - Signals found: one row per signal. Columns that no signal fills are hidden.
+   - Folded signal: observations, binned medians, the trapezoid and physical fits, and the residuals.
+   - Period search: Box Least-Squares for repeating dips and Lomb-Scargle for smooth variability. Click a
+     period to preview its fold; no new fit is made.
+   - Before you trust this signal: the recorded warnings in plain words, and the possible aliases.
+   - Checks: odd against even events, deepest secondary dip, transit density, companion radius, centroid,
+     dilution, and the target pixel images when a pixel file was added. A value that is missing shows the
+     recorded reason. The desktop displays these measurements and does not judge them itself.
+   - Shape classifier: class probabilities and abstention, when the experimental model was selected.
+2. **Batch tab**:
+   - Choose a folder, manifest or FITS file and start a batch. Pause, cancel, retry or resume a saved job.
+   - Double-click a completed target, or press Enter on it, to open its result in the Target tab.
+3. **File menu**: open light curves, pixel files, saved results and sessions; export the vetting sheet
+   (`Ctrl+E`) or the result files.
 
 ## 4. GPU Acceleration Configuration
 TransitEye automatically detects NVIDIA GPUs with CUDA capability. To force CPU or GPU:
 - CLI flag: `--device cuda` or `--device cpu`.
-- Desktop dropdown: Select "cuda" or "cpu" in the main toolbar.
+- Desktop dropdown: Select "cuda" or "cpu" beside the search periods.
 - The system automatically caps VRAM usage and falls back to CPU if GPU memory is constrained.
 
 ## 5. Interpreting Machine Learning Outputs

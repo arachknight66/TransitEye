@@ -1,4 +1,4 @@
-"""Spatial source localization, parameter intervals, and blend vetting inspection widget."""
+"""Measured values, eclipse checks and source localization of the selected signal."""
 
 from __future__ import annotations
 
@@ -6,132 +6,152 @@ from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
-from PyQt6.QtWidgets import (
-    QFrame,
-    QGridLayout,
-    QHBoxLayout,
-    QLabel,
-    QVBoxLayout,
-    QWidget,
-)
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QGridLayout, QLabel, QVBoxLayout, QWidget
 
+from transiteye_desktop import theme
 from transiteye_desktop.bundle_loader import LoadedBundle, LoadedCandidate
 
 
-class VettingCard(QFrame):
-    """Visualizes source localization, centroid shifts, CROWDSAP, 68%/95% intervals, and TPF difference images."""
+def _finite(value: Any) -> float | None:
+    if value is None:
+        return None
+    number = float(value)
+    return number if np.isfinite(number) else None
+
+
+class VettingCard(QWidget):
+    """Shows measured values with their intervals, and the checks on where the dip comes from."""
+
+    ASSESSMENTS = {
+        "target_consistent": ("The dip is consistent with the target star.", "good"),
+        "blend_suspected": ("A neighbouring star may be causing the dip.", "bad"),
+        "unresolved": ("The source of the dip is unresolved.", "caution"),
+    }
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet("QFrame { background-color: #242428; border-radius: 8px; padding: 8px; }")
-
         layout = QVBoxLayout(self)
-        layout.setSpacing(6)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
 
-        title = QLabel("Source Vetting & Parameter Uncertainties")
-        title.setStyleSheet("font-weight: bold; font-size: 14px; color: #E0E0E0;")
-        layout.addWidget(title)
+        layout.addWidget(theme.label("Checks", "heading"))
+        self.lbl_badge = theme.label("Not assessed", wrap=True)
+        layout.addWidget(self.lbl_badge)
+        checks = self._grid(layout)
+        self.lbl_odd_even = self._row(
+            checks, "Odd and even events differ by",
+            "A large difference in depth suggests an eclipsing binary at twice the period.")
+        self.lbl_secondary = self._row(
+            checks, "Deepest secondary dip",
+            "A significant second dip suggests that the companion shines, as a star does.")
+        self.lbl_density = self._row(
+            checks, "Transit density against the star's",
+            "Difference between the density implied by the transit shape and the catalogued star.")
+        self.lbl_radius = self._row(
+            checks, "Companion radius",
+            "Radius of the transiting body, using the catalogued stellar radius.")
+        self.lbl_offset = self._row(
+            checks, "Dimming source offset",
+            "Distance of the dimming source from the centre of light outside the dip.")
+        self.lbl_shift = self._row(checks, "Centroid shift in the dip")
+        self.lbl_crowdsap = self._row(
+            checks, "Target's share of light (CROWDSAP)",
+            "Fraction of the light in the aperture that comes from the target.")
+        self.lbl_ratio = self._row(
+            checks, "SAP / PDCSAP depth ratio",
+            "A ratio far from 1 means the dip changes with the light-curve processing.")
 
-        # Assessment Badge
-        badge_layout = QHBoxLayout()
-        self.lbl_badge = QLabel("NOT ASSESSED")
-        self.lbl_badge.setStyleSheet(
-            "background-color: #404040; color: white; font-weight: bold; "
-            "font-size: 12px; padding: 4px 8px; border-radius: 4px;"
-        )
-        badge_layout.addWidget(self.lbl_badge)
-        badge_layout.addStretch()
-        layout.addLayout(badge_layout)
+        layout.addSpacing(8)
+        layout.addWidget(theme.label("Measured values", "heading"))
+        measured = self._grid(layout)
+        self.lbl_period_ci = self._row(measured, "Period (days)")
+        self.lbl_depth_ci = self._row(measured, "Depth (ppm)")
+        self.lbl_depths = self._row(
+            measured, "Depth, measured / undiluted",
+            "The undiluted depth corrects for light from neighbouring stars in the aperture.")
+        self.lbl_exposure = self._row(measured, "Exposure used in fit")
 
-        # Metrics grid
-        grid = QGridLayout()
-        grid.setSpacing(4)
-
-        grid.addWidget(QLabel("Centroid Shift:"), 0, 0)
-        self.lbl_shift = QLabel("-- σ")
-        self.lbl_shift.setStyleSheet("font-weight: bold; color: #A0C0FF;")
-        grid.addWidget(self.lbl_shift, 0, 1)
-
-        grid.addWidget(QLabel("CROWDSAP:"), 1, 0)
-        self.lbl_crowdsap = QLabel("--")
-        self.lbl_crowdsap.setStyleSheet("font-weight: bold; color: #A0C0FF;")
-        grid.addWidget(self.lbl_crowdsap, 1, 1)
-
-        grid.addWidget(QLabel("SAP/PDCSAP Ratio:"), 2, 0)
-        self.lbl_ratio = QLabel("--")
-        self.lbl_ratio.setStyleSheet("font-weight: bold; color: #A0C0FF;")
-        grid.addWidget(self.lbl_ratio, 2, 1)
-
-        grid.addWidget(QLabel("Measured / Dil. Depth:"), 3, 0)
-        self.lbl_depths = QLabel("-- / -- ppm")
-        self.lbl_depths.setStyleSheet("font-weight: bold; color: #A0C0FF;")
-        grid.addWidget(self.lbl_depths, 3, 1)
-
-        grid.addWidget(QLabel("Period 68% / 95% CI:"), 4, 0)
-        self.lbl_period_ci = QLabel("--")
-        self.lbl_period_ci.setStyleSheet("font-size: 11px; color: #C0D8FF;")
-        grid.addWidget(self.lbl_period_ci, 4, 1)
-
-        grid.addWidget(QLabel("Depth 68% / 95% CI:"), 5, 0)
-        self.lbl_depth_ci = QLabel("--")
-        self.lbl_depth_ci.setStyleSheet("font-size: 11px; color: #C0D8FF;")
-        grid.addWidget(self.lbl_depth_ci, 5, 1)
-
-        grid.addWidget(QLabel("Fit exposure:"), 6, 0)
-        self.lbl_exposure = QLabel("not recorded")
-        self.lbl_exposure.setStyleSheet("font-size: 11px; color: #FFE080;")
-        grid.addWidget(self.lbl_exposure, 6, 1)
-
-        layout.addLayout(grid)
-
-        # TPF Stamp & Difference Image Plots
-        self.img_layout = QHBoxLayout()
-
-        self.tpf_glw = pg.GraphicsLayoutWidget()
-        self.tpf_glw.setFixedHeight(140)
-        self.p_tpf = self.tpf_glw.addPlot(title="TPF Aperture")
-        self.p_tpf.setAspectLocked(True)
+        # Pixel images are shown only when the result has a target pixel file.
+        self.tpf_glw = theme.new_canvas()
+        self.tpf_glw.setFixedHeight(170)
+        self.p_tpf = self.tpf_glw.addPlot(title="Aperture image")
+        self.p_diff = self.tpf_glw.addPlot(title="Light lost in the dip")
+        for plot in (self.p_tpf, self.p_diff):
+            plot.setAspectLocked(True)
+            plot.hideAxis("left")
+            plot.hideAxis("bottom")
+            plot.hideButtons()
         self.img_tpf = pg.ImageItem()
-        self.p_tpf.addItem(self.img_tpf)
-
-        self.p_diff = self.tpf_glw.addPlot(title="Diff Image (OOT - In)")
-        self.p_diff.setAspectLocked(True)
         self.img_diff = pg.ImageItem()
+        self.p_tpf.addItem(self.img_tpf)
         self.p_diff.addItem(self.img_diff)
 
-        # Target crosshairs and centroid markers
-        self.tpf_target_cross = pg.ScatterPlotItem(
-            size=14, pen=pg.mkPen((0, 255, 100), width=2), symbol="+"
-        )
-        self.diff_target_cross = pg.ScatterPlotItem(
-            size=14, pen=pg.mkPen((0, 255, 100), width=2), symbol="+"
-        )
+        target_pen = pg.mkPen(theme.MODEL, width=2)
+        self.tpf_target_cross = pg.ScatterPlotItem(size=14, pen=target_pen, symbol="+")
+        self.diff_target_cross = pg.ScatterPlotItem(size=14, pen=target_pen, symbol="+")
         self.diff_centroid_marker = pg.ScatterPlotItem(
-            size=12, pen=pg.mkPen((255, 60, 60), width=2), brush=pg.mkBrush(255, 60, 60, 100), symbol="o"
-        )
+            size=12, pen=pg.mkPen(theme.BAD, width=2), brush=theme.rgba(theme.BAD, 100), symbol="o")
         self.p_tpf.addItem(self.tpf_target_cross)
         self.p_diff.addItem(self.diff_target_cross)
         self.p_diff.addItem(self.diff_centroid_marker)
+        layout.addWidget(self.tpf_glw)
+        self.clear()
 
-        self.img_layout.addWidget(self.tpf_glw)
-        layout.addLayout(self.img_layout)
-        self.tpf_glw.setVisible(False)
+    @staticmethod
+    def _grid(layout: QVBoxLayout) -> QGridLayout:
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(7)
+        grid.setColumnStretch(1, 1)
+        layout.addLayout(grid)
+        return grid
+
+    @staticmethod
+    def _row(grid: QGridLayout, name: str, tip: str = "") -> QLabel:
+        row = grid.rowCount()
+        title = theme.label(name, "muted", wrap=True)
+        value = theme.label("—", wrap=True)
+        value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        for widget in (title, value):
+            widget.setToolTip(tip)
+        grid.addWidget(title, row, 0, Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(value, row, 1, Qt.AlignmentFlag.AlignTop)
+        return value
+
+    @staticmethod
+    def _exposure_text(metadata: dict[str, Any]) -> str:
+        """Describe the exposure the fit used; older bundles record only the assumed setting."""
+        settings = metadata.get("analysis_settings") or {}
+        days = metadata.get("fit_exposure_days")
+        source = metadata.get("fit_exposure_source")
+        if days is None:
+            days = settings.get("trapezoid_exposure_days")
+            source = settings.get("exposure_status")
+        if days is None:
+            return "not recorded"
+        if source == "user_supplied":
+            origin = "supplied"
+        elif source is None or source.startswith("assumed") or source == "fixed_assumption_unverified":
+            origin = "unverified assumption"
+        else:
+            origin = "from the light-curve file"
+        return f"{float(days) * 86400:.1f} s ({origin})"
 
     @staticmethod
     def _format_ci(param_intervals: dict[str, Any], fmt: str = ".4f") -> str:
         if not isinstance(param_intervals, dict):
-            return "--"
+            return "—"
         ci68 = param_intervals.get("68")
         ci95 = param_intervals.get("95")
         parts: list[str] = []
         if isinstance(ci68, dict) and ci68.get("lower") is not None and ci68.get("upper") is not None:
-            parts.append(f"68% [{float(ci68['lower']):{fmt}}, {float(ci68['upper']):{fmt}}]")
+            parts.append(f"{float(ci68['lower']):{fmt}} to {float(ci68['upper']):{fmt}} (68%)")
         elif isinstance(ci68, dict) and ci68.get("missing_reason"):
             parts.append(f"68% ({ci68['missing_reason']})")
         if isinstance(ci95, dict) and ci95.get("lower") is not None and ci95.get("upper") is not None:
-            parts.append(f"95% [{float(ci95['lower']):{fmt}}, {float(ci95['upper']):{fmt}}]")
-        return " | ".join(parts) if parts else "--"
+            parts.append(f"{float(ci95['lower']):{fmt}} to {float(ci95['upper']):{fmt}} (95%)")
+        return "\n".join(parts) if parts else "—"
 
     def set_data(self, bundle: LoadedBundle, candidate: LoadedCandidate | None) -> None:
         """Update vetting card from candidate and bundle TPF arrays."""
@@ -139,74 +159,66 @@ class VettingCard(QFrame):
             self.clear()
             return
 
-        settings = bundle.metadata.get("analysis_settings") or {}
-        exposure_days = settings.get("trapezoid_exposure_days")
-        status = settings.get("exposure_status")
-        if exposure_days is None:
-            self.lbl_exposure.setText("not recorded")
-        elif status == "user_supplied":
-            self.lbl_exposure.setText(f"{float(exposure_days) * 86400:.1f} s (supplied)")
+        self.lbl_exposure.setText(self._exposure_text(bundle.metadata))
+
+        text, tone = self.ASSESSMENTS.get(candidate.source_assessment, ("Not assessed", "neutral"))
+        self.lbl_badge.setText(text)
+        theme.set_property(self.lbl_badge, "tone", tone)
+
+        raw = candidate.raw_data
+        reasons = bundle.metadata.get("missing_reasons") or {}
+
+        def missing(name: str) -> str:
+            reason = reasons.get(f"{candidate.candidate_id}.{name}")
+            return f"— ({reason.replace('_', ' ')})" if reason else "—"
+
+        odd_even = _finite(raw.get("odd_even_depth_z"))
+        self.lbl_odd_even.setText(missing("odd_even") if odd_even is None else f"{abs(odd_even):.1f} σ")
+
+        depth, snr, phase = (
+            _finite(raw.get(f"secondary_{key}")) for key in ("depth_ppm", "snr", "phase"))
+        if depth is None or snr is None:
+            self.lbl_secondary.setText(missing("secondary"))
         else:
-            self.lbl_exposure.setText(f"{float(exposure_days) * 86400:.1f} s (unverified assumption)")
+            where = "" if phase is None else f", phase {phase:.2f}"
+            self.lbl_secondary.setText(f"{depth:.0f} ppm, SNR {snr:.1f}{where}")
 
-        assessment = candidate.source_assessment
-        self.lbl_badge.setText(assessment.replace("_", " ").upper())
+        density = _finite(raw.get("stellar_density_z"))
+        self.lbl_density.setText(
+            missing("stellar_density") if density is None else f"{abs(density):.1f} σ apart")
+        radius = _finite(raw.get("companion_radius_rearth"))
+        self.lbl_radius.setText(
+            missing("stellar_density") if radius is None else f"{radius:.1f} Earth radii")
 
-        if assessment == "target_consistent":
-            self.lbl_badge.setStyleSheet(
-                "background-color: #2E7D32; color: white; font-weight: bold; "
-                "font-size: 12px; padding: 4px 8px; border-radius: 4px;"
-            )
-        elif assessment == "blend_suspected":
-            self.lbl_badge.setStyleSheet(
-                "background-color: #C62828; color: white; font-weight: bold; "
-                "font-size: 12px; padding: 4px 8px; border-radius: 4px;"
-            )
-        elif assessment == "unresolved":
-            self.lbl_badge.setStyleSheet(
-                "background-color: #F57F17; color: white; font-weight: bold; "
-                "font-size: 12px; padding: 4px 8px; border-radius: 4px;"
-            )
+        offset = _finite(raw.get("centroid_source_offset_arcsec"))
+        offset_error = _finite(raw.get("centroid_source_offset_sigma_arcsec"))
+        if offset is None:
+            self.lbl_offset.setText("—")
         else:
-            self.lbl_badge.setStyleSheet(
-                "background-color: #555555; color: white; font-weight: bold; "
-                "font-size: 12px; padding: 4px 8px; border-radius: 4px;"
-            )
+            error = "" if offset_error is None else f" ± {offset_error:.1f}"
+            self.lbl_offset.setText(f"{offset:.1f}{error} arcsec")
 
-        # Extract features
-        shift_sig = candidate.raw_data.get("centroid_shift_sigma", None)
-        shift_arc = candidate.raw_data.get("centroid_shift_arcsec", None)
-        if shift_sig is not None and not np.isnan(float(shift_sig)):
-            if shift_arc is not None and not np.isnan(float(shift_arc)):
-                self.lbl_shift.setText(f"{float(shift_sig):.1f} σ ({float(shift_arc):.1f}\")")
-            else:
-                self.lbl_shift.setText(f"{float(shift_sig):.2f} σ")
+        shift_sigma = _finite(raw.get("centroid_shift_sigma"))
+        shift_arcsec = _finite(raw.get("centroid_shift_arcsec"))
+        if shift_sigma is None:
+            self.lbl_shift.setText("—")
         else:
-            self.lbl_shift.setText("--")
+            size = "" if shift_arcsec is None else f" ({shift_arcsec:.1f} arcsec)"
+            self.lbl_shift.setText(f"{shift_sigma:.1f} σ{size}")
 
-        crowdsap = candidate.raw_data.get("crowdsap_value", None)
-        if crowdsap is not None and not np.isnan(float(crowdsap)):
-            self.lbl_crowdsap.setText(f"{float(crowdsap):.3f}")
-        else:
-            self.lbl_crowdsap.setText("--")
+        crowdsap = _finite(raw.get("crowdsap_value"))
+        self.lbl_crowdsap.setText(missing("crowdsap") if crowdsap is None else f"{crowdsap:.3f}")
+        ratio = _finite(raw.get("sap_to_pdcsap_depth_ratio"))
+        self.lbl_ratio.setText(
+            missing("sap_to_pdcsap_depth_ratio") if ratio is None else f"{ratio:.2f}")
 
-        ratio = candidate.raw_data.get("sap_to_pdcsap_depth_ratio", None)
-        if ratio is not None and not np.isnan(float(ratio)):
-            self.lbl_ratio.setText(f"{float(ratio):.2f}")
-        else:
-            self.lbl_ratio.setText("--")
-
-        dil_str = (
-            f"{candidate.dilution_corrected_depth_ppm:.1f}"
-            if candidate.dilution_corrected_depth_ppm is not None
-            else "--"
-        )
-        self.lbl_depths.setText(f"{candidate.depth_ppm:.1f} / {dil_str} ppm")
-
-        p_int = candidate.parameter_intervals.get("period_days", {})
-        d_int = candidate.parameter_intervals.get("depth_ppm", {})
-        self.lbl_period_ci.setText(self._format_ci(p_int, ".4f"))
-        self.lbl_depth_ci.setText(self._format_ci(d_int, ".1f"))
+        undiluted = candidate.dilution_corrected_depth_ppm
+        self.lbl_depths.setText(
+            f"{candidate.depth_ppm:.1f} / " + ("—" if undiluted is None else f"{undiluted:.1f}"))
+        self.lbl_period_ci.setText(f"{candidate.period_days:.5f}\n" +
+            self._format_ci(candidate.parameter_intervals.get("period_days", {}), ".5f"))
+        self.lbl_depth_ci.setText(f"{candidate.depth_ppm:.0f}\n" +
+            self._format_ci(candidate.parameter_intervals.get("depth_ppm", {}), ".0f"))
 
         # Display TPF stamps if present in candidate or bundle
         stamp = candidate.tpf_stamp if candidate.tpf_stamp is not None else bundle.tpf_stamp
@@ -250,15 +262,14 @@ class VettingCard(QFrame):
 
     def clear(self) -> None:
         """Reset vetting card to blank state."""
-        self.lbl_badge.setText("NOT ASSESSED")
-        self.lbl_badge.setStyleSheet("background-color: #404040; color: white; padding: 4px 8px;")
-        self.lbl_shift.setText("-- σ")
-        self.lbl_crowdsap.setText("--")
-        self.lbl_ratio.setText("--")
-        self.lbl_depths.setText("-- / -- ppm")
-        self.lbl_period_ci.setText("--")
-        self.lbl_depth_ci.setText("--")
-        self.lbl_exposure.setText("not recorded")
+        self.lbl_badge.setText("Not assessed")
+        theme.set_property(self.lbl_badge, "tone", "neutral")
+        for value in (
+            self.lbl_period_ci, self.lbl_depth_ci, self.lbl_depths, self.lbl_exposure,
+            self.lbl_odd_even, self.lbl_secondary, self.lbl_density, self.lbl_radius, self.lbl_offset, self.lbl_shift,
+            self.lbl_crowdsap, self.lbl_ratio,
+        ):
+            value.setText("—")
         self.tpf_glw.setVisible(False)
         self.img_tpf.clear()
         self.img_diff.clear()

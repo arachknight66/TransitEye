@@ -688,6 +688,12 @@ and source-assessment claims. The locked test set remains unopened.
     export a complete result without the UI freezing.
   - Verify: Headless UI suite, packaged-app smoke test, accessibility review, and export round trips.
 
+- [ ] **4.6 Redesign the desktop layout (requested 2026-12-25)**
+  - Build: one theme module; a menu bar and target header in place of the toolbar; an evidence-ordered
+    Target tab; display of the eclipse, density, centroid and exposure values already in the bundle.
+  - Acceptance: no backend, schema, criterion or default changes; every earlier workflow still works.
+  - Verify: headless UI suite, architecture test, and the manual Linux smoke test on a real display.
+
 **Phase gate:** The sector benchmark passes, the packaged Linux desktop completes the full workflow,
 and desktop results match the backend CLI.
 

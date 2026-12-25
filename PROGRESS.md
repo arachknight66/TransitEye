@@ -1627,3 +1627,19 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   detrending, period search, exposure and noise model match the code; `run-locked-evaluation` is marked
   as disabled; the clone address and desktop install command work; `report.json` has a schema.
 - No code, criterion, label, split or result changed.
+
+### Desktop redesign (2026-12-25, PLAN 4.6)
+
+- The Target tab now reads in the order of the argument: light curve, signals found, then the selected
+  signal's fold, period search and checks. A menu bar replaces the eleven-button toolbar, and a start
+  page replaces empty plots. Colours, type and plot styling live in `theme.py`; IBM Plex Sans is bundled.
+- The window now shows measurements that were already in the bundle but not displayed: odd/even
+  difference, deepest secondary dip, transit density, companion radius, centroid source offset, and the
+  recorded reason for each missing value. Flags are worded in `flag_notes.py`. No verdict is derived.
+- Display errors corrected: the fit exposure came from the assumed setting instead of
+  `fit_exposure_days` and `fit_exposure_source`; light-curve lines were drawn across observation gaps;
+  the previous star's result stayed on screen after another light curve was opened; the batch file
+  picker could not choose a folder.
+- No backend code, schema, criterion or default changed. Checked with the headless desktop and
+  architecture tests, a wheel build, and a full analysis of a simulated light curve through the window.
+  **The manual smoke test on a real display is still open, so PLAN 4.6 is not marked complete.**
