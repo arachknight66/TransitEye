@@ -20,9 +20,10 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
+from scipy.stats import norm
 
 from transiteye.characterization.mcmc import McmcSettings, sample_transit
-from transiteye.evaluation.completeness import Z_95, wilson_interval
+from transiteye.evaluation.completeness import wilson_interval
 from transiteye.evaluation.physical_injection import (
     Host,
     PlanetInjection,
@@ -33,6 +34,7 @@ from transiteye.evaluation.physical_injection import (
 SUN = Host(1.0, stellar_density_gcc(1.0, mass_msun=1.0), (0.38, 0.21))
 NOISE = 5e-4
 EXPOSURE = 2.0 / 1440.0
+GATED = ("period", "t0", "k", "b", "rho_star")  # PLAN, Phase 4 (a)
 NAMES = ("period", "t0", "k", "b", "duration_hours", "rho_star")
 
 
@@ -104,7 +106,11 @@ def main() -> None:
     parser.add_argument("--red-shape", choices=("exponential", "smooth"), default="exponential")
     parser.add_argument("--no-correction", action="store_true",
                         help="sample with the uncorrected white-noise likelihood")
+    parser.add_argument("--checks", type=int, default=1,
+                        help="number of simultaneous checks in the pass rule; the Wilson intervals "
+                             "then have a joint error rate of 5%% (Bonferroni)")
     args = parser.parse_args()
+    z = float(norm.isf(0.025 / args.checks))
     done = set()
     if args.out.exists():
         done = {json.loads(line)["index"] for line in args.out.read_text().splitlines() if line}
@@ -126,7 +132,11 @@ def main() -> None:
             for level in ("68", "95"):
                 k = sum(r[kind][name][level] for r in rows_k)
                 report[f"{kind}.{name}_{level}"] = {"coverage": k / n if n else None,
-                                                    "wilson95": wilson_interval(k, n, Z_95)}
+                                                    "wilson": wilson_interval(k, n, z)}
+    failed = [f"{name}_{level}" for name in GATED for level, target in (("68", 0.68), ("95", 0.95))
+              if not (report[f"inside_hpd.{name}_{level}"]["wilson"][0] <= target
+                      <= report[f"inside_hpd.{name}_{level}"]["wilson"][1])]
+    report |= {"wilson_z": z, "failed_checks": failed, "passes": not failed}
     print(json.dumps(report, indent=1))
 
 
