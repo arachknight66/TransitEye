@@ -173,6 +173,16 @@ Goal: posteriors for each candidate, with a convergence check that cannot be ski
     comparison is not run and (b) stays recorded as failed.
   - Then the comparison on 60 *other* planets (the first 60 excluded, seed 20261224), with the same
     selection rule, pull definition and limit. If it fails, (b) is recorded as not met.
+  - Outcome 2026-12-24: the coverage rule failed, 17 of 20 checks (PROGRESS).
+  - Coverage retest, approved by the user and fixed 2026-12-25 before any of its trials exist. The
+    first rule made no allowance for 20 checks at once: a calibrated method would fail it about 64%
+    of the time if the checks were independent. The same 20 checks are repeated with intervals of
+    joint error rate 5% (Bonferroni, z = 3.02) on new simulated planets: trials 1000-1299 with
+    exponential noise at 0.4 of the white amplitude, trials 2000-2299 with white noise
+    (`scripts/mcmc_coverage.py --checks 20`). The method is unchanged. With 300 trials a pass means
+    that coverage is within about 0.08 of 0.68 and 0.04 of 0.95, not that it is exact. It is run
+    once and its result stands. If it passes, the comparison on 60 other planets follows as fixed
+    above. The first failure is quoted with it in either case.
 - Verification: simulation-based coverage test (small version in CI); known-planet comparison
   table in PROGRESS.
 
