@@ -6,6 +6,7 @@ import numpy as np
 import pyqtgraph as pg
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
+from transiteye_desktop import theme
 from transiteye_desktop.bundle_loader import LoadedCandidate
 from transiteye_desktop.widgets.safe_graphics import SafeInfiniteLine
 
@@ -15,55 +16,53 @@ class FoldedTransitWidget(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        theme.set_surface(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(theme.plot_heading(
+            "Folded signal", ("measured flux", theme.STARLIGHT), ("trapezoid fit", theme.MODEL),
+            ("physical fit", theme.VARIABILITY),
+        ))
 
-        self.glw = pg.GraphicsLayoutWidget()
+        self.glw = theme.new_canvas()
         layout.addWidget(self.glw)
 
-        # Subplot 1: Phase-folded Transit & Model
-        self.p_fold = self.glw.addPlot(row=0, col=0, title="Phase-Folded Transit Profile")
-        self.p_fold.showGrid(x=True, y=True, alpha=0.3)
-        self.p_fold.setLabel("left", "Relative Flux")
-        self.p_fold.setLabel("bottom", "Time from Mid-Transit (hours)")
+        self.p_fold = self.glw.addPlot(row=0, col=0)
+        theme.style_plot(self.p_fold, "Relative flux", None)
+        self.p_fold.getAxis("bottom").setStyle(showValues=False)
 
-        # Subplot 2: Residuals
-        self.glw.nextRow()
-        self.p_res = self.glw.addPlot(row=1, col=0, title="Transit Fit Residuals (O - C)")
-        self.p_res.showGrid(x=True, y=True, alpha=0.3)
-        self.p_res.setLabel("left", "Residual")
-        self.p_res.setLabel("bottom", "Time from Mid-Transit (hours)")
+        self.p_res = self.glw.addPlot(row=1, col=0)
+        theme.style_plot(self.p_res, "Residual", "Time from mid-transit (hours)")
+        theme.share_x_range(self.p_fold, self.p_res)
+        self.glw.ci.layout.setRowStretchFactor(0, 4)
+        self.glw.ci.layout.setRowStretchFactor(1, 1)
 
-        self.p_res.setXLink(self.p_fold)
+        # The star's light is a filled body, so the signal reads as light that goes missing.
+        self.light_body = pg.PlotCurveItem(
+            pen=pg.mkPen(None), brush=theme.LIGHT_BODY, fillLevel=0.0)
+        self.light_body.setZValue(-10)
+        self.p_fold.addItem(self.light_body, ignoreBounds=True)
 
-        # Plot items
         self.scatter_raw = pg.ScatterPlotItem(
-            size=4, pen=None, brush=pg.mkBrush(140, 180, 240, 90)
-        )
+            size=3, pen=None, brush=theme.rgba(theme.STARLIGHT, 85))
         self.scatter_binned = pg.ScatterPlotItem(
-            size=7, pen=pg.mkPen(255, 255, 255, 180), brush=pg.mkBrush(20, 100, 220, 220)
-        )
-        self.model_curve = self.p_fold.plot(
-            pen=pg.mkPen(color=(255, 60, 60), width=2.5), name="Trapezoid Fit"
-        )
-        self.batman_curve = self.p_fold.plot(
-            pen=pg.mkPen(color=(255, 200, 60), width=2.0, style=pg.QtCore.Qt.PenStyle.DashLine),
-            name="Batman Fit",
-        )
-
+            size=8, pen=pg.mkPen(theme.PANEL, width=1.5), brush=theme.STARLIGHT)
         self.p_fold.addItem(self.scatter_raw)
+        self.model_curve = self.p_fold.plot(pen=pg.mkPen(theme.MODEL, width=2.5))
+        self.batman_curve = self.p_fold.plot(
+            pen=pg.mkPen(theme.VARIABILITY, width=2.5, style=pg.QtCore.Qt.PenStyle.DashLine))
         self.p_fold.addItem(self.scatter_binned)
 
         self.res_scatter = pg.ScatterPlotItem(
-            size=4, pen=None, brush=pg.mkBrush(160, 160, 160, 90)
-        )
-        self.res_zero = SafeInfiniteLine(
-            pos=0.0,
-            angle=0,
-            pen=pg.mkPen(color=(120, 120, 120), style=pg.QtCore.Qt.PenStyle.DashLine),
-        )
+            size=3, pen=None, brush=theme.rgba(theme.STARLIGHT, 85))
+        self.res_zero = SafeInfiniteLine(pos=0.0, angle=0, pen=pg.mkPen(theme.MODEL, width=1.5))
         self.p_res.addItem(self.res_scatter)
         self.p_res.addItem(self.res_zero)
+        self.lbl_residuals = theme.label("", "muted")
+        self.lbl_residuals.setContentsMargins(12, 0, 12, 8)
+        self.lbl_residuals.setVisible(False)
+        layout.addWidget(self.lbl_residuals)
 
     def set_candidate(
         self,
@@ -116,8 +115,19 @@ class FoldedTransitWidget(QWidget):
 
         if valid_centers:
             self.scatter_binned.setData(np.asarray(valid_centers), np.asarray(bin_means))
+            low, high = np.percentile(w_flux, [0.2, 99.8])
+            low = min(float(low), min(bin_means))
+            margin = 0.08 * max(float(high) - low, 1e-6)
+            floor = low - margin
+            self.light_body.setData(
+                np.array([-window_h, *valid_centers, window_h]),
+                np.array([bin_means[0], *bin_means, bin_means[-1]]),
+                fillLevel=floor,
+            )
+            self.p_fold.setYRange(floor, float(high) + margin, padding=0)
         else:
             self.scatter_binned.clear()
+            self.light_body.clear()
 
         # Render backend-fitted trapezoid and optional batman curves
         trap_arr = candidate.trapezoid_model_curve
@@ -140,13 +150,12 @@ class FoldedTransitWidget(QWidget):
 
         if primary_model_at_data is None:
             self.res_scatter.clear()
-            self.p_res.setTitle("Fit residuals unavailable")
+            self._show_residual_note("No fit is available for this fold, so there are no residuals.")
         else:
             self.res_scatter.setData(w_phase, w_flux - primary_model_at_data)
-            self.p_res.setTitle("Transit Fit Residuals (O - C)")
+            self._show_residual_note("")
 
-        self.p_fold.setXRange(-window_h, window_h, padding=0.05)
-        self.p_res.setXRange(-window_h, window_h, padding=0.05)
+        self.p_fold.setXRange(-window_h, window_h, padding=0.0)
 
     def clear(self) -> None:
         """Clear all phase-folded plots."""
@@ -154,5 +163,10 @@ class FoldedTransitWidget(QWidget):
         self.scatter_binned.clear()
         self.model_curve.clear()
         self.batman_curve.clear()
+        self.light_body.clear()
         self.res_scatter.clear()
-        self.p_res.setTitle("Fit residuals unavailable")
+        self._show_residual_note("")
+
+    def _show_residual_note(self, text: str) -> None:
+        self.lbl_residuals.setText(text)
+        self.lbl_residuals.setVisible(bool(text))

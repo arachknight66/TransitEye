@@ -31,3 +31,4 @@
 | `cupy-cuda13x` | MIT | Optional CUDA GPU acceleration for detrending and periodograms |
 | `pyqtgraph` | MIT | Fast interactive scientific plotting widgets |
 | `PyQt6` | GPL-3.0-only | Desktop GUI framework (`desktop/` package only) |
+| IBM Plex Sans | OFL-1.1 | Desktop typeface, bundled unmodified in `desktop/transiteye_desktop/fonts/` with its license |

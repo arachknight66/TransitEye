@@ -491,6 +491,11 @@ The application launches analysis in a supervised backend `QProcess` streaming n
 workspace. The UI remains responsive and does not duplicate scientific algorithms. CLI and desktop runs
 with the same inputs and configuration must produce equivalent result bundles.
 
+Layout (redesigned 2026-12-25): the Target tab follows the order of the argument, from the data, to the
+signals found, to one signal's shape, period and checks. Warnings and vetting measurements recorded in
+the bundle are shown in plain words beside the plots. The desktop translates and displays them; it never
+derives a verdict. The full `detect` report (completeness, posteriors, vetting status) is not shown yet.
+
 ## Quality goals
 
 - Optimize macro-F1 while reporting per-class behavior and transit recall.

@@ -9,6 +9,7 @@ import pyqtgraph as pg
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
+from transiteye_desktop import theme
 from transiteye_desktop.bundle_loader import LoadedBundle
 from transiteye_desktop.widgets.safe_graphics import SafeInfiniteLine
 
@@ -20,58 +21,47 @@ class PeriodogramWidget(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        theme.set_surface(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        heading = theme.plot_heading(
+            "Period search", ("selected period", theme.MODEL), ("half and double", theme.VARIABILITY),
+        )
+        heading.setToolTip("Click a period to preview the folded light curve. No new fit is made.")
+        layout.addWidget(heading)
 
-        self.glw = pg.GraphicsLayoutWidget()
+        self.glw = theme.new_canvas()
         layout.addWidget(self.glw)
 
-        # Row 0: BLS Periodogram
+        # Box Least-Squares: repeating dips
         self.p_bls = self.glw.addPlot(
-            row=0, col=0, title="Box Least-Squares (BLS) Search Periodogram"
-        )
-        self.p_bls.showGrid(x=True, y=True, alpha=0.3)
-        self.p_bls.setLabel("left", "BLS Power")
-        self.p_bls.setLabel("bottom", "Period (days)")
+            row=0, col=0, axisItems={"bottom": theme.PeriodAxis("bottom")})
+        theme.style_plot(self.p_bls, "Dips (BLS)", None)
         self.p_bls.setLogMode(x=True, y=False)
 
-        self.power_curve = self.p_bls.plot(pen=pg.mkPen(color=(100, 200, 255), width=1.5))
-        self.peak_line = SafeInfiniteLine(
-            pos=0,
-            angle=90,
-            pen=pg.mkPen(color=(255, 60, 60), width=2, style=pg.QtCore.Qt.PenStyle.DashLine),
-        )
-        self.subharmonic_line = SafeInfiniteLine(
-            pos=0,
-            angle=90,
-            pen=pg.mkPen(color=(255, 180, 60), width=1.5, style=pg.QtCore.Qt.PenStyle.DotLine),
-        )
-        self.harmonic_line = SafeInfiniteLine(
-            pos=0,
-            angle=90,
-            pen=pg.mkPen(color=(255, 180, 60), width=1.5, style=pg.QtCore.Qt.PenStyle.DotLine),
-        )
+        solid, dotted = pg.QtCore.Qt.PenStyle.SolidLine, pg.QtCore.Qt.PenStyle.DashLine
 
-        self.p_bls.addItem(self.peak_line, ignoreBounds=True)
-        self.p_bls.addItem(self.subharmonic_line, ignoreBounds=True)
-        self.p_bls.addItem(self.harmonic_line, ignoreBounds=True)
+        def marker(color: str, width: float, style: pg.QtCore.Qt.PenStyle) -> SafeInfiniteLine:
+            line = SafeInfiniteLine(pos=0, angle=90, pen=pg.mkPen(color, width=width, style=style))
+            line.setZValue(-5)
+            return line
 
-        # Row 1: Lomb-Scargle Variability Periodogram
-        self.glw.nextRow()
+        self.power_curve = self.p_bls.plot(pen=pg.mkPen(theme.STARLIGHT, width=1.5))
+        self.peak_line = marker(theme.MODEL, 2.5, solid)
+        self.subharmonic_line = marker(theme.VARIABILITY, 1.5, dotted)
+        self.harmonic_line = marker(theme.VARIABILITY, 1.5, dotted)
+        for line in (self.peak_line, self.subharmonic_line, self.harmonic_line):
+            self.p_bls.addItem(line, ignoreBounds=True)
+
+        # Lomb-Scargle: smooth stellar variability
         self.p_ls = self.glw.addPlot(
-            row=1, col=0, title="Lomb-Scargle Stellar Variability Periodogram"
-        )
-        self.p_ls.showGrid(x=True, y=True, alpha=0.3)
-        self.p_ls.setLabel("left", "LS Power")
-        self.p_ls.setLabel("bottom", "Period (days)")
+            row=1, col=0, axisItems={"bottom": theme.PeriodAxis("bottom")})
+        theme.style_plot(self.p_ls, "Waves (LS)", "Period (days)")
         self.p_ls.setLogMode(x=True, y=False)
 
-        self.ls_curve = self.p_ls.plot(pen=pg.mkPen(color=(120, 230, 140), width=1.5))
-        self.ls_peak_line = SafeInfiniteLine(
-            pos=0,
-            angle=90,
-            pen=pg.mkPen(color=(80, 255, 120), width=1.5, style=pg.QtCore.Qt.PenStyle.DashLine),
-        )
+        self.ls_curve = self.p_ls.plot(pen=pg.mkPen(theme.STARLIGHT, width=1.5))
+        self.ls_peak_line = marker(theme.MUTED, 1.5, dotted)
         self.p_ls.addItem(self.ls_peak_line, ignoreBounds=True)
 
         self._hide_marker_lines()

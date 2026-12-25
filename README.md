@@ -271,7 +271,11 @@ Launch the interactive desktop application:
 uv run --no-sync transiteye-desktop
 ```
 
-The desktop's **Graph Guide** explains the light curves, periodograms, folded profile and
+![The desktop's Target tab, showing a simulated star](docs/images/desktop-target-tab.png)
+
+The **Target** tab shows the light curve, the signals found, and for the selected signal its folded
+shape, the period search, the recorded warnings and the vetting checks. The **Batch** tab runs many
+light curves. **Help > Graph guide** (`F1`) explains the light curves, periodograms, folded profile and
 residuals, including the difference between previewing a period and fitting a candidate.
 
 For a sample walkthrough, press `Ctrl+Shift+D` in the desktop or start it with

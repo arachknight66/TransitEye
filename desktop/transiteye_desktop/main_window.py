@@ -5,11 +5,21 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtCore import QPointF, QSize, Qt
+from PyQt6.QtGui import (
+    QAction,
+    QColor,
+    QGuiApplication,
+    QKeySequence,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+)
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -19,17 +29,22 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QSplitter,
+    QStackedWidget,
     QTabWidget,
     QTextBrowser,
-    QToolBar,
     QVBoxLayout,
     QWidget,
 )
 
+from transiteye.domain.flag_notes import describe_flags
+from transiteye_desktop import theme
 from transiteye_desktop.bridge import BackendProcessBridge
 from transiteye_desktop.bundle_loader import LoadedBundle, load_result_bundle
 from transiteye_desktop.sample import resolve_sample
@@ -50,199 +65,357 @@ HISTORICAL_MODEL_SHA256 = {
 }
 
 
+QWIDGETSIZE_MAX = 16777215
+"""Qt's own value for no maximum size, which PyQt6 does not export."""
+
+START_TEXT = (
+    "TransitEye searches one star's brightness for repeating dips, fits each one, and shows the "
+    "checks that separate a possible planet from an eclipsing star or a noisy measurement. "
+    "A signal it finds is something to investigate, not a confirmed planet."
+)
+
+
+class StartPage(QWidget):
+    """Empty state with a drawing of starlight that dims, in the style of the folded signal."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        theme.set_surface(self)
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        super().paintEvent(event)
+        width, height = self.width(), self.height()
+        level, depth = 0.62 * height, 0.17 * height
+        centre, half, ingress = 0.66 * width, 0.13 * width, 0.022 * width
+        outline = QPainterPath(QPointF(0, height))
+        outline.lineTo(0, level)
+        outline.lineTo(centre - half, level)
+        outline.lineTo(centre - half + ingress, level + 0.86 * depth)
+        # The floor is rounded because a star's disc is brighter at its centre.
+        outline.quadTo(centre, level + 1.14 * depth, centre + half - ingress, level + 0.86 * depth)
+        outline.lineTo(centre + half, level)
+        outline.lineTo(width, level)
+        outline.lineTo(width, height)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        light = QLinearGradient(0, level, 0, height)
+        light.setColorAt(0.0, QColor(theme.LIGHT_BODY))
+        light.setColorAt(1.0, QColor(theme.PANEL))
+        painter.fillPath(outline, light)
+        painter.end()
+
+
 class TransitEyeMainWindow(QMainWindow):
     """Scientific desktop analysis interface for TransitEye."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("TransitEye — TESS Light Curve Analysis & Vetting")
-        self.resize(1400, 900)
+        self.setWindowTitle("TransitEye")
+        # The screen's free area can be smaller than the preferred size on a scaled laptop display.
+        screen = QGuiApplication.primaryScreen()
+        size = QSize(1400, 900)
+        self.resize(size.boundedTo(screen.availableSize() * 0.95) if screen else size)
 
         self._bridge = BackendProcessBridge(self)
         self._current_bundle: LoadedBundle | None = None
         self._current_fits: Path | None = None
         self._current_tpf: Path | None = None
         self._selected_candidate_index: int = 0
+        self._is_running = False
+        self._signals_shown = True
 
         self._init_ui()
-        self._init_shortcuts()
+        self._show_input()
         self._connect_signals()
 
     def _init_ui(self) -> None:
-        # Central Tabs
+        self._init_actions()
         self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.tabs.tabBar().setDrawBase(False)
         self.setCentralWidget(self.tabs)
 
-        # Tab 1: Single Target Inspector
-        tab_inspector = QWidget()
-        insp_layout = QHBoxLayout(tab_inspector)
-        insp_layout.setContentsMargins(4, 4, 4, 4)
+        target = QWidget()
+        layout = QVBoxLayout(target)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self._build_header())
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self._build_start_page())
+        self.pages.addWidget(self._build_result_page())
+        layout.addWidget(self.pages, stretch=1)
+        self.tabs.addTab(target, "Target")
 
-        splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.batch_panel = BatchPanel()
+        self.tabs.addTab(self.batch_panel, "Batch")
 
-        # Left pane: Controls & Summary Cards
-        left_widget = QWidget()
-        left_layout = QVBoxLayout(left_widget)
-        left_layout.setContentsMargins(0, 0, 0, 0)
+        self.status_bar = self.statusBar()
+        self.lbl_status = QLabel("Ready")
+        self.prog_bar = QProgressBar()
+        self.prog_bar.setRange(0, 100)
+        self.prog_bar.setFixedSize(220, 8)
+        self.prog_bar.setTextVisible(False)
+        self.prog_bar.setVisible(False)
+        self.lbl_sample = QLabel("Sample: real TESS data")
+        self.lbl_sample.setVisible(False)
+        self.status_bar.addWidget(self.lbl_status, stretch=1)
+        self.status_bar.addPermanentWidget(self.lbl_sample)
+        self.status_bar.addPermanentWidget(self.prog_bar)
 
-        self.candidate_table = CandidateTableWidget()
-        self.classification_card = ClassificationCard()
-        self.vetting_card = VettingCard()
+    def _init_actions(self) -> None:
+        """Create the menu bar, which holds every action and its shortcut."""
 
-        search_options = QHBoxLayout()
-        search_options.addWidget(QLabel("Search periods (days):"))
+        def add(menu: QMenu, text: str, slot: Callable[[], None], shortcut: str = "") -> QAction:
+            action = QAction(text, self)
+            if shortcut:
+                action.setShortcut(QKeySequence(shortcut))
+            action.triggered.connect(lambda _checked=False: slot())
+            menu.addAction(action)
+            return action
+
+        menu_bar = self.menuBar()
+        # A window-local menu bar behaves the same on every Linux desktop.
+        menu_bar.setNativeMenuBar(False)
+        file_menu = menu_bar.addMenu("&File")
+        self.action_open_fits = add(file_menu, "Open light curve…", self._on_open_fits, "Ctrl+O")
+        self.action_open_tpf = add(file_menu, "Add target pixel file…", self._on_open_tpf)
+        self.action_load_bundle = add(file_menu, "Open saved result…", self._on_load_bundle_dialog)
+        file_menu.addSeparator()
+        self.action_open_session = add(file_menu, "Open session…", self._on_open_session_dialog)
+        self.action_save_session = add(file_menu, "Save session…", self._on_save_session_dialog, "Ctrl+S")
+        file_menu.addSeparator()
+        self.action_export_sheet = add(
+            file_menu, "Export vetting sheet…", self._on_export_vetting_sheet_dialog, "Ctrl+E")
+        self.action_export_bundle = add(file_menu, "Export result files…", self._on_export_bundle)
+        file_menu.addSeparator()
+        self.action_quit = add(file_menu, "Quit", self.close, "Ctrl+Q")
+
+        analysis_menu = menu_bar.addMenu("&Analysis")
+        self.action_analyze = add(analysis_menu, "Analyze", self._on_analyze_clicked, "Ctrl+R")
+        self.action_cancel = add(analysis_menu, "Cancel analysis", self._bridge.cancel)
+        self.action_cancel.setEnabled(False)
+        analysis_menu.addSeparator()
+        self.action_sample = add(analysis_menu, "Analyze the sample star", self.start_sample, "Ctrl+Shift+D")
+
+        help_menu = menu_bar.addMenu("&Help")
+        self.action_graph_guide = add(help_menu, "Graph guide", self._on_graph_guide, "F1")
+
+    def _build_header(self) -> QWidget:
+        """Name the target on the left; hold the search settings and Analyze on the right."""
+        header = QWidget()
+        layout = QHBoxLayout(header)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(8)
+
+        names = QVBoxLayout()
+        names.setSpacing(2)
+        self.lbl_target = theme.label("No light curve open", "title")
+        self.lbl_input = theme.label("", "muted")
+        # A long file name is cut off instead of pushing the search settings off the window.
+        self.lbl_input.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        names.addWidget(self.lbl_target)
+        names.addWidget(self.lbl_input)
+        layout.addLayout(names, stretch=1)
+
         self.spin_min_period = QDoubleSpinBox()
         self.spin_min_period.setRange(0.1, 500.0)
         self.spin_min_period.setDecimals(2)
         self.spin_min_period.setValue(0.3)
-        self.spin_min_period.setToolTip("Shortest trial period. This also affects the current transit-duration grid.")
-        search_options.addWidget(self.spin_min_period)
-        search_options.addWidget(QLabel("to"))
+        self.spin_min_period.setAccessibleName("Shortest period in days")
+        self.spin_min_period.setToolTip(
+            "Shortest trial period. This also affects the current transit-duration grid.")
         self.spin_max_period = QDoubleSpinBox()
         self.spin_max_period.setRange(0.0, 500.0)
         self.spin_max_period.setDecimals(2)
         self.spin_max_period.setSpecialValueText("Automatic")
-        self.spin_max_period.setToolTip("Automatic searches up to half the observation baseline. Longer periods may have too few events to identify aliases reliably.")
-        search_options.addWidget(self.spin_max_period)
-        left_layout.addLayout(search_options)
-
+        self.spin_max_period.setAccessibleName("Longest period in days")
+        self.spin_max_period.setToolTip(
+            "Automatic searches up to half the observation baseline. Longer periods may have too few "
+            "events to identify aliases reliably.")
+        self.combo_device = QComboBox()
+        self.combo_device.addItems(["auto", "cuda", "cpu"])
+        self.combo_device.setAccessibleName("Compute device")
         self.check_historical_model = QCheckBox("Use historical morphology model (experimental)")
         self.check_historical_model.setToolTip(
             "Opt in to the local historical four-class model. Its performance and calibration "
             "have not been validated on the current pipeline."
         )
-        left_layout.addWidget(self.check_historical_model)
 
-        self.lbl_search_summary = QLabel("Load and analyze a light curve to see the search range.")
-        self.lbl_search_summary.setWordWrap(True)
-        left_layout.addWidget(self.lbl_search_summary)
-        self.lbl_candidate_details = QLabel("")
-        self.lbl_candidate_details.setWordWrap(True)
-        left_layout.addWidget(self.lbl_candidate_details)
-        left_layout.addWidget(self.candidate_table, stretch=2)
-        left_layout.addWidget(self.classification_card, stretch=1)
-        left_layout.addWidget(self.vetting_card, stretch=1)
+        settings = QVBoxLayout()
+        settings.setSpacing(6)
+        search_row = QHBoxLayout()
+        search_row.setSpacing(8)
+        for widget in (
+            theme.label("Search periods", "muted"), self.spin_min_period, theme.label("to", "muted"),
+            self.spin_max_period, theme.label("days", "muted"),
+        ):
+            search_row.addWidget(widget)
+        search_row.addSpacing(10)
+        search_row.addWidget(theme.label("Device", "muted"))
+        search_row.addWidget(self.combo_device)
+        settings.addLayout(search_row)
+        settings.addWidget(self.check_historical_model)
+        layout.addLayout(settings)
+        layout.addSpacing(10)
 
-        splitter.addWidget(left_widget)
-
-        # Right pane: Scientific Visualizations
-        right_widget = QWidget()
-        right_layout = QVBoxLayout(right_widget)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-
-        self.lc_widget = LightCurvePlotWidget()
-        self.periodogram_widget = PeriodogramWidget()
-        self.folded_widget = FoldedTransitWidget()
-
-        # Splitter for plots
-        plot_splitter = QSplitter(Qt.Orientation.Vertical)
-        plot_splitter.addWidget(self.lc_widget)
-        plot_splitter.addWidget(self.periodogram_widget)
-        plot_splitter.addWidget(self.folded_widget)
-
-        right_layout.addWidget(plot_splitter)
-        splitter.addWidget(right_widget)
-
-        splitter.setSizes([480, 920])
-        insp_layout.addWidget(splitter)
-        self.tabs.addTab(tab_inspector, "Target Inspector")
-
-        # Tab 2: Sector Batch Runner
-        self.batch_panel = BatchPanel()
-        self.tabs.addTab(self.batch_panel, "Sector Batch Runner")
-
-        # Toolbar
-        toolbar = QToolBar("Main Controls")
-        self.addToolBar(toolbar)
-
-        self.btn_open_fits = QPushButton("Open FITS...")
-        self.btn_open_fits.clicked.connect(self._on_open_fits)
-        toolbar.addWidget(self.btn_open_fits)
-
-        self.btn_open_tpf = QPushButton("Companion TPF...")
-        self.btn_open_tpf.clicked.connect(self._on_open_tpf)
-        toolbar.addWidget(self.btn_open_tpf)
-
-        toolbar.addSeparator()
-
-        toolbar.addWidget(QLabel(" Device: "))
-        self.combo_device = QComboBox()
-        self.combo_device.addItems(["auto", "cuda", "cpu"])
-        toolbar.addWidget(self.combo_device)
-
-        toolbar.addSeparator()
-
-        self.btn_analyze = QPushButton("Analyze Target")
-        self.btn_analyze.setStyleSheet(
-            "background-color: #2E7D32; color: white; font-weight: bold; padding: 4px 10px;"
-        )
+        self.btn_analyze = QPushButton("Analyze")
+        self.btn_analyze.setProperty("role", "primary")
         self.btn_analyze.clicked.connect(self._on_analyze_clicked)
-        toolbar.addWidget(self.btn_analyze)
-
         self.btn_cancel = QPushButton("Cancel")
-        self.btn_cancel.setStyleSheet(
-            "background-color: #C62828; color: white; font-weight: bold; padding: 4px 10px;"
-        )
         self.btn_cancel.setEnabled(False)
+        self.btn_cancel.setVisible(False)
         self.btn_cancel.clicked.connect(self._bridge.cancel)
-        toolbar.addWidget(self.btn_cancel)
+        for button in (self.btn_analyze, self.btn_cancel):
+            button.setMinimumSize(104, 38)
+            layout.addWidget(button)
+        return header
 
-        toolbar.addSeparator()
+    def _build_start_page(self) -> QWidget:
+        """Offer the ways to begin while there is no result to show."""
+        page = StartPage()
+        column = QVBoxLayout(page)
+        column.setContentsMargins(48, 72, 48, 40)
+        column.setSpacing(10)
 
-        self.btn_load_bundle = QPushButton("Load Bundle...")
+        self.lbl_start_title = theme.label("Open a TESS light curve to look for transits", "title")
+        self.lbl_start_text = theme.label(START_TEXT, "muted", wrap=True)
+        self.lbl_start_text.setFixedWidth(560)
+        column.addWidget(self.lbl_start_title)
+        column.addWidget(self.lbl_start_text)
+        column.addSpacing(10)
+        self.start_buttons = QWidget()
+        buttons = QHBoxLayout(self.start_buttons)
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.setSpacing(8)
+        self.btn_open_fits = QPushButton("Open light curve…")
+        self.btn_open_fits.setProperty("role", "primary")
+        self.btn_open_fits.clicked.connect(self._on_open_fits)
+        self.btn_load_bundle = QPushButton("Open saved result…")
         self.btn_load_bundle.clicked.connect(self._on_load_bundle_dialog)
-        toolbar.addWidget(self.btn_load_bundle)
+        self.btn_sample = QPushButton("Analyze the sample star")
+        self.btn_sample.clicked.connect(lambda: self.start_sample())
+        for button in (self.btn_open_fits, self.btn_load_bundle, self.btn_sample):
+            buttons.addWidget(button)
+        buttons.addStretch()
+        column.addWidget(self.start_buttons)
+        column.addStretch()
+        return page
 
-        self.btn_save_session = QPushButton("Save Session...")
-        self.btn_save_session.clicked.connect(self._on_save_session_dialog)
-        toolbar.addWidget(self.btn_save_session)
+    def _build_result_page(self) -> QWidget:
+        """Lay the evidence out in reading order: the data, the signals, then one signal closely."""
+        self.lc_widget = LightCurvePlotWidget()
+        self.candidate_table = CandidateTableWidget()
+        self.folded_widget = FoldedTransitWidget()
+        self.periodogram_widget = PeriodogramWidget()
+        self.vetting_card = VettingCard()
+        self.classification_card = ClassificationCard()
 
-        self.btn_open_session = QPushButton("Open Session...")
-        self.btn_open_session.clicked.connect(self._on_open_session_dialog)
-        toolbar.addWidget(self.btn_open_session)
+        self.signals_panel = signals = QWidget()
+        theme.set_surface(signals)
+        signals_layout = QVBoxLayout(signals)
+        signals_layout.setContentsMargins(0, 8, 0, 0)
+        signals_layout.setSpacing(4)
+        self.lbl_search_summary = theme.label("", "muted", wrap=True)
+        heading = QHBoxLayout()
+        heading.setContentsMargins(12, 0, 12, 0)
+        heading.setSpacing(16)
+        heading.addWidget(theme.label("Signals found", "heading"))
+        heading.addWidget(self.lbl_search_summary, stretch=1)
+        signals_layout.addLayout(heading)
+        signals_layout.addWidget(self.candidate_table, stretch=1)
+        signals_layout.addStretch(0)
 
-        self.btn_export_fig = QPushButton("Export Vetting Sheet...")
-        self.btn_export_fig.clicked.connect(self._on_export_vetting_sheet_dialog)
-        toolbar.addWidget(self.btn_export_fig)
+        evidence_body = QWidget()
+        evidence_body.setObjectName("scrollBody")
+        evidence = QVBoxLayout(evidence_body)
+        evidence.setContentsMargins(14, 10, 14, 14)
+        evidence.setSpacing(16)
+        cautions = QVBoxLayout()
+        cautions.setSpacing(6)
+        cautions.addWidget(theme.label("Before you trust this signal", "heading"))
+        self.lbl_candidate_details = theme.label("", wrap=True)
+        cautions.addWidget(self.lbl_candidate_details)
+        evidence.addLayout(cautions)
+        evidence.addWidget(self.vetting_card)
+        evidence.addWidget(self.classification_card)
+        evidence.addStretch()
+        self.evidence_scroll = scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(evidence_body)
 
-        self.btn_export = QPushButton("Export Bundle...")
-        self.btn_export.clicked.connect(self._on_export_bundle)
-        toolbar.addWidget(self.btn_export)
+        closer = QSplitter(Qt.Orientation.Horizontal)
+        for widget, minimum in ((self.folded_widget, 340), (self.periodogram_widget, 300), (scroll, 340)):
+            widget.setMinimumWidth(minimum)
+            closer.addWidget(widget)
+        closer.setSizes([560, 440, 400])
 
-        self.btn_graph_guide = QPushButton("Graph Guide")
-        self.btn_graph_guide.clicked.connect(self._on_graph_guide)
-        toolbar.addWidget(self.btn_graph_guide)
+        self.result_splitter = page = QSplitter(Qt.Orientation.Vertical)
+        for widget, minimum in ((self.lc_widget, 160), (signals, 136), (closer, 230)):
+            widget.setMinimumHeight(minimum)
+            page.addWidget(widget)
+        page.setSizes([240, 172, 410])
+        page.setStretchFactor(0, 2)
+        page.setStretchFactor(1, 0)
+        page.setStretchFactor(2, 3)
+        for splitter in (page, closer):
+            splitter.setHandleWidth(6)
+            splitter.setChildrenCollapsible(False)
+        return page
 
-        # Status Bar
-        self.status_bar = self.statusBar()
-        self.lbl_status = QLabel("Ready")
-        self.prog_bar = QProgressBar()
-        self.prog_bar.setRange(0, 100)
-        self.prog_bar.setValue(0)
-        self.prog_bar.setFixedWidth(200)
-        self.prog_bar.setVisible(False)
+    def select_input(self, fits_path: Path, tpf_path: Path | None = None) -> None:
+        """Make a light curve the next input without starting an analysis."""
+        self._current_fits = Path(fits_path)
+        self._current_tpf = tpf_path
+        self._show_input()
+        self.lbl_status.setText(f"Selected: {self._current_fits.name}")
 
-        self.status_bar.addWidget(self.lbl_status, stretch=1)
-        self.lbl_sample = QLabel("Sample: real TESS data")
-        self.lbl_sample.setVisible(False)
-        self.status_bar.addPermanentWidget(self.lbl_sample)
-        self.status_bar.addPermanentWidget(self.prog_bar)
+    def _show_input(self) -> None:
+        """Keep the header and start page in step with the chosen input and shown result."""
+        bundle = self._current_bundle
+        parts = []
+        if self._current_fits:
+            parts.append(f"Input: {self._current_fits.name}")
+        if self._current_tpf:
+            parts.append(f"with pixel file {self._current_tpf.name}")
+        if bundle:
+            sector = (bundle.metadata.get("provenance") or {}).get("sector")
+            self.lbl_target.setText(
+                f"TIC {bundle.target_id}" + (f", sector {sector}" if sector is not None else ""))
+            if not parts:
+                parts.append(f"Saved result: {bundle.bundle_path.name}")
+        elif self._current_fits and self._is_running and not self._bridge.batch_job_id:
+            self.lbl_target.setText("Analyzing")
+            self.lbl_start_title.setText("Searching for transits")
+            self.lbl_start_text.setText(
+                f"{self._current_fits.name}\n\nThe result opens here when the analysis finishes. "
+                "The current step is shown at the bottom of the window.")
+        elif self._current_fits:
+            self.lbl_target.setText("Ready to analyze")
+            self.lbl_start_title.setText("Light curve selected")
+            self.lbl_start_text.setText(
+                f"{self._current_fits.name}\n\nCheck the search periods above, then choose Analyze.")
+        else:
+            self.lbl_target.setText("No light curve open")
+            self.lbl_start_title.setText("Open a TESS light curve to look for transits")
+            self.lbl_start_text.setText(START_TEXT)
+        self.lbl_input.setText(" ".join(parts))
+        self.lbl_input.setToolTip(" ".join(parts))
+        self.pages.setCurrentIndex(1 if bundle else 0)
+        self._update_buttons()
 
-    def _init_shortcuts(self) -> None:
-        self.shortcut_open = QShortcut(QKeySequence("Ctrl+O"), self)
-        self.shortcut_open.activated.connect(self._on_open_fits)
-
-        self.shortcut_run = QShortcut(QKeySequence("Ctrl+R"), self)
-        self.shortcut_run.activated.connect(self._on_analyze_clicked)
-
-        self.shortcut_save_session = QShortcut(QKeySequence("Ctrl+S"), self)
-        self.shortcut_save_session.activated.connect(self._on_save_session_dialog)
-
-        self.shortcut_export = QShortcut(QKeySequence("Ctrl+E"), self)
-        self.shortcut_export.activated.connect(self._on_export_vetting_sheet_dialog)
-
-        self.shortcut_sample = QShortcut(QKeySequence("Ctrl+Shift+D"), self)
-        self.shortcut_sample.activated.connect(self.start_sample)
+    def _update_buttons(self) -> None:
+        """Offer Analyze only with an input, and swap it for Cancel during a run."""
+        running = self._is_running
+        ready = self._current_fits is not None and not running
+        self.btn_analyze.setEnabled(ready)
+        self.action_analyze.setEnabled(ready)
+        self.btn_analyze.setVisible(not running)
+        self.btn_cancel.setVisible(running)
+        self.start_buttons.setVisible(not running or bool(self._bridge.batch_job_id))
+        has_result = self._current_bundle is not None
+        self.action_export_sheet.setEnabled(has_result)
+        self.action_export_bundle.setEnabled(has_result)
 
     def _connect_signals(self) -> None:
         # Bridge signals
@@ -295,7 +468,7 @@ class TransitEyeMainWindow(QMainWindow):
     def _on_graph_guide(self) -> None:
         """Explain the plots without changing or interpreting scientific results."""
         dialog = QDialog(self)
-        dialog.setWindowTitle("Graph Guide")
+        dialog.setWindowTitle("Graph guide")
         dialog.resize(680, 560)
         layout = QVBoxLayout(dialog)
         text = QTextBrowser(dialog)
@@ -305,23 +478,24 @@ class TransitEyeMainWindow(QMainWindow):
         <p>Select a candidate in the table to see its folded profile and fit. A candidate is a
         signal to investigate, not confirmation of a planet.</p>
         <h3>Brightness and trend</h3>
-        <p>Gray shows the input PDCSAP or SAP flux; red shows the estimated slow trend.
-        The time axis uses BJD − 2457000 days. A line across a gap does not represent observations.</p>
-        <h3>Detrended brightness</h3>
-        <p>Blue shows normalized brightness after trend removal; 1 is the approximate baseline.
-        Shaded windows mark predicted events for the selected candidate. Gaps and noise can make
+        <p>The pale line shows the input PDCSAP or SAP flux; violet shows the estimated slow trend, and
+        pink dots mark data flagged as unreliable.
+        The time axis uses BJD − 2457000 days. The line breaks where there are no observations.</p>
+        <h3>Flat brightness (trend removed)</h3>
+        <p>The lower plot shows normalized brightness after trend removal; 1 is the approximate baseline.
+        Blue windows mark predicted events for the selected candidate. Gaps and noise can make
         apparent dips misleading.</p>
         <h3>Box Least-Squares (BLS)</h3>
-        <p>Peaks show periods at which a repeating box-shaped dip fits the data. Red marks the
-        candidate period; orange marks half and twice that period. Power is not a planet probability.
+        <p>Peaks show periods at which a repeating box-shaped dip fits the data. Blue marks the
+        selected period; dashed violet marks half and twice that period. Power is not a planet probability.
         The period axis is logarithmic.</p>
         <h3>Lomb–Scargle</h3>
         <p>Peaks indicate approximately sinusoidal periodic variability, which may have several
         causes. The period axis is logarithmic; long periods and gaps require caution.</p>
         <h3>Phase-folded profile</h3>
         <p>Observations are aligned at the selected period. Smaller points are observations and
-        larger points are binned medians. Red is the trapezoid fit; dashed yellow is the optional
-        physical fit. A dip around zero can indicate a repeating signal, but aliases remain possible.</p>
+        larger points are binned medians. Blue is the trapezoid fit; dashed violet is the optional
+        physical fit. The filled area shows the binned light, so a dip appears as missing light. A dip around zero can indicate a repeating signal, but aliases remain possible.</p>
         <h3>Fit residuals</h3>
         <p>Observed brightness minus the available fitted model; the physical model is used when
         present, otherwise the trapezoid. Patterns around zero can show a poor fit. A good-looking
@@ -339,11 +513,11 @@ class TransitEyeMainWindow(QMainWindow):
             "FITS Files (*.fits *.fits.gz);;All Files (*)",
         )
         if path:
-            self._current_fits = Path(path)
             if not self.lbl_sample.isHidden():
                 self.check_historical_model.setChecked(False)
             self.lbl_sample.setVisible(False)
-            self.lbl_status.setText(f"Selected: {self._current_fits.name}")
+            self._clear_result("This light curve has not been analyzed yet.")
+            self.select_input(Path(path))
 
     def start_sample(self, path: Path | None = None) -> None:
         """Run an actual FITS input through the ordinary analysis process."""
@@ -384,6 +558,7 @@ class TransitEyeMainWindow(QMainWindow):
         self.vetting_card.clear()
         self.lbl_candidate_details.clear()
         self.lbl_search_summary.setText(message)
+        self._show_input()
 
     def _on_open_tpf(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -394,7 +569,8 @@ class TransitEyeMainWindow(QMainWindow):
         )
         if path:
             self._current_tpf = Path(path)
-            self.lbl_status.setText(f"Companion TPF: {self._current_tpf.name}")
+            self._show_input()
+            self.lbl_status.setText(f"Selected pixel file: {self._current_tpf.name}")
 
     def _on_analyze_clicked(self) -> None:
         if self._bridge.is_running:
@@ -487,16 +663,20 @@ class TransitEyeMainWindow(QMainWindow):
         self.lbl_sample.setVisible(False)
 
     def _on_progress_changed(self, stage: str, fraction: float) -> None:
-        self.lbl_status.setText(stage)
-        if fraction > 0:
+        self.lbl_status.setText(stage.replace("_", " ").capitalize() if "_" in stage else stage)
+        if 0 < fraction < 1:
             self.prog_bar.setVisible(True)
             self.prog_bar.setValue(int(round(fraction * 100)))
         else:
             self.prog_bar.setVisible(False)
 
     def _on_process_state_changed(self, is_running: bool) -> None:
-        self.btn_analyze.setEnabled(not is_running)
         self.btn_cancel.setEnabled(is_running)
+        self.action_sample.setEnabled(not is_running)
+        self.btn_sample.setEnabled(not is_running)
+        self.action_cancel.setEnabled(is_running)
+        self._is_running = is_running
+        self._show_input()
         self.batch_panel.btn_start.setEnabled(not is_running)
         if not is_running:
             self.prog_bar.setVisible(False)
@@ -530,6 +710,7 @@ class TransitEyeMainWindow(QMainWindow):
             return
 
         self._current_bundle = bundle
+        self._drop_unrelated_input(bundle)
         self.classification_card.set_model_note(bundle.metadata.get("model_id"))
         self.tabs.setCurrentIndex(0)  # switch to Inspector
 
@@ -549,20 +730,41 @@ class TransitEyeMainWindow(QMainWindow):
         else:
             self.lbl_search_summary.setText(f"Search status: {bundle.status.replace('_', ' ')}.")
 
+        # Without a signal there is nothing to fold or check, so the period search takes the space.
+        for widget in (self.folded_widget, self.evidence_scroll, self.candidate_table):
+            widget.setVisible(bool(bundle.candidates))
+        self.signals_panel.setMinimumHeight(136 if bundle.candidates else 40)
+        self.signals_panel.setMaximumHeight(QWIDGETSIZE_MAX if bundle.candidates else 40)
+        if self._signals_shown != bool(bundle.candidates):
+            # Only a change between the two layouts resets the heights the user may have dragged.
+            self._signals_shown = bool(bundle.candidates)
+            self.result_splitter.setSizes([240, 172, 410] if bundle.candidates else [330, 40, 452])
         if bundle.candidates:
             self._on_candidate_selected(0)
         else:
             self._selected_candidate_index = 0
-            self.lbl_candidate_details.clear()
+            self.lbl_candidate_details.setText("There is no signal to check in this result.")
             self.folded_widget.clear()
             self.classification_card.clear()
             self.vetting_card.clear()
+        self._show_input()
 
         failed_count = sum("fit_failed" in candidate.flags for candidate in bundle.candidates)
         self.lbl_status.setText(
-            f"Loaded TIC {bundle.target_id} ({len(bundle.candidates)} candidates; "
-            f"{failed_count} fit failures)"
+            f"Loaded TIC {bundle.target_id}: {len(bundle.candidates)} signals, "
+            f"{failed_count} failed fits"
         )
+
+    def _drop_unrelated_input(self, bundle: LoadedBundle) -> None:
+        """Clear the chosen input when the result records a different source file.
+
+        Otherwise Analyze would run on one star, and a session would be saved for it, while the
+        window shows another star's result.
+        """
+        source = (bundle.metadata.get("provenance") or {}).get("source_path")
+        if source and self._current_fits and self._current_fits.resolve() != Path(source).resolve():
+            self._current_fits = None
+            self._current_tpf = None
 
     def _on_candidate_selected(self, index: int) -> None:
         if not self._current_bundle or index >= len(self._current_bundle.candidates):
@@ -570,18 +772,19 @@ class TransitEyeMainWindow(QMainWindow):
 
         self._selected_candidate_index = index
         cand = self._current_bundle.candidates[index]
-        alias_text = ", ".join(f"{value:.4f} d" for value in cand.aliases_days) or "none reported"
-        flags = ", ".join(cand.flags) or "none"
-        warning = " Two-event period may be ambiguous." if "weak_two_event" in cand.flags else ""
-        if "physical_quadrature_unvalidated" in cand.flags:
-            warning += " Physical-model exposure integration is not validated."
-        if "physical_fit_failed" in cand.flags:
-            warning += " Physical-model fit failed."
-        self.lbl_candidate_details.setText(f"Candidate flags: {flags}.{warning} Aliases: {alias_text}.")
+        notes = describe_flags(cand.flags)
+        notes.append("A repeating dip is not proof of a planet.")
+        if cand.aliases_days:
+            aliases = ", ".join(f"{value:.4f} d" for value in cand.aliases_days)
+            notes.append(f"Aliases: these periods could also explain it: {aliases}.")
+        self.lbl_candidate_details.setText("\n".join(notes))
         if "fit_failed" in cand.flags:
             errors = self._current_bundle.metadata.get("candidate_errors") or {}
             detail = errors.get(cand.candidate_id, "fit failed")
             self.lbl_status.setText(f"Fit failed; detector estimates are preliminary: {detail}")
+        else:
+            self.lbl_status.setText(
+                f"Showing signal {index + 1} of {len(self._current_bundle.candidates)}")
         self.folded_widget.set_candidate(
             candidate=cand,
             times=self._current_bundle.times,

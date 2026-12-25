@@ -1627,3 +1627,37 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   detrending, period search, exposure and noise model match the code; `run-locked-evaluation` is marked
   as disabled; the clone address and desktop install command work; `report.json` has a schema.
 - No code, criterion, label, split or result changed.
+
+### Desktop redesign (2026-12-25, PLAN 4.6)
+
+- The Target tab now reads in the order of the argument: light curve, signals found, then the selected
+  signal's fold, period search and checks. A menu bar replaces the eleven-button toolbar, and a start
+  page replaces empty plots. Colours, type and plot styling live in `theme.py`; IBM Plex Sans is bundled.
+- The window now shows measurements that were already in the bundle but not displayed: odd/even
+  difference, deepest secondary dip, transit density, companion radius, centroid source offset, and the
+  recorded reason for each missing value. Flags are shown in plain words. No verdict is derived.
+- Display errors corrected: the fit exposure came from the assumed setting instead of
+  `fit_exposure_days` and `fit_exposure_source`; light-curve lines were drawn across observation gaps;
+  the previous star's result stayed on screen after another light curve was opened; the batch file
+  picker could not choose a folder.
+- Smoke test on a real 1920x1080 display at 1.33 scale (commit 8955c87, TIC 394137592 sector 1 from the
+  training data): analysis, session, export, batch, pause/resume and failed-file steps passed. The
+  sample-star step was run later the same day at commit 7087540, after its file was downloaded from MAST
+  (SHA-256 matches `sample.py`): 9.4248 days, two events, white-noise SNR 10.6, red-noise SNR 13.2,
+  aliases 4.7146 and 18.8585 days, searched range 1.00-19.98 days, and both recorded warnings on screen.
+  It remains an ambiguous alias, not a measured planet period. The fixes below were rechecked on the
+  same display. Not covered: the native file picker, real mouse use, GPU, the historical model and
+  pixel files. The sample-star button also needs the historical model, which is not on that laptop.
+- That run showed one more error, fixed afterwards and checked only by an automated test: opening
+  another star's saved result kept the earlier input file, so Analyze or a saved session would have used
+  the wrong star. The input is now cleared when the result records a different source file.
+- The smoke test exposed an older reporting error, now fixed: `candidates.parquet` was written from the
+  pre-vetting record, so the desktop and the vetting sheet missed flags such as `significant_secondary`,
+  `true_period_may_be_double` and `odd_even_depth_mismatch`. `result.json` was always complete. The
+  writer now uses the final record, and the desktop and the sheet read flags from `result.json`, so
+  saved bundles show them too. `detect` and the vetting measurements never read the Parquet file, so no
+  recorded result changes.
+- Also fixed: the vetting sheet prints the warnings and its legend no longer covers the main peak; a
+  running batch no longer shows old totals; a "Fit failed" message leaves with its signal; the window
+  fits a 1368x770 screen (at about 1000 px wide, two chart legends are still cut off). Flag wording is in `transiteye.domain.flag_notes`, shared by both.
+- No detection, fit, criterion, column or default changed.

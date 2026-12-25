@@ -13,18 +13,18 @@ gate passed until every applicable step succeeds and the evidence is recorded in
 
 2. Open the development-partition FITS file
    `.transiteye-workspace/data/real_catalog_cohort_v1/tess2024326142117-s0086-0000000198356533-0283-s_lc.fits`.
-   Set the device to CPU and **Search periods** to 1.00–20.00 days, then select **Analyze Target**.
+   Set the device to CPU and **Search periods** to 1.00–20.00 days, then select **Analyze**.
    Check that analysis completes, the searched range is visible, a candidate near 9.426 days is
    shown, and its two-event flag and aliases are visible. This candidate is an ambiguous
    half-period alias; it is not a confirmed measurement of TOI-1437 b's period.
-3. Select **Save Session**, choose a writable filename, and record its full path. Select **Open
-   Session** and reopen that file. Verify the same result, candidate, source assessment, and period
+3. Select **File > Save session**, choose a writable filename, and record its full path. Select **File >
+   Open session** and reopen that file. Verify the same result, candidate, source assessment, and period
    settings return. A session without a result must say so; a missing or malformed referenced
    bundle must produce an error rather than silently claiming success.
 4. Export the selected candidate's vetting sheet as PNG. Check that the desktop remains responsive,
-   the file opens, the candidate and aliases are shown, and unavailable values are identified as
+   the file opens, the candidate, aliases and recorded warnings are shown, and unavailable values are identified as
    unavailable.
-5. On **Sector Batch Runner**, select the same FITS file, CPU, and one worker. Start the job, record
+5. On the **Batch** tab, select the same FITS file, CPU, and one worker. Start the job, record
    the displayed job ID, and check that it finishes with one completed target and no failures. Open
    its result, then use **Load job** to inspect the persisted record. The batch uses the inspector's
    selected period range. Its candidate and analysis settings should match the single-target run.

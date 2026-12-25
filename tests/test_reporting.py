@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
+from astropy.io import fits
 
 from transiteye.reporting.figures import generate_vetting_sheet
 
@@ -123,3 +124,55 @@ def test_vetting_sheet_displays_missing_source_measurements(tmp_path: Path, monk
     assert "Centroid Shift:      unavailable" in card
     assert "CROWDSAP:            unavailable" in card
     assert "NO (High Confidence)" not in card
+
+
+def test_vetting_sheet_prints_the_final_warnings(tmp_path: Path, monkeypatch) -> None:
+    from matplotlib.figure import Figure
+
+    bundle = _create_mock_bundle(tmp_path / "bundle")
+    cand_id = pq.read_table(bundle / "candidates.parquet").to_pylist()[0]["candidate_id"]
+    doc = json.loads((bundle / "result.json").read_text())
+    doc["candidates"] = [{"candidate_id": cand_id, "flags": ["weak_two_event", "significant_secondary"]}]
+    (bundle / "result.json").write_text(json.dumps(doc))
+    captured = []
+    monkeypatch.setattr(Figure, "savefig", lambda figure, *args, **kwargs: captured.extend(
+        text.get_text() for axis in figure.axes for text in axis.texts))
+    generate_vetting_sheet(bundle, tmp_path / "sheet.png")
+    warnings = next(text for text in captured if text.startswith("•"))
+    assert "Two-event period may be ambiguous." in warnings
+    assert "significant second dip" in warnings
+
+
+def test_parquet_and_json_record_the_same_warnings(tmp_path: Path) -> None:
+    """The vetting stages add flags after the fit; both files must carry them."""
+    from transiteye.characterization.fitting import evaluate_trapezoid
+    from transiteye.execution.service import analyze_light_curve
+    from transiteye.io.fits import read_tess_light_curve
+
+    t = np.linspace(1.0, 27.0, 8000)
+    common = {"period_days": 3.0, "duration_days": 2.5 / 24.0, "ingress_fraction": 0.2}
+    flux = (
+        evaluate_trapezoid(t, epoch_days=2.0, depth=0.012, **common)
+        * evaluate_trapezoid(t, epoch_days=3.5, depth=0.004, **common)
+        + np.random.default_rng(3).normal(0, 0.0003, size=len(t))
+    )
+    path = tmp_path / "binary_lc.fits"
+    table = fits.BinTableHDU.from_columns([
+        fits.Column(name="TIME", format="D", array=t),
+        fits.Column(name="PDCSAP_FLUX", format="D", array=flux),
+        fits.Column(name="PDCSAP_FLUX_ERR", format="D", array=np.full_like(flux, 0.0003)),
+        fits.Column(name="QUALITY", format="K", array=np.zeros(len(t), dtype=np.int64)),
+        fits.Column(name="CADENCENO", format="K", array=np.arange(len(t), dtype=np.int64)),
+    ])
+    table.header["TIMESYS"], table.header["BJDREFI"] = "TDB", 2457000
+    primary = fits.PrimaryHDU()
+    primary.header["TICID"], primary.header["SECTOR"] = 1002, 1
+    fits.HDUList([primary, table]).writeto(path)
+    bundle = tmp_path / "bundle"
+    analyze_light_curve(read_tess_light_curve(path), device="cpu", max_candidates=1, output_dir=bundle)
+
+    final = json.loads((bundle / "result.json").read_text())["candidates"][0]
+    saved = pq.read_table(bundle / "candidates.parquet").to_pylist()[0]
+    assert "significant_secondary" in final["flags"]
+    assert saved["flags"] == final["flags"]
+    assert saved["aliases_days"] == final["aliases_days"]

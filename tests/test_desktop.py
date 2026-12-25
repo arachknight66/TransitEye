@@ -49,7 +49,7 @@ def test_graph_guide_opens_and_explains_preview(qtbot) -> None:
         dialog.close()
 
     QTimer.singleShot(0, inspect_and_close)
-    window.btn_graph_guide.click()
+    window.action_graph_guide.trigger()
     assert "Box Least-Squares" in observed[0]
     assert "does not perform a new fit" in observed[0]
 
@@ -291,11 +291,11 @@ def test_desktop_main_window_session_and_exports(qtbot, tmp_path: Path) -> None:
     assert "5.0000 d" in window.lbl_candidate_details.text()
 
     # Check classification card & probabilities
-    assert window.classification_card.lbl_badge.text() == "TRANSIT-LIKE"
+    assert window.classification_card.lbl_badge.text() == "Transit-like"
     assert window.classification_card.bars["transit_like"][1].value() == 92
 
     # Check vetting card intervals and dilution depth
-    assert window.vetting_card.lbl_badge.text() == "TARGET CONSISTENT"
+    assert window.vetting_card.lbl_badge.text() == "The dip is consistent with the target star."
     assert "10526.3" in window.vetting_card.lbl_depths.text()
     assert "68%" in window.vetting_card.lbl_period_ci.text()
     assert "95%" in window.vetting_card.lbl_period_ci.text()
@@ -512,7 +512,7 @@ def test_desktop_passes_search_range_to_backend(qtbot, tmp_path: Path, monkeypat
     fits_path.touch()
     window = TransitEyeMainWindow()
     qtbot.addWidget(window)
-    window._current_fits = fits_path
+    window.select_input(fits_path)
     window.spin_min_period.setValue(1.0)
     window.spin_max_period.setValue(20.0)
     calls = []
@@ -654,14 +654,14 @@ def test_session_buttons_save_and_reopen_result(qtbot, tmp_path: Path, monkeypat
     window.display_bundle_from_path(bundle)
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(session), ""))
     monkeypatch.setattr(QMessageBox, "information", lambda *args, **kwargs: QMessageBox.StandardButton.Ok)
-    window.btn_save_session.click()
+    window.action_save_session.trigger()
     assert session.exists()
     empty = tmp_path / "empty.teye.json"
     empty.write_text(json.dumps({"bundle_path": None}))
     window.load_session(empty)
     assert window._current_bundle is None
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(session), ""))
-    window.btn_open_session.click()
+    window.action_open_session.trigger()
     assert window._current_bundle is not None
     assert window._current_bundle.target_id == "99988877"
 
@@ -729,8 +729,8 @@ def test_end_to_end_backend_bundle_loads_in_desktop_ui(qtbot, tmp_path: Path) ->
     assert window._current_bundle.candidates[0].trapezoid_model_curve is not None
     assert window._current_bundle.candidates[0].search_significance is None
     assert window._current_bundle.candidates[0].calibrated_confidence is None
-    assert window.candidate_table.table.item(0, 9).text() == "--"
-    assert window.candidate_table.table.item(0, 11).text() == "--"
+    assert window.candidate_table.table.item(0, 9).text() == "—"
+    assert window.candidate_table.table.item(0, 11).text() == "—"
     assert "unverified assumption" in window.vetting_card.lbl_exposure.text()
     assert "68%" in window.vetting_card.lbl_period_ci.text()
 
@@ -770,3 +770,196 @@ def test_backend_bridge_exit_code_zero_error_message(qtbot: pytest.QtBot) -> Non
     assert "non-zero code 0" not in failed_msgs[0]
     assert "code 0" in failed_msgs[0]
 
+
+def _set_candidate_columns(bundle: Path, **values) -> None:
+    path = bundle / "candidates.parquet"
+    rows = pq.read_table(path).to_pylist()
+    for row in rows:
+        row.update(values)
+    pq.write_table(pa.Table.from_pylist(rows), path)
+
+
+def test_analyze_needs_an_input_and_gives_way_to_cancel_while_running(qtbot, tmp_path: Path) -> None:
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    assert window.pages.currentIndex() == 0
+    assert not window.btn_analyze.isEnabled()
+    assert not window.action_export_sheet.isEnabled()
+    fits_path = tmp_path / "target_lc.fits"
+    fits_path.touch()
+    window.select_input(fits_path)
+    assert window.btn_analyze.isEnabled()
+    assert "target_lc.fits" in window.lbl_input.text()
+    # The bridge announces a run just before its process starts.
+    window._bridge.process_state_changed.emit(True)
+    assert window.btn_analyze.isHidden() and not window.btn_cancel.isHidden()
+    assert window.btn_cancel.isEnabled() and not window.action_analyze.isEnabled()
+    assert window.lbl_target.text() == "Analyzing" and window.start_buttons.isHidden()
+    window._bridge.progress_changed.emit("fitting", 0.5)
+    assert not window.prog_bar.isHidden()
+    window._bridge.progress_changed.emit("Analysis completed", 1.0)
+    assert window.prog_bar.isHidden()
+    window._bridge.process_state_changed.emit(False)
+    assert window.btn_cancel.isHidden() and window.btn_analyze.isEnabled()
+
+
+def test_opening_a_new_light_curve_removes_the_previous_result(qtbot, tmp_path: Path, monkeypatch) -> None:
+    from PyQt6.QtWidgets import QFileDialog
+
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    window.display_bundle_from_path(_create_canonical_bundle(tmp_path / "old"))
+    assert window.pages.currentIndex() == 1
+    assert window.lbl_target.text() == "TIC 99988877, sector 1"
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(tmp_path / "new.fits"), ""))
+    window.action_open_fits.trigger()
+    assert window._current_bundle is None
+    assert window.pages.currentIndex() == 0
+    assert "new.fits" in window.lbl_start_text.text()
+
+
+def test_checks_show_recorded_diagnostics_and_missing_reasons(qtbot, tmp_path: Path) -> None:
+    bundle = _create_canonical_bundle(tmp_path / "checks")
+    _set_candidate_columns(
+        bundle, odd_even_depth_z=-3.4, secondary_depth_ppm=812.0, secondary_snr=9.1, secondary_phase=0.5,
+        centroid_source_offset_arcsec=24.0, centroid_source_offset_sigma_arcsec=1.5,
+        flags=["odd_even_depth_mismatch", "a_future_flag"],
+    )
+    doc = json.loads((bundle / "result.json").read_text())
+    doc["missing_reasons"] = {"cand_01.stellar_density": "source_data_missing"}
+    doc["analysis_settings"] = {"trapezoid_exposure_days": 120 / 86400}
+    doc["fit_exposure_days"], doc["fit_exposure_source"] = 118.8 / 86400, "INT_TIME*NUM_FRM"
+    (bundle / "result.json").write_text(json.dumps(doc))
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    window.display_bundle_from_path(bundle)
+    card = window.vetting_card
+    assert card.lbl_odd_even.text() == "3.4 σ"
+    assert card.lbl_secondary.text() == "812 ppm, SNR 9.1, phase 0.50"
+    assert card.lbl_offset.text() == "24.0 ± 1.5 arcsec"
+    assert card.lbl_density.text() == "— (source data missing)"
+    # The fit used the exposure from the file, not the two-minute setting recorded beside it.
+    assert card.lbl_exposure.text() == "118.8 s (from the light-curve file)"
+    details = window.lbl_candidate_details.text()
+    assert "Odd and even events differ significantly in depth." in details
+    assert "a_future_flag" in details
+    assert "not proof of a planet" in details
+
+
+def test_flag_wording_matches_flags_the_backend_sets() -> None:
+    import re
+
+    from transiteye.domain.flag_notes import FLAG_NOTES, describe_flags
+
+    source = Path(__file__).parents[1] / "src" / "transiteye"
+    text = "".join(path.read_text(encoding="utf-8") for path in source.rglob("*.py"))
+    unknown = [flag for flag in FLAG_NOTES if not re.search(rf'"{flag}"', text)]
+    assert not unknown, f"Wording for flags the backend never sets: {unknown}"
+    assert describe_flags(["weak_two_event"]) == ["Two-event period may be ambiguous."]
+
+
+def test_empty_columns_are_hidden_and_gaps_are_not_joined(qtbot, tmp_path: Path) -> None:
+    from transiteye_desktop.widgets.light_curve_widget import _connections
+
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    bundle = _create_canonical_bundle(tmp_path / "bundle")
+    window.display_bundle_from_path(bundle)
+    table = window.candidate_table.table
+    assert not table.isColumnHidden(9)
+    _set_candidate_columns(bundle, search_significance=None)
+    window.display_bundle_from_path(bundle)
+    assert table.isColumnHidden(9) and not table.isColumnHidden(10)
+    assert _connections(np.array([1.0, 1.1, 3.0, 3.1])).tolist() == [1, 0, 1, 0]
+
+
+def test_period_axis_labels_do_not_collide(qtbot) -> None:
+    from transiteye_desktop.theme import PeriodAxis
+
+    axis = PeriodAxis("bottom")
+    low, high, width = math.log10(0.1), math.log10(14.0), 330.0
+    (_, ticks), = axis.tickValues(low, high, width)
+    pixels = np.diff(ticks) * width / (high - low)
+    assert pixels.min() >= PeriodAxis._MIN_SPACING_PX - 1e-6
+    assert axis.tickStrings([math.log10(0.5), 1.0], 1.0, 1.0) == ["0.5", "10"]
+
+
+def test_theme_ships_its_font_and_text_contrast(qtbot) -> None:
+    from transiteye_desktop import theme
+
+    assert len(list(theme._FONT_DIR.glob("*.ttf"))) == 3
+
+    def luminance(color: str) -> float:
+        channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    for ink in (theme.INK, theme.MUTED, theme.GOOD, theme.CAUTION, theme.BAD, theme.MODEL):
+        for ground in (theme.DUSK, theme.PANEL):
+            ratio = (luminance(ink) + 0.05) / (luminance(ground) + 0.05)
+            assert ratio >= 4.5, (ink, ground, ratio)
+
+
+def test_warnings_come_from_the_final_record_not_the_older_parquet_list(qtbot, tmp_path: Path) -> None:
+    bundle = _create_canonical_bundle(tmp_path / "stale")
+    _set_candidate_columns(bundle, flags=["weak_two_event"])
+    doc = json.loads((bundle / "result.json").read_text())
+    doc["candidates"] = [{
+        "candidate_id": "cand_01", "aliases_days": [7.5],
+        "flags": ["weak_two_event", "significant_secondary", "true_period_may_be_double"],
+    }]
+    (bundle / "result.json").write_text(json.dumps(doc))
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    window.display_bundle_from_path(bundle)
+    details = window.lbl_candidate_details.text()
+    assert "significant second dip" in details
+    assert "twice the one shown" in details
+    assert "7.5000 d" in details
+
+
+def test_fit_failure_message_leaves_with_its_signal(qtbot, tmp_path: Path) -> None:
+    bundle = _create_canonical_bundle(tmp_path / "two")
+    path = bundle / "candidates.parquet"
+    row = pq.read_table(path).to_pylist()[0]
+    pq.write_table(pa.Table.from_pylist(
+        [{**row, "flags": ["fit_failed"]}, {**row, "candidate_id": "cand_02", "flags": []}]), path)
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    window.display_bundle_from_path(bundle)
+    window._on_candidate_selected(0)
+    assert "Fit failed" in window.lbl_status.text()
+    window.candidate_table.table.selectRow(1)
+    assert window.lbl_status.text() == "Showing signal 2 of 2"
+
+
+def test_starting_a_batch_replaces_the_previous_totals(qtbot) -> None:
+    panel = BatchPanel()
+    qtbot.addWidget(panel)
+    panel.on_batch_progress({"target_id": "a", "status": "completed", "completed_targets": 3,
+                             "failed_targets": 0, "total_targets": 3})
+    panel.txt_source.setText("/data")
+    panel.btn_start.click()
+    assert panel.lbl_stats.text() == "Batch started; no target has finished yet."
+
+
+def test_opening_another_stars_result_drops_the_unrelated_input(qtbot, tmp_path: Path) -> None:
+    bundle = _create_canonical_bundle(tmp_path / "saved")
+    doc = json.loads((bundle / "result.json").read_text())
+    own = tmp_path / "own_lc.fits"
+    doc.setdefault("provenance", {})["source_path"] = str(own)
+    (bundle / "result.json").write_text(json.dumps(doc))
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+
+    window.select_input(own)
+    window.display_bundle_from_path(bundle)
+    assert window._current_fits == own
+
+    window.select_input(tmp_path / "other_lc.fits")
+    window.display_bundle_from_path(bundle)
+    assert window._current_fits is None
+    assert "other_lc.fits" not in window.lbl_input.text()
+    assert not window.btn_analyze.isEnabled()
+    session = json.loads(window.save_session(tmp_path / "s.teye.json").read_text())
+    assert session["fits_path"] is None
