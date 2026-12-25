@@ -6,9 +6,20 @@ import numpy as np
 import pyqtgraph as pg
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
+from transiteye_desktop import theme
 from transiteye_desktop.bundle_loader import LoadedBundle
 from transiteye_desktop.downsample import min_max_downsample
 from transiteye_desktop.widgets.safe_graphics import SafeInfiniteLine
+
+GAP_DAYS = 0.2
+"""Longest spacing still joined by a line; wider breaks hold no observations."""
+
+
+def _connections(times: np.ndarray) -> np.ndarray:
+    """Join neighbouring samples except across gaps in the observations."""
+    joined = np.zeros(len(times), dtype=np.int32)
+    joined[:-1] = np.diff(times) < GAP_DAYS
+    return joined
 
 
 class LightCurvePlotWidget(QWidget):
@@ -16,37 +27,34 @@ class LightCurvePlotWidget(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        theme.set_surface(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(theme.plot_heading(
+            "Light curve", ("measured flux", theme.STARLIGHT), ("slow trend", theme.VARIABILITY),
+            ("flagged data", theme.BAD), ("predicted events", theme.MODEL),
+        ))
 
-        # PyQtGraph GraphicsLayoutWidget
-        self.glw = pg.GraphicsLayoutWidget()
+        self.glw = theme.new_canvas()
         layout.addWidget(self.glw)
 
-        # Subplot 1: Raw Flux & Trend
-        self.p_raw = self.glw.addPlot(row=0, col=0, title="Raw Flux (PDCSAP/SAP) & Estimated Stellar Trend")
-        self.p_raw.showGrid(x=True, y=True, alpha=0.3)
-        self.p_raw.setLabel("left", "Flux")
-        self.p_raw.setLabel("bottom", "Time (BJD - 2457000)")
+        # Raw flux and trend share the time axis with the detrended flux below.
+        self.p_raw = self.glw.addPlot(row=0, col=0)
+        theme.style_plot(self.p_raw, "Flux", None)
+        self.p_raw.getAxis("bottom").setStyle(showValues=False)
+        self.p_detrend = self.glw.addPlot(row=1, col=0)
+        theme.style_plot(self.p_detrend, "Detrended", "Time (BJD − 2457000, days)")
+        theme.share_x_range(self.p_raw, self.p_detrend)
 
-        # Subplot 2: Detrended Flux
-        self.glw.nextRow()
-        self.p_detrend = self.glw.addPlot(row=1, col=0, title="Detrended Normalized Flux")
-        self.p_detrend.showGrid(x=True, y=True, alpha=0.3)
-        self.p_detrend.setLabel("left", "Relative Flux")
-        self.p_detrend.setLabel("bottom", "Time (BJD - 2457000)")
-
-        # Link X axes for synchronized pan and zoom
-        self.p_detrend.setXLink(self.p_raw)
-
-        # Plot curves
-        self.raw_curve = self.p_raw.plot(pen=pg.mkPen(color=(160, 160, 160), width=1), name="Raw")
-        self.trend_curve = self.p_raw.plot(pen=pg.mkPen(color=(255, 80, 80), width=2), name="Trend")
-        self.masked_scatter = pg.ScatterPlotItem(size=4, pen=None, brush=pg.mkBrush(255, 50, 50, 120))
+        self.raw_curve = self.p_raw.plot(pen=pg.mkPen(theme.STARLIGHT, width=1))
+        self.trend_curve = self.p_raw.plot(pen=pg.mkPen(theme.VARIABILITY, width=2.5))
+        self.masked_scatter = pg.ScatterPlotItem(size=4, pen=None, brush=theme.rgba(theme.BAD, 170))
         self.p_raw.addItem(self.masked_scatter)
 
-        self.detrend_curve = self.p_detrend.plot(pen=pg.mkPen(color=(70, 140, 240), width=1), name="Detrended")
-        self.baseline_line = SafeInfiniteLine(pos=1.0, angle=0, pen=pg.mkPen(color=(120, 120, 120), style=pg.QtCore.Qt.PenStyle.DashLine))
+        self.detrend_curve = self.p_detrend.plot(pen=pg.mkPen(theme.STARLIGHT, width=1))
+        self.baseline_line = SafeInfiniteLine(
+            pos=1.0, angle=0, pen=pg.mkPen(theme.MUTED, style=pg.QtCore.Qt.PenStyle.DashLine))
         self.p_detrend.addItem(self.baseline_line)
 
         # Transit highlight regions
@@ -60,16 +68,14 @@ class LightCurvePlotWidget(QWidget):
             self.clear()
             return
 
-        # Downsample for 60fps display if array is large
-        t_raw, f_raw = min_max_downsample(t, bundle.raw_flux, target_points=4000)
-        t_trend, f_trend = min_max_downsample(t, bundle.trend_flux, target_points=4000)
-        t_det, f_det = min_max_downsample(t, bundle.detrended_flux, target_points=4000)
+        for curve, flux in (
+            (self.raw_curve, bundle.raw_flux),
+            (self.trend_curve, bundle.trend_flux),
+            (self.detrend_curve, bundle.detrended_flux),
+        ):
+            t_shown, f_shown = min_max_downsample(t, flux, target_points=4000)
+            curve.setData(t_shown, f_shown, connect=_connections(t_shown))
 
-        self.raw_curve.setData(t_raw, f_raw)
-        self.trend_curve.setData(t_trend, f_trend)
-        self.detrend_curve.setData(t_det, f_det)
-
-        # Show invalid quality cadences as red dots
         bad_mask = ~bundle.quality_mask
         if len(bad_mask) == len(t) and np.any(bad_mask):
             self.masked_scatter.setData(t[bad_mask], bundle.raw_flux[bad_mask])
@@ -87,7 +93,7 @@ class LightCurvePlotWidget(QWidget):
         t_min: float,
         t_max: float,
     ) -> None:
-        """Draw semi-transparent transit windows along the time axis."""
+        """Mark the predicted events of the selected signal on both light curves."""
         self.clear_highlights()
         if period <= 0 or duration_hours <= 0:
             return
@@ -101,9 +107,11 @@ class LightCurvePlotWidget(QWidget):
             if t_min <= t_center <= t_max:
                 region = pg.LinearRegionItem(
                     values=[t_center - dur_days / 2.0, t_center + dur_days / 2.0],
-                    brush=pg.mkBrush(255, 200, 50, 40),
+                    brush=theme.rgba(theme.MODEL, 70),
+                    pen=pg.mkPen(None),
                     movable=False,
                 )
+                region.setZValue(-10)
                 self.p_detrend.addItem(region)
                 self._highlight_items.append(region)
 

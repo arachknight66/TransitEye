@@ -13,7 +13,30 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from transiteye_desktop import theme
 from transiteye_desktop.bundle_loader import LoadedCandidate
+
+CLASS_NAMES = {
+    "transit_like": "Transit-like",
+    "eclipse_like": "Eclipse-like",
+    "stellar_variability": "Stellar variability",
+    "other_artifact": "Other artifact",
+}
+SOURCE_NAMES = {
+    "target_consistent": "Consistent with target",
+    "blend_suspected": "Blend suspected",
+    "unresolved": "Unresolved",
+    "not_assessed": "Not assessed",
+}
+SOURCE_COLORS = {
+    "target_consistent": theme.GOOD,
+    "blend_suspected": theme.BAD,
+    "unresolved": theme.CAUTION,
+}
+
+
+def _number(value: float | None, spec: str) -> str:
+    return "—" if value is None else format(value, spec)
 
 
 class CandidateTableWidget(QWidget):
@@ -23,19 +46,27 @@ class CandidateTableWidget(QWidget):
 
     HEADERS = [
         "Rank",
-        "Candidate ID",
-        "Period (d)",
-        "Epoch (BJD)",
+        "Signal",
+        "Period (days)",
+        "Mid-event (BJD − 2457000)",
         "Depth (ppm)",
-        "Dil. Depth (ppm)",
-        "Duration (h)",
-        "Events",
-        "SNR (BLS / red)",
+        "Undiluted (ppm)",
+        "Duration (hours)",
+        "Events seen",
+        "SNR (white / red)",
         "Significance",
-        "Morphology Class",
-        "Calibrated Conf",
-        "Source Vetting",
+        "Shape class",
+        "Class confidence",
+        "Source position",
     ]
+    OPTIONAL_COLUMNS = (5, 9, 10, 11)
+    TOOLTIPS = {
+        5: "Depth after correcting for light from neighbouring stars in the aperture.",
+        8: "Detection signal-to-noise against independent noise, then against correlated noise.",
+        9: "Search-wide significance. Empty unless a calibration was supplied for the run.",
+        10: "Only filled when the experimental shape classifier was used.",
+        12: "Whether the dip comes from the target star, as judged by the analysis.",
+    }
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -44,11 +75,19 @@ class CandidateTableWidget(QWidget):
 
         self.table = QTableWidget(0, len(self.HEADERS))
         self.table.setHorizontalHeaderLabels(self.HEADERS)
+        for column, tip in self.TOOLTIPS.items():
+            self.table.horizontalHeaderItem(column).setToolTip(tip)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setShowGrid(False)
+        self.table.setAccessibleName("Signals found")
+        self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(30)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setStretchLastSection(True)
+        header.setHighlightSections(False)
         self.table.itemSelectionChanged.connect(self._on_selection_changed)
 
         layout.addWidget(self.table)
@@ -60,65 +99,40 @@ class CandidateTableWidget(QWidget):
         self.table.setRowCount(len(candidates))
 
         for row, c in enumerate(candidates):
-            dil_str = (
-                f"{c.dilution_corrected_depth_ppm:.1f}"
-                if c.dilution_corrected_depth_ppm is not None
-                else "--"
-            )
-            items = [
-                QTableWidgetItem(f"#{row + 1}"),
-                QTableWidgetItem(
-                    f"{c.candidate_id} (fit failed)" if "fit_failed" in c.flags else c.candidate_id
-                ),
-                QTableWidgetItem(f"{c.period_days:.4f}"),
-                QTableWidgetItem(f"{c.epoch_days:.4f}"),
-                QTableWidgetItem(f"{c.depth_ppm:.1f}"),
-                QTableWidgetItem(dil_str),
-                QTableWidgetItem(f"{c.duration_hours:.2f}"),
-                QTableWidgetItem(str(c.observed_event_count)),
-                QTableWidgetItem(
-                    f"{c.detection_snr:.1f} / {c.red_noise_snr:.1f}"
-                    if c.red_noise_snr is not None
-                    else f"{c.detection_snr:.1f}"
-                ),
-                QTableWidgetItem(
-                    f"{c.search_significance:.3f}" if c.search_significance is not None else "--"
-                ),
-                QTableWidgetItem(
-                    "unavailable" if not c.probabilities else
-                    c.predicted_class if not c.abstained else f"{c.predicted_class} (abstain)"
-                ),
-                QTableWidgetItem(
-                    f"{c.calibrated_confidence * 100.0:.1f}%"
-                    if c.calibrated_confidence is not None else "--"
-                ),
-                QTableWidgetItem(c.source_assessment),
+            shape = "—"
+            if c.probabilities:
+                shape = CLASS_NAMES.get(c.predicted_class, c.predicted_class)
+                if c.abstained:
+                    shape += " (uncertain)"
+            texts = [
+                str(row + 1),
+                f"{c.candidate_id} (fit failed)" if "fit_failed" in c.flags else c.candidate_id,
+                f"{c.period_days:.4f}",
+                f"{c.epoch_days:.4f}",
+                f"{c.depth_ppm:.1f}",
+                _number(c.dilution_corrected_depth_ppm, ".1f"),
+                f"{c.duration_hours:.2f}",
+                str(c.observed_event_count),
+                f"{c.detection_snr:.1f} / {_number(c.red_noise_snr, '.1f')}",
+                _number(c.search_significance, ".3f"),
+                shape,
+                "—" if c.calibrated_confidence is None else f"{c.calibrated_confidence * 100.0:.1f}%",
+                SOURCE_NAMES.get(c.source_assessment, c.source_assessment.replace("_", " ")),
             ]
-
-            # Color-code morphology class
-            class_item = items[10]
-            if c.predicted_class == "transit_like" and not c.abstained:
-                class_item.setBackground(QColor(220, 245, 220))
-                class_item.setForeground(QColor(20, 60, 20))
-            elif c.predicted_class == "eclipse_like":
-                class_item.setBackground(QColor(255, 235, 205))
-                class_item.setForeground(QColor(80, 40, 10))
-            elif c.abstained:
-                class_item.setBackground(QColor(255, 245, 200))
-                class_item.setForeground(QColor(80, 60, 10))
-
-            # Color-code vetting
-            vetting_item = items[12]
-            if c.source_assessment == "target_consistent":
-                vetting_item.setBackground(QColor(220, 245, 220))
-                vetting_item.setForeground(QColor(20, 60, 20))
-            elif c.source_assessment == "blend_suspected":
-                vetting_item.setBackground(QColor(255, 220, 220))
-                vetting_item.setForeground(QColor(80, 20, 20))
-
-            for col, item in enumerate(items):
-                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            for col, text in enumerate(texts):
+                item = QTableWidgetItem(text)
+                side = Qt.AlignmentFlag.AlignRight if 2 <= col <= 9 or col == 11 else Qt.AlignmentFlag.AlignLeft
+                item.setTextAlignment(side | Qt.AlignmentFlag.AlignVCenter)
                 self.table.setItem(row, col, item)
+                self.table.horizontalHeaderItem(col).setTextAlignment(
+                    side | Qt.AlignmentFlag.AlignVCenter)
+            self.table.item(row, 12).setForeground(
+                QColor(SOURCE_COLORS.get(c.source_assessment, theme.MUTED)))
+
+        # Columns that no signal fills would only push the measured ones out of view.
+        for col in self.OPTIONAL_COLUMNS:
+            self.table.setColumnHidden(col, all(
+                self.table.item(row, col).text() == "—" for row in range(len(candidates))))
 
         if len(candidates) > 0:
             self.table.selectRow(0)
