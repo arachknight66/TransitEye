@@ -4,7 +4,11 @@
 
 **Name:** TransitEye  
 **Problem:** AI-enabled detection of exoplanets from noisy astronomical light curves  
-**Status:** Working-product remediation in progress; previous release gates require revalidation.
+**Status (2026-12-25):** The planet-search tool (`transiteye detect`), its completeness map and the
+measurements of its reliability are merged into `main`. The map and the vetting rules passed their
+fixed tests. Three checks did not pass: interval coverage, agreement with published parameters, and
+prediction of known-planet recoveries from period and radius alone. The planet search uses no classifier.
+Classifier development is paused, and the v0.1.0 release gates still require revalidation.
 The `morphology_real_catalog_v3` retraining candidate has not had an independent locked evaluation.
 **Primary platform:** Linux, CUDA GPU-accelerated with deterministic CPU fallback  
 **Distribution:** MIT scientific backend and GPLv3-compatible open-source PyQt6 desktop application
@@ -264,8 +268,9 @@ can see. A completeness map gives the probability of recovering a planet as a fu
 and radius, measured by injecting limb-darkened transits into real light curves before detrending
 and running the same blind search the tool uses. A known-planet audit records every confirmed
 planet in the sample as recovered or missed with a measured reason. Candidate fits use MCMC with an
-autocorrelation-time convergence check. The map, audit and comparisons regenerate from single
-commands. The injection substrate is a separate frozen sample of random SPOC 2-minute light
+autocorrelation-time convergence check. Vetting is measured on the same stars, both for the false
+alarms it lets through and for the planets it loses. The map, audit and comparisons regenerate from
+single commands. The injection substrate is a separate frozen sample of random SPOC 2-minute light
 curves (split `completeness_substrate`) that shares no TIC with the development cohort and is
 never used for classifier training or evaluation. Classifier development is frozen during this
 extension. See PLAN.md, "Completeness map
@@ -273,7 +278,8 @@ and detection tool".
 
 ## Current repository state
 
-The repository implements the complete five-phase TransitEye scientific backend and PyQt6 desktop workstation:
+The repository holds the scientific backend, the planet-search tool and the PyQt6 desktop application.
+The tree shows the main parts, not every file:
 
 ```text
 TransitEye/
@@ -288,8 +294,9 @@ TransitEye/
 ├── RELEASE_MANIFEST.sha256
 ├── pyproject.toml
 ├── uv.lock
-├── configs/
-│   ├── evaluation_locked.v1.toml
+├── configs/                  # Frozen protocols
+│   ├── completeness.v1.toml … v3.toml
+│   ├── completeness_tls.v1.toml
 │   └── phase1.example.toml
 ├── docs/
 │   ├── data-and-label-statement.md
@@ -298,28 +305,30 @@ TransitEye/
 │   ├── phase1-data-policy.md
 │   ├── result-schema.md
 │   ├── user-guide.md
-│   └── report/
-│       ├── main.tex
-│       ├── transiteye_report.pdf
-│       └── generated/
+│   ├── *-v1.md               # Dated experiment records
+│   └── report/               # Historical v0.1.0 report; its scores are invalid
 ├── manifests/
 │   ├── README.md
 │   ├── pilot_labels.v1.json
 │   ├── pilot_products.v1.json
 │   ├── pilot_splits.v1.json
+│   ├── ledger_a_real_hosts.v1.json
 │   └── sector_benchmark.v1.json
+├── notebooks/                # Colab training
 ├── src/transiteye/
 │   ├── __init__.py
 │   ├── __main__.py
 │   ├── config.py
 │   ├── logging.py
-│   ├── characterization/
+│   ├── provenance.py
+│   ├── characterization/     # Trapezoid, batman and emcee fits
 │   ├── classification/
 │   ├── datasets/
-│   ├── detection/
+│   ├── detection/            # blind_search, BLS, optional TLS
+│   ├── diagnostics/          # Odd/even, secondary, centroid, stellar density
 │   ├── domain/
-│   ├── evaluation/
-│   ├── execution/
+│   ├── evaluation/           # Completeness, audit, vetting and parameter checks
+│   ├── execution/            # Analysis service, detect, batch
 │   ├── features/
 │   ├── io/
 │   ├── preprocessing/
@@ -327,14 +336,15 @@ TransitEye/
 │   └── vetting/
 ├── desktop/transiteye_desktop/
 │   ├── __init__.py
-│   ├── __main__.py
+│   ├── app.py
 │   ├── bridge.py
 │   ├── bundle_loader.py
-│   ├── decimation.py
+│   ├── downsample.py
 │   ├── main_window.py
 │   └── widgets/
 ├── scripts/
-│   ├── download_pilot_dataset.py
+│   ├── build_completeness_substrate.py
+│   ├── mcmc_coverage.py
 │   └── verify_clean_release.sh
 └── tests/
 ```
@@ -397,7 +407,8 @@ src/transiteye/
 ├── io/                 # FITS readers, MAST adapters, manifests
 ├── preprocessing/      # Quality masks, normalization, detrending
 ├── detection/          # BLS, Lomb-Scargle, peaks, residual searches
-├── characterization/   # Fits, aliases, SNR, significance, uncertainty
+├── characterization/   # Fits, posteriors, aliases, SNR, uncertainty
+├── diagnostics/        # Odd/even, secondary, centroid, stellar density
 ├── features/           # Audited candidate feature extraction
 ├── classification/     # Training, inference, calibration, abstention
 ├── vetting/            # Centroid, pixel, crowding, source assessment
@@ -433,7 +444,10 @@ evaluation protocol is approved.
 
 - Zero or more candidates for each target, including explicit no-signal and failure outcomes.
 - Period, epoch, depth, duration, event count, phase coverage, and alternate aliases.
-- Detection SNR, empirical search significance, and calibrated class probabilities.
+- Detection SNR, SNR against correlated noise, a search-wide false-alarm probability when a calibrated
+  table is supplied, and class probabilities when a model is selected.
+- For `detect`: a vetting result with the measured value of every test, transit posteriors, the
+  completeness at the candidate's period and radius, and an HTML report.
 - Signal morphology: transit-like, eclipse-like, stellar variability, or other/artifact.
 - Independent source assessment: target-consistent, blend-suspected, or unresolved.
 - Provenance, quality flags, uncertainty intervals, configuration, and model/schema versions.
@@ -447,11 +461,16 @@ evaluation protocol is approved.
 - Require at least two observed events and flag two-event solutions as weakly constrained.
 - Retain distinct peaks, test half/double-period aliases, odd/even events, and secondary eclipses.
 - Search masked residuals for at most three distinct dip candidates per target.
-- Use two-pass robust biweight detrending (`wotan`): pass 1 with a baseline window (`0.75–1.0 d`) for
-  initial BLS search, and pass 2 masking detected events with a duration-scaled window
+- Scale the longest searched duration with period, in six period bands.
+- Use two-pass robust biweight detrending (`transiteye_biweight_v1`, the same on CPU and GPU): pass 1
+  with a baseline window (`0.75 d`) for the initial BLS search, and pass 2 masking detected events with a duration-scaled window
   `max(3 * duration, 0.5 d)`.
-- Run block-bootstrap parameter intervals and seeded noise-surrogate empirical search significance
-  (`N = 200` surrogates) on shortlisted candidates (`<= 3` per target).
+- Run block-bootstrap parameter intervals (`N = 200`) on shortlisted candidates (`<= 3` per target). The
+  earlier fixed-phase significance is disabled; false-alarm probabilities come from
+  `transiteye calibrate-fap`.
+- Move a candidate to twice its period when every second event is absent.
+- In `detect`, sample transit posteriors above SNR 7 and treat a candidate with an SNR below 5 against
+  correlated noise as not fully vetted.
 - Run two-tier independent source vetting: always evaluate `_lc.fits` centroid shifts (`MOM_CENTR1/2`),
   `SAP` vs `PDCSAP` depth consistency, and `CROWDSAP`/`FLFRCSAP` dilution, and run difference-image
   plus multi-aperture pixel vetting whenever a companion `_tp.fits` is provided or fetched for

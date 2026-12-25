@@ -39,6 +39,19 @@ Shared definitions, fixed before any phase runs:
   returns no candidate. Orbits with a/R* < 2 (inside the Roche limit) are excluded and counted.
 - **Determinism.** Every random draw is seeded from (config seed, host id, cell, trial index).
 
+Status on 2026-12-25 (all code merged into `main`, PRs #18 to #21; evidence in PROGRESS):
+
+| Phase | State |
+|---|---|
+| 1 Search correctness | Gate passed 2026-12-12 |
+| 2 Completeness map | Gate passed 2026-12-23 on map v3, after v1 and v2 failed earlier forms of it |
+| 3 Known-planet audit | Audit done; the (period, radius) calibration check **failed** |
+| 4 MCMC | Built; (a) interval coverage **failed** narrowly (17 of 20 checks), (b) published values **failed** on T0 |
+| 5 Tool and comparisons | Tool, TLS comparison and vetting measurement done; in the ten-star check all five planets were found and three of five binaries were found and rejected, two were missed; the release gate is open because of phases 3 and 4 |
+
+The user decided on 2026-12-25 to merge with these failures recorded and to fix them later. Any new
+coverage run needs its rule fixed here first and starts only when the user asks for it.
+
 ### Phase 1 — Search correctness and a single search entry point
 
 Goal: the map must measure the detector the tool actually runs, not a frozen variant of it.
@@ -123,15 +136,16 @@ Goal: P(recovered | period, radius) with honest binomial errors, from one comman
 
 Goal: every confirmed planet in the sample is recovered, or its miss has a measured reason.
 
-- [ ] Run `blind_search` on each confirmed-planet host in the local archive (catalogue ephemerides
+- [x] Run `blind_search` on each confirmed-planet host in the local archive (catalogue ephemerides
   are used only for scoring, never as search input).
-- [ ] One row per planet: recovered (direct or alias) or missed, with the first applicable reason
+- [x] One row per planet: recovered (direct or alias) or missed, with the first applicable reason
   from a fixed ladder: fewer than two transits in valid cadences; period outside the searched
   range; expected SNR below threshold; transit depth removed by detrending (measured retention <
   0.5); outranked by a stronger signal in the same light curve (found when that signal is masked);
   unexplained.
 - [ ] Cross-check against the map: the sum of map probabilities at each planet's (P, Rp) must agree
-  with the recovered count within its Poisson-binomial 95% interval.
+  with the recovered count within its Poisson-binomial 95% interval. **Failed** 2026-12-23: 464
+  recovered, 651 +/- 13 predicted. Judged by expected SNR the two agree (529 against 539 +/- 8).
 - Done when: zero "unexplained" rows remain, or each one is investigated and documented; the map
   calibration check passes; `transiteye audit-known-planets` regenerates the table.
 - Verification: the table and the calibration check in PROGRESS; tests for every ladder rung on
@@ -141,13 +155,14 @@ Goal: every confirmed planet in the sample is recovered, or its miss has a measu
 
 Goal: posteriors for each candidate, with a convergence check that cannot be skipped.
 
-- [ ] Add `emcee` and a batman likelihood: T0, P, Rp/R*, b, ρ*, Kipping q1 and q2, a jitter term;
+- [x] Add `emcee` and a batman likelihood: T0, P, Rp/R*, b, ρ*, Kipping q1 and q2, a jitter term;
   supersampled over the product's exposure; detrended flux with known events masked (Phase 1).
-- [ ] Compute the integrated autocorrelation time τ for every parameter; require chain length
+- [x] Compute the integrated autocorrelation time τ for every parameter; require chain length
   ≥ 50 τ_max after burn-in (burn-in = 5 τ_max) and a stable τ estimate, otherwise extend the chain
   up to a cap and then flag the fit "unconverged".
 - [ ] Optional: a celerite2 GP noise model for variable hosts, selected by a pre-declared
-  variability statistic, compared with the biweight path on injections.
+  variability statistic, compared with the biweight path on injections. Not done in this form. A
+  celerite2 noise model is used in every fit since 2026-12-24, on the detrended flux.
 - Done when: (a) on injections the 68% and 95% credible intervals cover the truth at nominal rates
   (Wilson intervals include 0.68 and 0.95) for P, T0, Rp/R*, b and ρ*; (b) on recovered known
   planets, pulls against archive values have median |pull| < 1 and no unconverged fit is reported as
@@ -173,6 +188,8 @@ Goal: posteriors for each candidate, with a convergence check that cannot be ski
     comparison is not run and (b) stays recorded as failed.
   - Then the comparison on 60 *other* planets (the first 60 excluded, seed 20261224), with the same
     selection rule, pull definition and limit. If it fails, (b) is recorded as not met.
+- Outcome 2026-12-25: the coverage rule **failed** (17 of 20 checks; misses of 0.002 to 0.013), so the
+  comparison was not repeated and (b) stays failed.
 - Verification: simulation-based coverage test (small version in CI); known-planet comparison
   table in PROGRESS.
 
@@ -180,14 +197,14 @@ Goal: posteriors for each candidate, with a convergence check that cannot be ski
 
 Goal: one command from a TIC to a vetted, characterised, inspectable candidate report.
 
-- [ ] `transiteye detect TIC <id>`: fetch verified products, blind search, vetting (odd/even,
+- [x] `transiteye detect TIC <id>`: fetch verified products, blind search, vetting (odd/even,
   secondary, centroid, density), MCMC fit, and a self-contained HTML report with the vetting plots
   and the completeness at the candidate's period and radius. The report states that candidates are
   not confirmed planets.
-- [ ] Transit Least Squares as an optional search back end, compared with BLS on the identical
+- [x] Transit Least Squares as an optional search back end, compared with BLS on the identical
   Phase 2 injections (same seeds and hosts): a second map and a per-cell difference with paired
   binomial tests.
-- [ ] Vetting reliability (added 2026-12-23 after map v3 measured false detections on 46% of its
+- [x] Vetting reliability (added 2026-12-23 after map v3 measured false detections on 46% of its
   stars; reported without a gate, since no criterion was set in advance). `transiteye
   measure-vetting` applies the unchanged vetting thresholds to inverted light curves (every
   detection is false) and to 300 recovered injections (every match is a planet), so rejection and

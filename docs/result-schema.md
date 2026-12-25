@@ -2,12 +2,14 @@
 
 Every target analysis produces a self-contained, versioned directory bundle (`.transiteye-workspace/results/<analysis_id>/`).
 
-**Remediation note:** Current schema-v2 output uses `null` for uncomputed search significance and
+**Current version:** new bundles use schema v3. Versions 2 and 3 are both readable.
+
+**Missing values:** Since schema v2, output uses `null` for uncomputed search significance and
 for unavailable classifier probabilities/confidence in Parquet. The corresponding JSON classification
 has an empty probability map, a null prediction and model version, and `abstained: true`, while
 retaining independent source assessment. Missing-reason entries distinguish these states. Older v2
 bundles remain readable, but their fixed-phase `search_significance` values are not validated as
-search-wide significance. Interval coverage also remains under investigation.
+search-wide significance. The coverage of the bootstrap intervals has not been established.
 
 New schema-v3 bundles add `analysis_settings`, `code_version`, `code_sha256`, `model_id`, and
 `model_sha256` to `result.json`. Model checksums are absent for in-memory models without a persisted
@@ -23,17 +25,22 @@ limb-darkened transit shape for a circular orbit and a dark companion; `stellar_
 ln(rho_obs / rho_catalogue) divided by its 1-sigma error (profile-likelihood half-width combined
 with the catalogue logg/radius error); and `companion_radius_rearth`, k * R* (dilution-corrected for
 SAP flux). They are computed for candidates with `detection_snr` >= `density_diagnostic_min_snr`
-when the product has LOGG and RADIUS. Related flags: `stellar_density_inconsistent` (|z| > 3),
+(7 by default since 2026-12-24, 10 before) when the product has LOGG and RADIUS. Related flags: `stellar_density_inconsistent` (|z| > 3),
 `grazing_geometry` (b > 1 - k) and `companion_too_large_for_planet` (> 24.7 R_Earth = 2.2 R_Jup).
 Eclipse diagnostics (added 2026-12-10, nullable, also Parquet columns): `odd_even_depth_z`, the
 odd-minus-even template depth difference as a Gaussian-equivalent z (per-event errors with Welch
-degrees of freedom); `secondary_depth_ppm`, `secondary_snr` and `secondary_phase` for the deepest
+degrees of freedom; since 2026-12-24 `odd_even_method = "local_control"` gives each event its own
+baseline and scales the errors to out-of-transit windows, and `"template"` is the earlier test); `secondary_depth_ppm`, `secondary_snr` and `secondary_phase` for the deepest
 box dip at any phase outside the primary (SNR against the phase-to-phase spread of box depths).
 Flags: `odd_even_depth_mismatch` and `true_period_may_be_double` (|z| > 3; distinct from the
 search-stage `odd_even_mismatch`, a 40% relative difference without a significance test),
 `significant_secondary` (1% search-wide false-alarm threshold over P/T independent phases),
 `secondary_too_deep_for_planet` (depth − 3σ above an albedo-1 plus hottest-day-side planetary limit)
 and `eccentric_secondary` (more than 1.5 T/P from phase 0.5).
+Period correction (added 2026-12-24, `resolve_half_period = true`): when every second event is absent,
+the candidate is moved to twice its period and flagged `period_doubled_every_second_event_absent`; the
+period found by the search is kept in `aliases_days`. `single_event_period_unknown` is added when
+fewer than two events remain. `fit_at_bound` marks a trapezoid fit that ended on a parameter limit.
 Centroid diagnostic (added 2026-12-10, nullable, also Parquet columns):
 `centroid_source_offset_arcsec` and `centroid_source_offset_sigma_arcsec`, the transiting source's
 distance from the out-of-transit light centroid, |Δc| (1 − δ)/δ, from per-event centroid shifts
@@ -46,9 +53,9 @@ for bootstrap refits when that stage runs, and recorded even when fast screening
 Schema-v3 bundles also contain `integrity.json`, recording SHA-256 checksums of the three data files.
 This detects accidental corruption during cache replay; it does not authenticate untrusted bundles.
 The provenance metadata records the actual selected FITS flux column as `selected_flux`.
-`trapezoid_exposure_days` is used by both fitting models and bootstrap refits. Its `exposure_status`
-is `user_supplied` when passed explicitly and `fixed_assumption_unverified` for the historic two-minute
-fallback. Raw frame keywords remain in the input metadata; sampling `TIMEDEL` and total `EXPOSURE`
+`analysis_settings.trapezoid_exposure_days` is the user-supplied exposure or the two-minute fallback,
+and its `exposure_status` is `user_supplied` or `fixed_assumption_unverified`. It is not necessarily
+the exposure that was used: read `fit_exposure_days` and `fit_exposure_source` for that. Raw frame keywords remain in the input metadata; sampling `TIMEDEL` and total `EXPOSURE`
 are not automatically interpreted as exposure per cadence.
 `candidate_errors` records fitting failures by candidate ID. Candidates with a `fit_failed` flag
 retain preliminary detector estimates, have no fitted model, and lack physical classification.
@@ -67,14 +74,17 @@ computed from a single flux product. Historical bundles retain their original so
 ```text
 bundle/
 ├── result.json          # Target-level metadata, candidates summary, classifications, and 68%/95% intervals
+├── integrity.json       # SHA-256 checksums of the other three files (schema v3)
 ├── arrays.npz           # Compressed numerical time-series, periodograms, fitted models, and TPF difference stamps
 └── candidates.parquet   # Tabular dataframe of all detected transit candidates, probabilities, and vetting metrics
 ```
 
 ### 1. `result.json`
+A shortened example with invented values. The v3 provenance fields and diagnostics described above are
+left out.
 ```json
 {
-  "schema_version": "2",
+  "schema_version": "3",
   "analysis_id": "analysis_261136679_1729753821",
   "target_id": "261136679",
   "status": "complete",
@@ -96,7 +106,7 @@ bundle/
       "detection_snr": 24.1,
       "red_noise_snr": 17.8,
       "false_alarm_probability": 0.004,
-      "search_significance": 0.995,
+      "search_significance": null,
       "aliases_days": [3.13395, 12.5358],
       "flags": []
     }
@@ -145,3 +155,34 @@ Contains compressed NumPy arrays using canonical backend keys:
 
 ### 3. `candidates.parquet`
 Apache Parquet columnar table containing all fitted parameters, dilution-corrected depth (populated only for SAP flux; PDCSAP is already crowding-corrected by SPOC), calibrated class probabilities (`prob_transit_like`, `prob_eclipse_like`, `prob_stellar_variability`, `prob_other_artifact`), two distinct signal-to-noise statistics (`detection_snr`: the white-noise BLS statistic that gated the search; `red_noise_snr`: the Pont et al. 2006 red-noise SNR of the refined fit, added 2026-12-10 as a nullable column, absent in older bundles), the search-wide `false_alarm_probability` (added 2026-12-10, nullable: the probability that the maximum `detection_snr` of a complete blind search on a noise-only null light curve reaches this candidate's `detection_snr`, read from a Ledger B table built by `transiteye calibrate-fap`; null when no table was supplied or the table's search-settings fingerprint does not match, and flagged `fap_extrapolated` when it comes from the Gumbel tail beyond the sampled null maxima), and spatial vetting diagnostics (`centroid_shift_sigma`, `crowdsap_value`, `sap_to_pdcsap_depth_ratio`, `difference_image_offset_pixels`, `aperture_depth_growth_ratio`) for each detected candidate.
+
+## `detect` report (`report.json`)
+
+`transiteye detect` writes one `report.json` (schema version 1) and one `report.html` per target. Each
+sector also has its own result bundle, as described above. The plots appear only in the HTML.
+
+| Field | Content |
+|---|---|
+| `disclaimer`, `interval_note` | The statements that candidates are not confirmed planets and that intervals are approximate |
+| `analysis_settings`, `mcmc_settings` | Every option used |
+| `completeness_config_sha256` | Identity of the completeness map, or null |
+| `sectors[]` | One entry per sector: target, `bundle_path`, `stellar_radius_rsun`, `noise_ppm`, `fit_exposure_days`, `candidates[]`, and `duplicates[]` when one signal was found twice |
+
+Each entry of `candidates[]` contains:
+
+| Field | Content |
+|---|---|
+| `candidate` | The candidate record from the result bundle |
+| `vetting.status` | `candidate`, `insufficient_vetting` or `likely_false_positive` |
+| `vetting.failed` | Names of the failed tests |
+| `vetting.odd_even`, `.secondary`, `.centroid`, `.stellar_density`, `.radius` | `true` passed, `false` failed, `null` not computed |
+| `vetting.above_red_noise` | Whether `red_noise_snr` is at least 5; `false` gives `insufficient_vetting`, and `null` means that it was not computed |
+| `vetting.fit_at_bound`, `vetting.notes` | Whether the trapezoid fit ended on a limit, and the measured values |
+| `mcmc` | `converged`, `steps`, `walkers`, `tau_max`, `acceptance_fraction`, `samples`, `flags`, `summary` (2.5, 16, 50, 84 and 97.5 percentiles) and `hpd` (low 68, high 68, low 95, high 95) |
+| `mcmc_error` | Why there is no posterior, for example an SNR below the limit |
+| `radius_rearth` | The radius used for vetting and completeness |
+| `completeness`, `completeness_similar_stars` | Recovery fraction for all map stars, and for stars about as noisy as the target |
+
+`report.json` keeps the numbers of every chain. The HTML withholds them when `converged` is false or when
+`flags` contains `model_misfit_error_scale_at_ceiling` or `grazing_or_degenerate_impact_parameter`;
+other readers of the file should do the same.

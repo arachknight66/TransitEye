@@ -23,13 +23,22 @@ All targets belong to exactly one of four non-overlapping partitions:
 4. `test`: Reserved for a predeclared independent evaluation. The v1 test was already opened and
    cannot be treated as a fresh independent test of the current pipeline.
 
+### Completeness stars
+Two further samples, used only to measure the planet search, carry the split name
+`completeness_substrate`. Each holds 400 randomly drawn SPOC 2-minute light curves: sectors 14, 27, 40,
+55 and 67 for maps v1 and v2, and sectors 17, 33, 46, 58 and 72 for map v3. The two samples share no star
+with each other or with the development cohort. They have no labels and are never used to train or
+evaluate a classifier. Stars without a catalogued radius, surface gravity or temperature cannot be
+used, which leaves 298 and 294.
+
 ## 2. Prohibition of Information Leakage
 The feature extraction registry enforces automated AST and runtime audits:
 - **Prohibited Terms**: Catalog labels, target identifiers, known ephemerides and split metadata must
   not enter model features. FITS stellar temperature can influence limb-darkening and a derived
   fit-comparison feature; it is not a classifier column, but that indirect influence is an input.
 - **Unlabeled Targets**: Targets absent from exoplanet archives are treated as **unlabeled**, never as negative training examples.
-- **Controlled Synthetic Augmentation**: Synthetic transit injections (`batman` models with realistic limb darkening and SNR distributions) are restricted exclusively to `train` targets.
+- **Controlled Synthetic Augmentation**: Synthetic transit injections (`batman` models with realistic limb darkening and SNR distributions) for training are restricted to `train` targets. Injections that measure the search go only into the
+  completeness stars.
 
 ## 3. Catalog Ingestion & Provenance Tracking
 Curated labels are snapshotted in `manifests/pilot_labels.v1.json` with immutable audit trails:

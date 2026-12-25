@@ -5,18 +5,46 @@ TransitEye requires Python 3.11 and uses `uv` for reproducible environment manag
 
 ```bash
 # Clone the repository
-git clone https://github.com/USICT/TransitEye.git
+git clone https://github.com/arachknight66/TransitEye.git
 cd TransitEye
 
-# Sync dependencies locked
-uv sync --locked
+# Install the locked dependencies, including the desktop
+uv sync --locked --extra desktop
 
 # Launch the interactive desktop interface
-uv run transiteye-desktop
+uv run --no-sync transiteye-desktop
 ```
 
 ## 2. Command-Line Workflows
 The backend is completely headless and runs without GUI dependencies.
+
+### Searching a star for planets
+
+```bash
+uv run --no-sync transiteye detect "TIC 307210830" --out results/tic307210830 \
+    --completeness .transiteye-workspace/completeness_v3/completeness.json
+```
+
+Use `--fits path/to/lc.fits` (repeatable) for local TESS files and `--max-sectors N` to limit the
+work. `--completeness` is optional; the README shows how to build the map. Open `report.html` in the
+output folder. Each signal has one of three results:
+
+| Result | Meaning |
+|---|---|
+| `candidate` | Passed every test that could be computed. It is not a confirmed planet. |
+| `insufficient_vetting` | The odd/even or secondary-eclipse test could not be computed, or the signal is too weak against the star's own correlated noise (SNR below 5). |
+| `likely_false_positive` | Failed at least one test. The report names it. |
+
+Before trusting a `candidate`:
+
+- Look at the light curve if the star varies. In tests a false alarm passed on 17 of 294 stars, and
+  every strong one was on a star with a signal of its own.
+- Check the flags. `period_doubled_every_second_event_absent` means the search found half the
+  period and the tool corrected it. `single_event_period_unknown` means that only one event is
+  left after the correction, so the period is a guess.
+- Treat the fitted ranges as approximate. Fits that did not converge, do not match the data or are
+  grazing are withheld.
+- Read the completeness for similar stars, not the all-star average, when both are shown.
 
 ### Finding and fetching archive light curves
 
@@ -30,8 +58,9 @@ uv run python -m transiteye inspect-target-set path/to/fetched/manifest.json
 Supply `--catalog TIC` or `--catalog KIC` for an unqualified number. The fetch command freezes
 its discovered products in a manifest and verifies FITS target identity before accepting each
 download. A failed download or mismatched file stops the fetch; rerun the same command after
-correcting the archive problem. This workflow currently fetches data for review. Kepler analysis,
-combined observations, and the desktop lookup interface are subsequent development slices.
+correcting the archive problem. This workflow fetches data for review; `detect` fetches and
+analyses TESS data in one step. Kepler analysis, combined multi-sector analysis, and the desktop
+lookup interface are not available yet.
 `inspect-target-set` checks that every product is present and reports its archive URI, checksum,
 provider, cadence estimate, and BJD-TDB coverage, together with cadence, overlap-winner,
 selected/excluded, and per-reason counts. Cadence width is a sampling proxy where no exposure is
@@ -44,21 +73,18 @@ with an unknown width remain unresolved.
 
 The backend also has an explicit BLS maximum trial-period budget and a standalone joint trapezoid
 fit that shares event timing and shape while estimating depth independently for each observation.
-These components are not yet connected to an end-to-end combined-analysis command or the desktop;
+The library module `transiteye.execution.combined` joins them, but no command or desktop view uses it;
 `inspect-target-set` remains an inventory validator, not a signal analysis. Existing single-file
 behavior and result-bundle schemas are unchanged, and v1 manifests remain readable.
 
 A separate exposure resolver accepts a user-supplied duration or computes `INT_TIME * NUM_FRM` as
 a frame-sum boxcar approximation. It reports exposure as missing when those header values are
 unavailable, and does not use Kepler `TIMEDEL` or aggregate `EXPOSURE`/`LIVETIME` as an exposure
-measurement. This resolver is not yet connected to combined analysis; its focused tests pass
-(7 tests).
+measurement. Single-target fits use it by default.
 
 `prepare_observation_set` independently normalizes and detrends each observation, retains selected
 rows' original cadence indices, and uses one common BJD-TDB origin for sorted numerical arrays. It
-rejects unresolved overlap (6 focused tests pass). It does not run BLS or the joint trapezoid fit;
-those standalone components are not yet wired into an end-to-end combined-analysis service or the
-desktop.
+rejects unresolved overlap.
 
 ### Analyzing a Single TESS Target
 ```bash
@@ -84,11 +110,9 @@ Query the SQLite WAL state database for ongoing or completed jobs:
 uv run python -m transiteye job-status <job_id>
 ```
 
-### Running Locked Evaluation Protocol
-Execute the single-shot evaluation suite and produce report artifacts:
-```bash
-uv run python -m transiteye run-locked-evaluation
-```
+### Locked evaluation (disabled)
+`run-locked-evaluation` stops with an error on purpose. The old evaluator used true labels to modify
+features, so its results are invalid. A new evaluation needs a new protocol and unopened data.
 
 ## 3. Interactive Desktop Application
 Launch the desktop UI with:
@@ -102,7 +126,7 @@ uv run transiteye-desktop
    - Interactive BLS periodogram highlighting fundamental period and harmonic aliases ($P/2, 2P$).
    - Phase-folded transit profile with real-time binned median curves, fitted limb-darkened trapezoid/batman curves, and residual plots.
 2. **Classification & Vetting Cards**:
-   - Real-time calibrated probability bar chart with automatic abstention alerts.
+   - Class probabilities and abstention alerts, when a classification model is selected.
    - Astrometric centroid shift display and companion TPF difference image viewer.
 3. **Sector Batch Runner**:
    - Manage multi-worker batch processing with live target status, throughput (targets/sec), and pause/cancel controls.
@@ -119,7 +143,8 @@ TransitEye automatically detects NVIDIA GPUs with CUDA capability. To force CPU 
 ## 5. Interpreting Machine Learning Outputs
 
 ### 5.1 Classification Schema in `result.json`
-Every analyzed candidate includes a structured `classification` record:
+No model runs unless you select one. Without a model the record has no predicted class and
+`abstained` is `true`. With one, each candidate has a record like this (example values):
 ```json
 {
   "predicted_class": "transit_like",
@@ -137,7 +162,7 @@ Every analyzed candidate includes a structured `classification` record:
 
 ### 5.2 Key Fields & Scientific Meaning
 - **`predicted_class`**: One of `transit_like`, `eclipse_like`, `stellar_variability`, `other_artifact`, or `null` (if abstained).
-- **`probabilities`**: Platt-calibrated posterior probabilities summing to 1.0. These represent frequentist empirical reliability (e.g., across candidates with $P \approx 0.90$, approximately 90% are true positives).
+- **`probabilities`**: Platt-scaled class probabilities summing to 1.0. Their calibration has not been validated for the current pipeline, so do not read 0.90 as "90% are correct", and never as the probability of a planet.
 - **`source_assessment`**: Independent spatial vetting assessment (`TARGET_CONSISTENT`, `BLEND_SUSPECTED`, `UNRESOLVED`, or `NOT_ASSESSED`). Morphology and source location are completely decoupled.
 - **`abstained`**: Boolean flag. Set to `true` when confidence is $< 0.40$, margin is $< 0.10$, or feature values fall out-of-distribution.
 
@@ -146,8 +171,8 @@ Every analyzed candidate includes a structured `classification` record:
 from pathlib import Path
 from transiteye.classification.models import ModelBundle
 
-# Load the frozen model bundle
-bundle = ModelBundle.load(Path("models/morphology_v1"))
+# Load a model bundle you trust (loading a pickled model can execute code)
+bundle = ModelBundle.load(Path("path/to/model_bundle"))
 
 # Classify an extracted feature dictionary
 classification = bundle.predict(features)
