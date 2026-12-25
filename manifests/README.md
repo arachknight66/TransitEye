@@ -88,3 +88,11 @@ absent in these archive products. Per-HDU checksum-header results are retained i
 TOI overlay is stored as `labels_toi_proxy.v1.parquet`, with all TIC-matched events in
 `toi_matches.v1.jsonl` and the audit in `toi_crossmatch_report.v1.json`. Catalog IDs, dispositions,
 ephemerides, and TIC parameters must not be used as model features.
+
+## Search measurements
+
+- `ledger_a_real_hosts.v1.json`: the 30 train-partition stars used to measure how much transit depth
+  detrending preserves.
+- The completeness stars are not stored here. `scripts/build_completeness_substrate.py` draws them, and
+  their manifest is written beside the files under `.transiteye-workspace/completeness_substrate/` (maps
+  v1 and v2) and `.transiteye-workspace/completeness_substrate_v3/` (map v3).
