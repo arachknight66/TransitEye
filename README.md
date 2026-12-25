@@ -1,21 +1,47 @@
 # TransitEye
 
-TransitEye is a reproducible, CUDA-accelerated (with deterministic CPU fallback) scientific system and PyQt6 desktop workstation for detecting, characterizing, classifying, and vetting signals in noisy TESS light curves.
+TransitEye searches TESS light curves for transiting planets. It finds periodic dips without using
+any catalogue information, tests each one against the common false alarms, fits a transit model, and
+reports how likely the search was to find such a planet at all. It runs from the command line
+(`transiteye`) or a PyQt6 desktop application, on a CPU or an NVIDIA GPU.
 
-**Scientific remediation in progress:** Earlier synthetic-cohort and legacy locked-evaluation
-results are invalid because their evaluation used label-conditioned features and non-independent
-references. The historical PDF and release claims must not be used as evidence of performance.
-The real-catalog v1 evaluation is documented separately in the [model card](docs/model-card.md);
-its labels are catalog-derived proxies. New results do not currently report empirical search
-significance, and classification is unavailable unless an explicitly selected model is supplied.
+**A TransitEye candidate is not a confirmed planet.** Confirmation needs independent evidence, such
+as radial velocities or high-resolution imaging.
+
+## What has been measured
+
+Numbers are from [PROGRESS.md](PROGRESS.md), which also records the runs that failed.
+
+| Question | Result (December 2026) |
+|---|---|
+| Does the search find planets with a strong signal? | Yes: 1,517 of 1,517 injected planets with a signal-to-noise ratio (SNR) above 20 against the star's own correlated noise, on 294 stars kept for this test. Two earlier maps failed earlier forms of this test. |
+| Where does the search reach 50% recovery? | At an expected SNR of about 8. |
+| What does vetting keep and reject? | It keeps 255 of 296 injected planets. A false alarm still passes on 17 of 294 stars. The strong ones (SNR 10 and above) are all on stars with a signal of their own, so inspect those by eye. |
+| Can a map value be read as the chance for one particular star? | No. For 1,455 known planets the map predicted 651 recoveries and 464 were found. Compared at equal SNR, the two agree. The likely reason is that many of these stars are noisier than the map's, which holds for the 901 planets where it could be tested. |
+| Are the fitted error bars reliable? | Approximately. With drifting noise the 68% ranges held the true value 65–75% of the time, and 17 of 20 coverage checks passed, so the test fixed in advance failed narrowly. |
+| Do fits agree with published values? | Not yet shown. The comparison of 60 known planets failed narrowly on transit time, with an earlier noise model, and has not been repeated. |
+
+The false alarms are measured on inverted light curves. They stand for stellar variability and
+instrument effects, not for eclipsing binaries that mimic planets.
+
+**Classifier results are separate and older.** The synthetic-cohort and legacy locked-evaluation
+scores are invalid, because that evaluation used label-conditioned features and references that were
+not independent. The historical PDF and v0.1.0 release claims must not be used as evidence of
+performance. The [model card](docs/model-card.md) describes the later real-catalogue evaluation,
+whose labels are catalogue-derived proxies. The planet search does not use a classifier, and
+analyses run without one unless you select a model.
 
 ## Key Capabilities
 
-- **Quality-Aware Two-Pass Detrending**: Iterative duration-aware Tukey biweight filtering with in-transit masking (Pass 2) and CUDA GPU acceleration (`MAX_BUF = 2048`).
-- **Blind Detection & Characterization**: Box Least-Squares (BLS), Lomb-Scargle variability analysis, trapezoid and `batman` fits, red-noise SNR, and moving-block bootstrap intervals. Exposure handling and interval coverage are under review.
-- **Optional Morphology Classification**: An explicitly selected model provides four morphology classes with abstention; model performance and calibration depend on its training and validation data.
-- **Independent Two-Tier Spatial Vetting**: Decoupled astrometric centroid shift analysis (`MOM_CENTR1/2`, `CROWDSAP`) and companion Target Pixel File (`_tp.fits`) difference-image + multi-aperture growth vetting.
-- **Desktop Workstation & Batch Engine**: Responsive PyQt6 + PyQtGraph interface (`transiteye-desktop`) communicating with the headless backend via versioned result bundles (`result.json`, `arrays.npz`, `candidates.parquet`), `.teye.json` sessions, PNG/PDF/SVG vetting sheets, and SQLite WAL batch jobs.
+- **Planet search (`transiteye detect`)**: blind search, vetting, transit fit and a self-contained HTML report for one star.
+- **Completeness map (`transiteye completeness`)**: injects simulated planets into real light curves and measures the recovered fraction by period and radius.
+- **Detrending**: two-pass sliding Tukey biweight, the same estimator on CPU and GPU, with transits masked in the second pass.
+- **Detection**: Box Least Squares (BLS) over period bands with physically scaled durations, or Transit Least Squares (TLS) as an option for the completeness map. On the same injections BLS recovered 39.2% and TLS 34.8% at their default thresholds, so BLS is the default. The two thresholds have not been matched for false alarms.
+- **Vetting**: odd/even depths, secondary eclipse at any phase, centroid shift, stellar density, companion radius, and SNR against correlated noise.
+- **Transit fits**: trapezoid and limb-darkened `batman` fits, plus `emcee` posteriors with a Gaussian-process noise model and a compulsory convergence check.
+- **Source assessment**: centroid shifts from the light curve, and difference images and aperture growth when a Target Pixel File is supplied.
+- **Optional morphology classification**: an explicitly selected model gives four classes with abstention.
+- **Desktop and batch**: PyQt6 and PyQtGraph interface (`transiteye-desktop`), versioned result bundles, saved sessions, vetting sheets, and resumable batch jobs.
 
 ## Quick Start
 
@@ -39,14 +65,22 @@ uv run --no-sync transiteye detect "TIC 307210830" --out results/tic307210830 \
   --completeness .transiteye-workspace/completeness_v3/completeness.json
 ```
 
-`detect` fetches the target's SPOC 2-min sectors (or takes `--fits` files), runs the blind BLS
-search on each sector, vets every candidate (odd/even depth, secondary eclipse, centroid offset,
-stellar density, radius below 22.4 Earth radii), samples the transit posterior with emcee for
-candidates above SNR 7 (median with 68% highest-posterior-density intervals; unconverged chains
-are flagged), and looks up the injection-recovery completeness at the candidate's period and
-radius, on map stars about as noisy as the target (the all-star average overstates the chance of
-recovery on noisy stars; the report says when the map has no comparable stars). It writes `report.json` and a self-contained `report.html`. A candidate that passes every
-test is a planet candidate, not a confirmed planet: confirmation needs independent follow-up.
+`detect` fetches the target's SPOC 2-minute sectors (or takes `--fits` files) and searches each
+sector separately. It writes `report.json` and a self-contained `report.html`. For every signal:
+
+1. **Period check.** If every second event is absent, the period is doubled and the signal flagged.
+2. **Vetting.** The tests are odd/even depth and centroid shift (|z| below 3), secondary eclipse (SNR
+   below 7.1), stellar density (|z| below 3) and companion radius (below 22.4 Earth radii). A
+   signal that fails any of them is a `likely_false_positive`. If the odd/even or secondary test
+   could not be computed, or the SNR against the star's correlated noise is below 5, the result is
+   `insufficient_vetting`. Otherwise it is a `candidate`. A centroid, density or radius test that
+   could not be computed is shown as such but does not block a candidate.
+3. **Transit fit** above SNR 7. The report gives the median and the 68% highest-posterior-density
+   interval. It withholds the values when the chain did not converge, the model does not fit, or
+   the transit is grazing, and it states that the intervals are approximate.
+4. **Completeness** at the signal's period and radius, for all map stars and for stars about as
+   noisy as the target. The all-star average overstates the chance on noisy stars, and the report
+   says when the map has no comparable stars.
 
 ### Regenerate the completeness map
 
@@ -60,13 +94,17 @@ uv run --no-sync transiteye completeness --config configs/completeness.v3.toml \
 ```
 
 The substrate (400 SPOC 2-min products, none from the development cohort) is listed in the
-config; build it once with `scripts/build_completeness_substrate.py`. The TLS map uses
-`configs/completeness_tls.v1.toml` (needs `--extra tls`); compare the two trial by trial with
-`transiteye compare-completeness RUN_A RUN_B` (McNemar per cell, Holm-adjusted). `transiteye
-measure-vetting` runs the vetting on the same stars with inverted flux (every detection is false)
-and on recovered injections, so what vetting rejects and what it costs are measured together. The known-planet
-audit is `transiteye audit-known-planets`. The map's current gate status and limitations are in
-`PROGRESS.md`.
+config; build it once with `scripts/build_completeness_substrate.py`.
+
+The other measurements each have their own command (`--help` lists the options):
+
+| Command | What it measures |
+|---|---|
+| `compare-completeness RUN_A RUN_B` | Two maps trial by trial, for example BLS against TLS (`configs/completeness_tls.v1.toml`, needs `uv sync --extra tls`) |
+| `measure-vetting` | What vetting rejects on inverted light curves, where every detection is false, and what it keeps of recovered injections |
+| `calibrate-fap` | How often noise alone produces a given SNR in a complete search; `analyze-fits --fap-table` uses the result |
+| `audit-known-planets` | Whether each confirmed planet in a local archive is found, or why it is missed |
+| `compare-parameters` | Fitted parameters against published values for a sample of recovered planets |
 
 Preview official archive products for a qualified ID, then freeze and fetch them into the
 configured workspace:
@@ -89,20 +127,21 @@ mask. Cadence width is a sampling-window proxy, not exposure: with at least thre
 it uses the lower median positive spacing; with two, TIMEDEL is accepted only within 20% of measured
 spacing; singleton TIMEDEL is unknown. Intersecting spans with unknown widths remain unresolved.
 Combined preparation independently normalizes/detrends each observation and retains raw-row indices
-and the common BJD-TDB origin; it rejects unresolved overlap (6 focused tests pass). Standalone BLS
-and joint fitting are not wired into this preparation or an end-to-end service. The separate exposure
+and the common BJD-TDB origin; it rejects unresolved overlap. A library module
+(`transiteye.execution.combined`) runs one preliminary search and joint fit over several observations,
+but no command or desktop view uses it, so `detect` searches each sector separately. The exposure
 resolver accepts a user override or uses `INT_TIME * NUM_FRM` as a frame-sum boxcar approximation; it
-does not use `TIMEDEL` or aggregate `EXPOSURE`/`LIVETIME` as exposure (7 focused tests pass).
-Single-file analysis behavior and result-bundle schemas are unchanged, and v1 lookup manifests
-remain readable. This slice adds no model training or performance claim.
+does not use `TIMEDEL` or aggregate `EXPOSURE`/`LIVETIME` as exposure. Older v1 lookup manifests
+remain readable.
 
-When the per-cadence exposure is independently known, pass `--exposure-seconds` to individual or
-batch analysis. Otherwise the result explicitly flags the historical two-minute fit assumption.
+Fitted models are integrated over the product's own exposure (`INT_TIME * NUM_FRM`). When that is
+missing, a two-minute exposure is assumed; `fit_exposure_source` in the result says which was used.
+To set it yourself, pass `--exposure-seconds` to individual or batch analysis.
 The supplied duration is an effective boxcar approximation; it does not model separate frame readout
 gaps. The historical v1 classifier was not independently evaluated with the corrected physical-model
 integration. The trapezoid uses an exact boxcar integral; the physical model uses five sub-exposure
-samples. Physical-model convergence and interval coverage remain to be verified before making
-scientific accuracy claims.
+samples. The accuracy of that sampling and the coverage of the bootstrap intervals have not been
+established; the coverage figures above are for the `detect` posteriors.
 
 The default period search stops at half the observed time baseline. Since 2026-12-10 the search
 splits the period range into six logarithmic bands. Each band tests durations up to 1.3 times the
