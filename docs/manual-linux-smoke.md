@@ -22,7 +22,7 @@ gate passed until every applicable step succeeds and the evidence is recorded in
    settings return. A session without a result must say so; a missing or malformed referenced
    bundle must produce an error rather than silently claiming success.
 4. Export the selected candidate's vetting sheet as PNG. Check that the desktop remains responsive,
-   the file opens, the candidate and aliases are shown, and unavailable values are identified as
+   the file opens, the candidate, aliases and recorded warnings are shown, and unavailable values are identified as
    unavailable.
 5. On the **Batch** tab, select the same FITS file, CPU, and one worker. Start the job, record
    the displayed job ID, and check that it finishes with one completed target and no failures. Open

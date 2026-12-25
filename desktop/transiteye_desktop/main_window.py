@@ -9,10 +9,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtCore import QPointF, QSize, Qt
 from PyQt6.QtGui import (
     QAction,
     QColor,
+    QGuiApplication,
     QKeySequence,
     QLinearGradient,
     QPainter,
@@ -42,10 +43,10 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from transiteye.domain.flag_notes import describe_flags
 from transiteye_desktop import theme
 from transiteye_desktop.bridge import BackendProcessBridge
 from transiteye_desktop.bundle_loader import LoadedBundle, load_result_bundle
-from transiteye_desktop.flag_notes import describe_flags
 from transiteye_desktop.sample import resolve_sample
 from transiteye_desktop.widgets.batch_panel import BatchPanel
 from transiteye_desktop.widgets.candidate_table_widget import CandidateTableWidget
@@ -110,7 +111,10 @@ class TransitEyeMainWindow(QMainWindow):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("TransitEye")
-        self.resize(1400, 900)
+        # The screen's free area can be smaller than the preferred size on a scaled laptop display.
+        screen = QGuiApplication.primaryScreen()
+        size = QSize(1400, 900)
+        self.resize(size.boundedTo(screen.availableSize() * 0.95) if screen else size)
 
         self._bridge = BackendProcessBridge(self)
         self._current_bundle: LoadedBundle | None = None
@@ -347,7 +351,7 @@ class TransitEyeMainWindow(QMainWindow):
         closer.setSizes([560, 440, 400])
 
         self.result_splitter = page = QSplitter(Qt.Orientation.Vertical)
-        for widget, minimum in ((self.lc_widget, 185), (signals, 110), (closer, 240)):
+        for widget, minimum in ((self.lc_widget, 160), (signals, 136), (closer, 230)):
             widget.setMinimumHeight(minimum)
             page.addWidget(widget)
         page.setSizes([240, 172, 410])
@@ -728,7 +732,7 @@ class TransitEyeMainWindow(QMainWindow):
         # Without a signal there is nothing to fold or check, so the period search takes the space.
         for widget in (self.folded_widget, self.evidence_scroll, self.candidate_table):
             widget.setVisible(bool(bundle.candidates))
-        self.signals_panel.setMinimumHeight(110 if bundle.candidates else 40)
+        self.signals_panel.setMinimumHeight(136 if bundle.candidates else 40)
         self.signals_panel.setMaximumHeight(QWIDGETSIZE_MAX if bundle.candidates else 40)
         if self._signals_shown != bool(bundle.candidates):
             # Only a change between the two layouts resets the heights the user may have dragged.
@@ -766,6 +770,9 @@ class TransitEyeMainWindow(QMainWindow):
             errors = self._current_bundle.metadata.get("candidate_errors") or {}
             detail = errors.get(cand.candidate_id, "fit failed")
             self.lbl_status.setText(f"Fit failed; detector estimates are preliminary: {detail}")
+        else:
+            self.lbl_status.setText(
+                f"Showing signal {index + 1} of {len(self._current_bundle.candidates)}")
         self.folded_widget.set_candidate(
             candidate=cand,
             times=self._current_bundle.times,

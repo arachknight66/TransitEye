@@ -151,6 +151,13 @@ def load_result_bundle(bundle_dir: Path | str) -> LoadedBundle:
     parquet_path = bundle_path / "candidates.parquet"
     meta_classifications = meta.get("classifications") or {}
     meta_intervals = meta.get("parameter_intervals") or {}
+    # result.json holds the final flags and aliases. Bundles written before 2026-12-25 have an older
+    # list in the Parquet file, without the warnings that the vetting stages added.
+    meta_candidates = {
+        str(record.get("candidate_id")): record
+        for record in meta.get("candidates") or []
+        if isinstance(record, dict)
+    }
 
     if parquet_path.exists():
         table = pq.read_table(parquet_path)
@@ -194,7 +201,8 @@ def load_result_bundle(bundle_dir: Path | str) -> LoadedBundle:
             else:
                 cal_conf = None
 
-            raw_flags = row.get("flags")
+            final = meta_candidates.get(cand_id) or {}
+            raw_flags = final["flags"] if final.get("flags") is not None else row.get("flags")
             if isinstance(raw_flags, str):
                 flags_list = [f for f in raw_flags.split(",") if f]
             elif isinstance(raw_flags, list | tuple):
@@ -202,7 +210,9 @@ def load_result_bundle(bundle_dir: Path | str) -> LoadedBundle:
             else:
                 flags_list = []
 
-            raw_aliases = row.get("aliases_days")
+            raw_aliases = (
+                final["aliases_days"] if final.get("aliases_days") is not None else row.get("aliases_days")
+            )
             if isinstance(raw_aliases, list | tuple):
                 aliases_list = [float(a) for a in raw_aliases]
             else:

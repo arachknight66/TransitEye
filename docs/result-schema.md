@@ -57,6 +57,8 @@ The provenance metadata records the actual selected FITS flux column as `selecte
 and its `exposure_status` is `user_supplied` or `fixed_assumption_unverified`. It is not necessarily
 the exposure that was used: read `fit_exposure_days` and `fit_exposure_source` for that. Raw frame keywords remain in the input metadata; sampling `TIMEDEL` and total `EXPOSURE`
 are not automatically interpreted as exposure per cadence.
+In bundles written before 2026-12-25, the Parquet `flags` and `aliases_days` columns lack the entries added
+by the vetting stages. `result.json` is complete in every bundle, so read those two fields from it.
 `candidate_errors` records fitting failures by candidate ID. Candidates with a `fit_failed` flag
 retain preliminary detector estimates, have no fitted model, and lack physical classification.
 The `physical_quadrature_unvalidated` candidate flag indicates that an optional Batman curve was

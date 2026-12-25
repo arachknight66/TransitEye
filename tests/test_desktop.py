@@ -849,7 +849,7 @@ def test_checks_show_recorded_diagnostics_and_missing_reasons(qtbot, tmp_path: P
 def test_flag_wording_matches_flags_the_backend_sets() -> None:
     import re
 
-    from transiteye_desktop.flag_notes import FLAG_NOTES, describe_flags
+    from transiteye.domain.flag_notes import FLAG_NOTES, describe_flags
 
     source = Path(__file__).parents[1] / "src" / "transiteye"
     text = "".join(path.read_text(encoding="utf-8") for path in source.rglob("*.py"))
@@ -898,3 +898,46 @@ def test_theme_ships_its_font_and_text_contrast(qtbot) -> None:
         for ground in (theme.DUSK, theme.PANEL):
             ratio = (luminance(ink) + 0.05) / (luminance(ground) + 0.05)
             assert ratio >= 4.5, (ink, ground, ratio)
+
+
+def test_warnings_come_from_the_final_record_not_the_older_parquet_list(qtbot, tmp_path: Path) -> None:
+    bundle = _create_canonical_bundle(tmp_path / "stale")
+    _set_candidate_columns(bundle, flags=["weak_two_event"])
+    doc = json.loads((bundle / "result.json").read_text())
+    doc["candidates"] = [{
+        "candidate_id": "cand_01", "aliases_days": [7.5],
+        "flags": ["weak_two_event", "significant_secondary", "true_period_may_be_double"],
+    }]
+    (bundle / "result.json").write_text(json.dumps(doc))
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    window.display_bundle_from_path(bundle)
+    details = window.lbl_candidate_details.text()
+    assert "significant second dip" in details
+    assert "twice the one shown" in details
+    assert "7.5000 d" in details
+
+
+def test_fit_failure_message_leaves_with_its_signal(qtbot, tmp_path: Path) -> None:
+    bundle = _create_canonical_bundle(tmp_path / "two")
+    path = bundle / "candidates.parquet"
+    row = pq.read_table(path).to_pylist()[0]
+    pq.write_table(pa.Table.from_pylist(
+        [{**row, "flags": ["fit_failed"]}, {**row, "candidate_id": "cand_02", "flags": []}]), path)
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    window.display_bundle_from_path(bundle)
+    window._on_candidate_selected(0)
+    assert "Fit failed" in window.lbl_status.text()
+    window.candidate_table.table.selectRow(1)
+    assert window.lbl_status.text() == "Showing signal 2 of 2"
+
+
+def test_starting_a_batch_replaces_the_previous_totals(qtbot) -> None:
+    panel = BatchPanel()
+    qtbot.addWidget(panel)
+    panel.on_batch_progress({"target_id": "a", "status": "completed", "completed_targets": 3,
+                             "failed_targets": 0, "total_targets": 3})
+    panel.txt_source.setText("/data")
+    panel.btn_start.click()
+    assert panel.lbl_stats.text() == "Batch started; no target has finished yet."
