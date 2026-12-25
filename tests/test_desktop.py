@@ -941,3 +941,25 @@ def test_starting_a_batch_replaces_the_previous_totals(qtbot) -> None:
     panel.txt_source.setText("/data")
     panel.btn_start.click()
     assert panel.lbl_stats.text() == "Batch started; no target has finished yet."
+
+
+def test_opening_another_stars_result_drops_the_unrelated_input(qtbot, tmp_path: Path) -> None:
+    bundle = _create_canonical_bundle(tmp_path / "saved")
+    doc = json.loads((bundle / "result.json").read_text())
+    own = tmp_path / "own_lc.fits"
+    doc.setdefault("provenance", {})["source_path"] = str(own)
+    (bundle / "result.json").write_text(json.dumps(doc))
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+
+    window.select_input(own)
+    window.display_bundle_from_path(bundle)
+    assert window._current_fits == own
+
+    window.select_input(tmp_path / "other_lc.fits")
+    window.display_bundle_from_path(bundle)
+    assert window._current_fits is None
+    assert "other_lc.fits" not in window.lbl_input.text()
+    assert not window.btn_analyze.isEnabled()
+    session = json.loads(window.save_session(tmp_path / "s.teye.json").read_text())
+    assert session["fits_path"] is None

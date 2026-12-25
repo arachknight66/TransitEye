@@ -44,7 +44,7 @@ class LightCurvePlotWidget(QWidget):
         theme.style_plot(self.p_raw, "Flux", None)
         self.p_raw.getAxis("bottom").setStyle(showValues=False)
         self.p_detrend = self.glw.addPlot(row=1, col=0)
-        theme.style_plot(self.p_detrend, "Detrended", "Time (BJD − 2457000, days)")
+        theme.style_plot(self.p_detrend, "Flat", "Time (BJD − 2457000, days)")
         theme.share_x_range(self.p_raw, self.p_detrend)
 
         self.raw_curve = self.p_raw.plot(pen=pg.mkPen(theme.STARLIGHT, width=1))

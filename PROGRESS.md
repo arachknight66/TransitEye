@@ -1642,8 +1642,15 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   picker could not choose a folder.
 - Smoke test on a real 1920x1080 display at 1.33 scale (commit 8955c87, TIC 394137592 sector 1 from the
   training data): analysis, session, export, batch, pause/resume and failed-file steps passed. The
-  sample star TIC 198356533 was not on the laptop, so the 9.426-day step was **not run**, and PLAN 4.6
-  is not marked complete.
+  sample-star step was run later the same day at commit 7087540, after its file was downloaded from MAST
+  (SHA-256 matches `sample.py`): 9.4248 days, two events, white-noise SNR 10.6, red-noise SNR 13.2,
+  aliases 4.7146 and 18.8585 days, searched range 1.00-19.98 days, and both recorded warnings on screen.
+  It remains an ambiguous alias, not a measured planet period. The fixes below were rechecked on the
+  same display. Not covered: the native file picker, real mouse use, GPU, the historical model and
+  pixel files. The sample-star button also needs the historical model, which is not on that laptop.
+- That run showed one more error, fixed afterwards and checked only by an automated test: opening
+  another star's saved result kept the earlier input file, so Analyze or a saved session would have used
+  the wrong star. The input is now cleared when the result records a different source file.
 - The smoke test exposed an older reporting error, now fixed: `candidates.parquet` was written from the
   pre-vetting record, so the desktop and the vetting sheet missed flags such as `significant_secondary`,
   `true_period_may_be_double` and `odd_even_depth_mismatch`. `result.json` was always complete. The

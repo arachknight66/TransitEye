@@ -481,7 +481,7 @@ class TransitEyeMainWindow(QMainWindow):
         <p>The pale line shows the input PDCSAP or SAP flux; violet shows the estimated slow trend, and
         pink dots mark data flagged as unreliable.
         The time axis uses BJD − 2457000 days. The line breaks where there are no observations.</p>
-        <h3>Detrended brightness</h3>
+        <h3>Flat brightness (trend removed)</h3>
         <p>The lower plot shows normalized brightness after trend removal; 1 is the approximate baseline.
         Blue windows mark predicted events for the selected candidate. Gaps and noise can make
         apparent dips misleading.</p>
@@ -710,6 +710,7 @@ class TransitEyeMainWindow(QMainWindow):
             return
 
         self._current_bundle = bundle
+        self._drop_unrelated_input(bundle)
         self.classification_card.set_model_note(bundle.metadata.get("model_id"))
         self.tabs.setCurrentIndex(0)  # switch to Inspector
 
@@ -753,6 +754,17 @@ class TransitEyeMainWindow(QMainWindow):
             f"Loaded TIC {bundle.target_id}: {len(bundle.candidates)} signals, "
             f"{failed_count} failed fits"
         )
+
+    def _drop_unrelated_input(self, bundle: LoadedBundle) -> None:
+        """Clear the chosen input when the result records a different source file.
+
+        Otherwise Analyze would run on one star, and a session would be saved for it, while the
+        window shows another star's result.
+        """
+        source = (bundle.metadata.get("provenance") or {}).get("source_path")
+        if source and self._current_fits and self._current_fits.resolve() != Path(source).resolve():
+            self._current_fits = None
+            self._current_tpf = None
 
     def _on_candidate_selected(self, index: int) -> None:
         if not self._current_bundle or index >= len(self._current_bundle.candidates):
