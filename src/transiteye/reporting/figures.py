@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pyarrow.parquet as pq
 
+from transiteye.domain.flag_notes import describe_flags
+
 
 def generate_vetting_sheet(
     bundle_path: Path | str,
@@ -72,6 +74,13 @@ def generate_vetting_sheet(
 
     cand = candidates[candidate_index] if candidate_index < len(candidates) else {}
 
+    # The final flags are in result.json; older bundles keep an incomplete list in the Parquet file.
+    record = next(
+        (c for c in meta.get("candidates") or [] if c.get("candidate_id") == cand.get("candidate_id")), {}
+    )
+    recorded_flags = record["flags"] if record.get("flags") is not None else cand.get("flags")
+    warnings = describe_flags(recorded_flags) if recorded_flags is not None and len(recorded_flags) else []
+
     period = float(cand.get("period_days", 1.0))
     epoch = float(cand.get("epoch_days", times[0] if len(times) else 0.0))
     dur_h = float(cand.get("duration_hours", 2.0))
@@ -95,8 +104,10 @@ def generate_vetting_sheet(
     abstained = bool(cand.get("abstained", False))
     vetting = str(cand.get("source_assessment", "not_assessed"))
 
-    fig = plt.figure(figsize=(14, 10), constrained_layout=True)
-    gs = fig.add_gridspec(3, 2)
+    warning_text = "\n".join(f"• {note}" for note in warnings) or "None recorded."
+    warning_height = 0.5 + 0.2 * max(len(warnings), 1)
+    fig = plt.figure(figsize=(14, 10 + warning_height), constrained_layout=True)
+    gs = fig.add_gridspec(4, 2, height_ratios=[10 / 3, 10 / 3, 10 / 3, warning_height])
 
     target_id = meta.get("target_id") or (meta.get("provenance") or {}).get("target_id") or "Unknown"
 
@@ -121,7 +132,9 @@ def generate_vetting_sheet(
     ax_bls.set_title("BLS Search Periodogram", fontsize=11, fontweight="bold")
     ax_bls.set_xlabel("Period (days)")
     ax_bls.set_ylabel("BLS Power (SNR²)")
-    ax_bls.legend(loc="upper right", frameon=True, fontsize=9)
+    if len(bls_periods) > 0 and len(bls_powers) > 0:
+        # Below the axes, because the strongest peak can be anywhere inside them.
+        ax_bls.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncols=3, frameon=False, fontsize=9)
     ax_bls.grid(True, alpha=0.3)
 
     # 3. Phase-Folded Transit Profile
@@ -168,7 +181,7 @@ def generate_vetting_sheet(
                 half_dur = dur_h / 2.0
                 m_y = np.ones_like(m_x)
                 m_y[np.abs(m_x) <= half_dur] = 1.0 - (depth_ppm * 1e-6)
-                ax_fold.plot(m_x, m_y, "-", color="#E53935", linewidth=2.0, label="Trapezoid Fit")
+                ax_fold.plot(m_x, m_y, "-", color="#E53935", linewidth=2.0, label="Detector estimate (no fit)")
 
     ax_fold.set_title("Phase-Folded Transit Profile", fontsize=11, fontweight="bold")
     ax_fold.set_xlabel("Time from Mid-Transit (hours)")
@@ -228,6 +241,12 @@ def generate_vetting_sheet(
         fontfamily="monospace",
         bbox={"boxstyle": "round,pad=0.8", "facecolor": "#F5F5F5", "edgecolor": "#CCCCCC"},
     )
+
+    # 6. Warnings recorded by the analysis
+    ax_warn = fig.add_subplot(gs[3, :])
+    ax_warn.axis("off")
+    ax_warn.set_title("Recorded warnings", fontsize=11, fontweight="bold", loc="left")
+    ax_warn.text(0.0, 1.0, warning_text, transform=ax_warn.transAxes, fontsize=10, verticalalignment="top")
 
     fig.savefig(out_path, dpi=300)
     plt.close(fig)

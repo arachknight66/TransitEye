@@ -122,6 +122,11 @@ class BatchPanel(QWidget):
         header = self.table.horizontalHeader()
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        # Long folder paths are shortened in the middle so that the error stays readable.
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Interactive)
+        header.resizeSection(3, 280)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.table.setWordWrap(False)
         header.setStretchLastSection(True)
         header.setHighlightSections(False)
         self.table.itemActivated.connect(self._on_item_double_clicked)
@@ -193,6 +198,7 @@ class BatchPanel(QWidget):
         self.table.setRowCount(0)
         self._target_rows.clear()
         self._start_time = time.perf_counter()
+        self.lbl_stats.setText("Batch started; no target has finished yet.")
         self.start_batch_requested.emit(src, dev, workers)
 
     def on_batch_progress(self, data: dict[str, Any]) -> None:
@@ -217,8 +223,10 @@ class BatchPanel(QWidget):
             status_item.setForeground(QColor(self.STATUS_COLORS[status]))
         self.table.setItem(row, 1, status_item)
         self.table.setItem(row, 2, QTableWidgetItem(str(c_count) if c_count is not None else "—"))
-        self.table.setItem(row, 3, QTableWidgetItem(bundle))
-        self.table.setItem(row, 4, QTableWidgetItem(err))
+        for column, text in ((3, bundle), (4, err)):
+            item = QTableWidgetItem(text)
+            item.setToolTip(text)
+            self.table.setItem(row, column, item)
 
         # Update stats
         total = int(data.get("total_targets", 0))

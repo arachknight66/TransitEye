@@ -216,10 +216,12 @@ def write_result_bundle(
             for c in refined_candidates
         ],
         "phase_coverage": [float(c.phase_coverage) for c in refined_candidates],
+        # The vetting stages add aliases and flags after the fit, so only the final record has them all.
         "aliases_days": [
-            [float(a) for a in c.candidate.aliases_days] for c in refined_candidates
+            [float(a) for a in result_candidates[c.candidate.candidate_id].aliases_days]
+            for c in refined_candidates
         ],
-        "flags": [list(c.candidate.flags) for c in refined_candidates],
+        "flags": [list(result_candidates[c.candidate.candidate_id].flags) for c in refined_candidates],
         "predicted_class": [
             analysis_result.classifications[c.candidate.candidate_id].predicted_class.value
             if c.candidate.candidate_id in analysis_result.classifications

@@ -1635,11 +1635,22 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   page replaces empty plots. Colours, type and plot styling live in `theme.py`; IBM Plex Sans is bundled.
 - The window now shows measurements that were already in the bundle but not displayed: odd/even
   difference, deepest secondary dip, transit density, companion radius, centroid source offset, and the
-  recorded reason for each missing value. Flags are worded in `flag_notes.py`. No verdict is derived.
+  recorded reason for each missing value. Flags are shown in plain words. No verdict is derived.
 - Display errors corrected: the fit exposure came from the assumed setting instead of
   `fit_exposure_days` and `fit_exposure_source`; light-curve lines were drawn across observation gaps;
   the previous star's result stayed on screen after another light curve was opened; the batch file
   picker could not choose a folder.
-- No backend code, schema, criterion or default changed. Checked with the headless desktop and
-  architecture tests, a wheel build, and a full analysis of a simulated light curve through the window.
-  **The manual smoke test on a real display is still open, so PLAN 4.6 is not marked complete.**
+- Smoke test on a real 1920x1080 display at 1.33 scale (commit 8955c87, TIC 394137592 sector 1 from the
+  training data): analysis, session, export, batch, pause/resume and failed-file steps passed. The
+  sample star TIC 198356533 was not on the laptop, so the 9.426-day step was **not run**, and PLAN 4.6
+  is not marked complete.
+- The smoke test exposed an older reporting error, now fixed: `candidates.parquet` was written from the
+  pre-vetting record, so the desktop and the vetting sheet missed flags such as `significant_secondary`,
+  `true_period_may_be_double` and `odd_even_depth_mismatch`. `result.json` was always complete. The
+  writer now uses the final record, and the desktop and the sheet read flags from `result.json`, so
+  saved bundles show them too. `detect` and the vetting measurements never read the Parquet file, so no
+  recorded result changes.
+- Also fixed: the vetting sheet prints the warnings and its legend no longer covers the main peak; a
+  running batch no longer shows old totals; a "Fit failed" message leaves with its signal; the window
+  fits a 1368x770 screen (at about 1000 px wide, two chart legends are still cut off). Flag wording is in `transiteye.domain.flag_notes`, shared by both.
+- No detection, fit, criterion, column or default changed.
