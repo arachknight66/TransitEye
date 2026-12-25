@@ -411,7 +411,7 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
     be calibrated to BLS's false-alarm rate, and neither map measures false alarms. BLS stays
     the default. Files outside Git: `completeness_tls_v1/completeness.json` sha256 92c1a3d3…,
     BLS sha256 2f88fe84…, comparison `completeness_bls_vs_tls_v1.json`.
-  - Ten-target `transiteye detect` run (2026-12-22, laptop, code 01d98f8, before the residual
+  - Ten-target `transiteye detect` run (2026-12-22, laptop, code 99a8fa7, before the residual
     masking fix; one training-split sector each; lowest TICs with local FITS). Known planets:
     WASP-154 b, WASP-77 A b, NGTS-17 b, Qatar-2 b and TOI-2382 b all found at the catalogue
     period, depths within 3% of the audit's, vetting passed, chains converged, completeness
@@ -479,7 +479,7 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
 
 - [x] Completeness plan Phase 2, map v3: the frozen per-trial gate passes (2026-12-23).
   - Confirmatory run on new stars and a new seed, with rule, code and settings frozen beforehand
-    (e257e8f): code eaa8fa3, `configs/completeness.v3.toml` (config sha256 5aaf7e1d…), star
+    (34f9b3c): code 323a318, `configs/completeness.v3.toml` (config sha256 5aaf7e1d…), star
     manifest sha256 c7b5e1c0…, completeness.json sha256 26043ca9…. 294 hosts (106 of 400 products
     lack TIC radius, log g or Teff); none shared with the v1/v2 substrate or the development
     cohort. 6,400 trials, 0 failures, 6,123 counted, 2,369 recovered.
@@ -522,7 +522,7 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
     SNR 20 and above, 5 stars against 1. Calling candidates with a correlated-noise SNR below 5
     "not fully vetted" gives 20 stars (3 at SNR 20 and above) and 261 planets. These stars chose
     the rules, so the numbers are optimistic; the test is the v3 run frozen in PLAN Phase 5.
-  - Confirming run on the map v3 stars (2026-12-24, one run at b4243ec, JSON sha256 22194495...):
+  - Confirming run on the map v3 stars (2026-12-24, one run at a0d6509, JSON sha256 22194495...):
     the frozen condition is met and the new rules are adopted.
 
     | | old rules | new rules |
@@ -558,7 +558,7 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
     2.7) they are too wide, because one factor cannot fit parameters that average the noise over
     different times. In white noise F^2 was harmless (median 1.03) but b fell outside at 68%
     (0.56 [0.46, 0.66], 98 converged).
-  - Second response: a Gaussian-process noise model; grazing fits are withheld. Coverage at 8e06560
+  - Second response: a Gaussian-process noise model; grazing fits are withheld. Coverage at 69d8f5a
     (2026-12-24, HPD 68% / 95%, converged fits). **The fixed rule FAILS**: 17 of 20 checks pass.
 
     | | drifting noise (191 of 200) | white (99 of 100) | smooth, no gate (94 of 100) |
@@ -1449,7 +1449,7 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 
 ### Colab: extract on CPU, train on GPU (2026-12-11)
 
-- First Colab run (bundle `e216d033`, code `eb50de1`): the Drive dataset is complete and verified
+- First Colab run (bundle `e216d033`, code `3a95a08`): the Drive dataset is complete and verified
   (21,146/21,146 present, SHA-256 checked). Extraction ran on a GPU runtime with 2 workers at
   about 330 source groups per active hour (checkpoint timestamps; the session was idle overnight):
   1,127 of 6,255 groups, so about 16 more GPU-hours would have gone to CPU-bound detrending and BLS.
@@ -1640,9 +1640,9 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   `fit_exposure_days` and `fit_exposure_source`; light-curve lines were drawn across observation gaps;
   the previous star's result stayed on screen after another light curve was opened; the batch file
   picker could not choose a folder.
-- Smoke test on a real 1920x1080 display at 1.33 scale (commit 8955c87, TIC 394137592 sector 1 from the
+- Smoke test on a real 1920x1080 display at 1.33 scale (commit 545585b, TIC 394137592 sector 1 from the
   training data): analysis, session, export, batch, pause/resume and failed-file steps passed. The
-  sample-star step was run later the same day at commit 7087540, after its file was downloaded from MAST
+  sample-star step was run later the same day at commit ab4d185, after its file was downloaded from MAST
   (SHA-256 matches `sample.py`): 9.4248 days, two events, white-noise SNR 10.6, red-noise SNR 13.2,
   aliases 4.7146 and 18.8585 days, searched range 1.00-19.98 days, and both recorded warnings on screen.
   It remains an ambiguous alias, not a measured planet period. The fixes below were rechecked on the
@@ -1661,3 +1661,10 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   running batch no longer shows old totals; a "Fit failed" message leaves with its signal; the window
   fits a 1368x770 screen (at about 1000 px wide, two chart legends are still cut off). Flag wording is in `transiteye.domain.flag_notes`, shared by both.
 - No detection, fit, criterion, column or default changed.
+
+### Commit IDs changed (2026-12-25)
+
+- The author and co-author fields of `main` were rewritten at the owner's request, so commit IDs from
+  2026-12-10 on changed. Every commit's files and dates are unchanged. IDs quoted in this file were
+  updated. Result files written before the rewrite still record the old IDs: `01d98f8` is now `99a8fa7`,
+  `8e06560` is `69d8f5a`, `b4243ec` is `a0d6509`, `eaa8fa3` is `323a318` and `eb50de1` is `3a95a08`.
