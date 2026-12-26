@@ -1,6 +1,7 @@
 """The packaged map and sample star are the frozen ones, and are used only where they apply."""
 
 import hashlib
+import json
 from dataclasses import replace
 
 import numpy as np
@@ -10,16 +11,23 @@ from transiteye.__main__ import main
 from transiteye.data import (
     COMPLETENESS_PATH,
     COMPLETENESS_SHA256,
+    RECOVERY_CURVE_PATH,
+    RECOVERY_CURVE_SHA256,
     sample_light_curve_path,
     settings_differing_from_map,
 )
 from transiteye.detection.peaks import find_candidates
 from transiteye.domain.models import AnalysisSettings
 from transiteye.execution.detect import (
+    SENSITIVITY_NOTE,
+    _sensitivity_html,
     completeness_at,
     load_completeness,
+    load_curve,
     matched_completeness,
     resolve_completeness,
+    sensitivity_figure,
+    star_sensitivity,
 )
 from transiteye.io.fits import read_tess_light_curve
 from transiteye.preprocessing.detrend import two_pass_detrend
@@ -82,3 +90,23 @@ def test_detect_explains_bad_requests(tmp_path, capsys, monkeypatch):
     assert main(["detect", "TIC 857186", *out]) == 1
     message = capsys.readouterr().err
     assert "no route" in message and "--sample" in message
+
+
+def test_packaged_recovery_curve_belongs_to_the_map():
+    assert hashlib.sha256(RECOVERY_CURVE_PATH.read_bytes()).hexdigest() == RECOVERY_CURVE_SHA256
+    assert json.loads(RECOVERY_CURVE_PATH.read_text())["completeness_sha256"] == COMPLETENESS_SHA256
+    summary, _ = resolve_completeness(COMPLETENESS_PATH, DETECT_DEFAULTS)
+    curve = load_curve(COMPLETENESS_PATH, summary)
+    assert curve is not None and load_curve(COMPLETENESS_PATH, None) is None
+    # An empty search of the sample star would exclude a hot Jupiter but not an Earth.
+    result = star_sensitivity(
+        read_tess_light_curve(sample_light_curve_path()), DETECT_DEFAULTS, curve)
+    grid = np.array(result["recovery_probability"], dtype=float)
+    assert np.nanmax(grid[0]) < 0.01 and grid[-1][5] > 0.95
+    half = result["smallest_radius_rearth"]["found_half_the_time"]
+    assert half == sorted(half) and 2.0 < half[0] < 4.0
+    assert sensitivity_figure(result)
+    page = _sensitivity_html({"sensitivity": result, "sensitivity_figure_png": "x"})
+    assert SENSITIVITY_NOTE in page.replace("&#x27;", "'") and "<img" in page
+    assert "No recovery curve" in _sensitivity_html(
+        {"sensitivity": star_sensitivity(None, DETECT_DEFAULTS, None)})

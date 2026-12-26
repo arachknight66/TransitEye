@@ -248,7 +248,7 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
 
 User request (2026-12-26): make TransitEye a real working project. Five phases were proposed: run
 anywhere; completeness for the star at hand; false alarms and real impostors; many sectors together;
-one product with a first survey. Only Phase 1 is approved. The others start when the user says so.
+one product with a first survey. Phases 1 and 2 are approved. The others start when the user says so.
 Classifier work stays frozen.
 
 ### Phase 1 — Make it run anywhere
@@ -264,6 +264,43 @@ Classifier work stays frozen.
 
 **Gate:** on a clean computer, a person new to the project gets a report for a known planet, with a
 completeness figure, using the README alone. If Windows or macOS fails, state Linux only and carry on.
+
+### Phase 2 — Read a silence (approved 2026-12-27)
+
+A non-detection is a measurement only if the sensitivity at that star is known. Replace the map's
+average over stars by a calculation for the star at hand (`transiteye.evaluation.sensitivity`):
+
+    P(found | P, Rp, star) = < f( S(P, Rp, b, t0; star) ) >  over b and t0,
+    S = depth x sqrt(covered transits) / sigma(T14).
+
+`f` is the recovery curve of map v3 (nondecreasing, 14 bins). `S` is zero below two covered transits.
+Beyond the longest searched period P_max a planet can be found at P/2 or P/3, where `S` falls by the
+square root of that factor. `b` is uniform in [0, 0.9] as in the injections; `t0` is uniform in phase.
+
+Development used only spent data. Correlated noise rather than white noise in `S`, and the treatment of
+periods beyond P_max, were chosen on the injections of maps v3 and v2. Nothing was changed after the
+first comparison with real planets (commit 1f7c4aa). On map v2's injections, into other stars than the
+curve's, 2,366 +/- 23 were predicted and 2,365 found; on the audited planets with catalogue radii, 530.4 +/- 9.7 predicted and 538 found (noisiest
+third 32.6 +/- 2.5 and 33). Not every subgroup agreed: 3 of 18 overlapping checks were outside 95%,
+including the noisiest third of the v2 injections (481 +/- 10 predicted, 458 found).
+
+**Confirming test, frozen before any of its light curves is searched for it:**
+
+- Sample: every NASA-archive planet host in the `selection` and `calibration` partitions of the
+  development manifest (421 stars), one light curve each (lowest sector), as in the audit. No audit or
+  map has used them. They did serve to select and calibrate the classifiers, which this does not use.
+- Inputs of the prediction: catalogue period and radius (`pl_rade`, archive table of 2026-12-27,
+  SHA-256 `d1e35c52…`), the TIC radius and log g, and the light curve's noise and time stamps. The
+  predictions are written and hashed before the search runs. Planets without these inputs are left
+  out and counted. The curve is `recovery_curve.json`, SHA-256 `23264e6c…`.
+- Found: the audit's rule (period within 1% or an accepted alias, and epoch).
+- **Pass:** the number found lies within the 95% range (1.96 SD: binomial plus the curve's finite
+  trials) both for all planets and for the third with the largest R*^2 x noise.
+- Known weakness: few planets are expected in the noisiest third, so that part can detect only a
+  large error. Other groups, and what the average-star map predicts for the same planets, are
+  reported without a rule.
+- One run. **If it fails:** record it, withhold the chart from the report, and state completeness only
+  where the map has similar stars. No second rule.
 
 ## Working-product remediation (approved 2026-11-01)
 

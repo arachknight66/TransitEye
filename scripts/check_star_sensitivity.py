@@ -32,6 +32,7 @@ from transiteye.evaluation.sensitivity import (
     load_recovery_curve,
     predicted_count,
 )
+from transiteye.execution.detect import completeness_at
 from transiteye.io.fits import read_tess_light_curve
 
 SETTINGS = AnalysisSettings(max_candidates=3, snr_threshold=7.0, screen_snr_threshold=5.0,
@@ -120,6 +121,8 @@ def main() -> None:
     for p in (one, two, three, four):
         p.add_argument("--out", type=Path, required=True)
         p.add_argument("--workers", type=int, default=4)
+    four.add_argument("--completeness", type=Path, required=True,
+                      help="map summary, for the average-star prediction on the same planets")
     for p in (two, four):
         p.add_argument("--curve", type=Path, required=True)
     args = parser.parse_args()
@@ -163,7 +166,16 @@ def main() -> None:
             if row["failure"] is None and (result is None or result["failure"] is not None):
                 row = row | {"failure": "not searched"}
             rows.append(row | {"recovered": bool(result and result.get("recovered"))})
+        # For comparison only: what the map's average over stars predicts for the same planets.
+        summary = json.loads(args.completeness.read_text(encoding="utf-8"))
+        cells = [(r, completeness_at(summary, r["period_days"], r["radius_rearth"])["fraction"])
+                 for r in rows if r["failure"] is None]
+        inside = [(r, p) for r, p in cells if p is not None]
+        average = {"planets": len(inside), "found": sum(r["recovered"] for r, _ in inside),
+                   "predicted": round(sum(p for _, p in inside), 2),
+                   "sd": round(math.sqrt(sum(p * (1 - p) for _, p in inside)), 2)}
         _write(args.out, compare(rows, load_recovery_curve(args.curve)) | {
+            "average_star_map": average,
             "predictions_sha256": _sha256(args.predictions), "rows_sha256": _sha256(args.rows),
             "curve_sha256": _sha256(args.curve)})
 
