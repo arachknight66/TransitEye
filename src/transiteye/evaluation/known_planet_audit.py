@@ -401,10 +401,10 @@ def summarise_audit(rows: Sequence[Mapping[str, Any]],
 
 def run_audit(manifest_path: Path, archive_root: Path, output_dir: Path,
               settings: AnalysisSettings, *, workers: int = 1,
-              limit: int | None = None) -> dict[str, Any]:
+              limit: int | None = None, splits: Sequence[str] = ("train",)) -> dict[str, Any]:
     """Audit every selected product (resumable through a JSONL checkpoint)."""
     manifest = json.loads(manifest_path.read_text())
-    products = select_products(manifest)
+    products = [p for split in splits for p in select_products(manifest, split)]
     if limit is not None:
         products = products[:limit]
     output_dir.mkdir(parents=True, exist_ok=True)

@@ -243,7 +243,7 @@ def _audit_known_planets(args: argparse.Namespace) -> int:
         print(json.dumps(rescore_audit(args.out, settings, completeness, run), sort_keys=True))
         return 0
     summary = run_audit(args.manifest, args.archive_root, args.out, settings,
-                        workers=args.workers, limit=args.limit)
+                        workers=args.workers, limit=args.limit, splits=args.splits)
     print(json.dumps(summary, sort_keys=True))
     return 0
 
@@ -829,6 +829,8 @@ def build_parser() -> argparse.ArgumentParser:
     audit_planets.add_argument("--out", type=Path, required=True)
     audit_planets.add_argument("--workers", type=int, default=1)
     audit_planets.add_argument("--limit", type=int)
+    audit_planets.add_argument("--splits", nargs="+", default=["train"],
+                               help="manifest partitions whose planet hosts are searched")
     audit_planets.add_argument("--max-candidates", type=int, default=3)
     audit_planets.add_argument("--snr-threshold", type=float, default=7.0)
     audit_planets.add_argument(
