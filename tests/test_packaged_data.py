@@ -25,6 +25,7 @@ from transiteye.execution.detect import (
     load_completeness,
     load_curve,
     matched_completeness,
+    measure_star,
     resolve_completeness,
     sensitivity_figure,
     star_sensitivity,
@@ -99,8 +100,10 @@ def test_packaged_recovery_curve_belongs_to_the_map():
     curve = load_curve(COMPLETENESS_PATH, summary)
     assert curve is not None and load_curve(COMPLETENESS_PATH, None) is None
     # An empty search of the sample star would exclude a hot Jupiter but not an Earth.
-    result = star_sensitivity(
+    star, note = measure_star(
         read_tess_light_curve(sample_light_curve_path()), DETECT_DEFAULTS, curve)
+    assert note is None
+    result = star_sensitivity(star, note, curve)
     grid = np.array(result["recovery_probability"], dtype=float)
     assert np.nanmax(grid[0]) < 0.01 and grid[-1][5] > 0.95
     half = result["smallest_radius_rearth"]["found_half_the_time"]
@@ -109,4 +112,4 @@ def test_packaged_recovery_curve_belongs_to_the_map():
     page = _sensitivity_html({"sensitivity": result, "sensitivity_figure_png": "x"})
     assert SENSITIVITY_NOTE in page.replace("&#x27;", "'") and "<img" in page
     assert "No recovery curve" in _sensitivity_html(
-        {"sensitivity": star_sensitivity(None, DETECT_DEFAULTS, None)})
+        {"sensitivity": star_sensitivity(*measure_star(None, DETECT_DEFAULTS, None), None)})

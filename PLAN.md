@@ -301,6 +301,8 @@ including the noisiest third of the v2 injections (481 +/- 10 predicted, 458 fou
   reported without a rule.
 - One run. **If it fails:** record it, withhold the chart from the report, and state completeness only
   where the map has similar stars. No second rule.
+- **Passed 2026-12-27** (PROGRESS): 494 planets, 29 found, 29.2 +/- 3.1 predicted; noisiest third 1 found,
+  0.7 +/- 0.9 predicted. The second part is as weak as feared.
 
 ## Working-product remediation (approved 2026-11-01)
 

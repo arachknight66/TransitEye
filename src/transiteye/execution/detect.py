@@ -68,7 +68,9 @@ SENSITIVITY_NOTE = (
     "the star, not at its very edge, and it covers the search alone: vetting can still reject a "
     "planet that was found. A planet with a longer period than the search covers can still be found, "
     "but at a half or a third of its period. An error in the catalogue's stellar radius shifts every planet radius "
-    "here by the same factor."
+    "here by the same factor. Tested once on 494 known planets around 421 stars not used before: 29.2 "
+    "+/- 3.1 finds were predicted and 29 were made. Few planets could be found around the noisiest of "
+    "those stars, so the calculation is less well tested there."
 )
 
 # Vetting thresholds. Each is a Gaussian-equivalent z (or SNR) beyond which the statistic is
@@ -260,17 +262,25 @@ def load_curve(path: Path | None, completeness: Mapping[str, Any] | None) -> Any
     return load_recovery_curve(curve)
 
 
-def star_sensitivity(light_curve: LightCurve, settings: AnalysisSettings, curve: Any | None
-                     ) -> dict[str, Any]:
-    """Which transiting planets this search would have found around this star, and how surely."""
+def measure_star(light_curve: LightCurve, settings: AnalysisSettings, curve: Any | None
+                 ) -> tuple[Any | None, str | None]:
+    """The star's noise, gaps and size for the sensitivity calculation, or why it is missing."""
     if curve is None:
-        return {"note": "No recovery curve applies to this search."}
-    from transiteye.evaluation.sensitivity import describe_star, recovery_grid, smallest_radius
+        return None, "No recovery curve applies to this search."
+    from transiteye.evaluation.sensitivity import describe_star
 
     try:
-        star = describe_star(light_curve, settings)
+        return describe_star(light_curve, settings), None
     except (ValueError, RuntimeError) as exc:
-        return {"note": f"Not calculated: {exc}."}
+        return None, f"Not calculated: {exc}."
+
+
+def star_sensitivity(star: Any | None, note: str | None, curve: Any | None) -> dict[str, Any]:
+    """Which transiting planets this search would have found around this star, and how surely."""
+    if star is None:
+        return {"note": note}
+    from transiteye.evaluation.sensitivity import recovery_grid, smallest_radius
+
     grid = recovery_grid(star, curve, SENSITIVITY_PERIODS_DAYS, SENSITIVITY_RADII_REARTH)
     table = recovery_grid(star, curve, SENSITIVITY_TABLE_PERIODS_DAYS, SENSITIVITY_RADII_REARTH)
     return {
@@ -479,7 +489,8 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
     noise_ppm = (1.4826e6 * float(np.median(np.abs(flux - np.median(flux)))) if flux.size
                  else None)
     section["noise_ppm"] = noise_ppm
-    section["sensitivity"] = star_sensitivity(light_curve, analysis_settings, curve)
+    star, star_note = measure_star(light_curve, analysis_settings, curve)
+    section["sensitivity"] = star_sensitivity(star, star_note, curve)
     section["sensitivity_figure_png"] = sensitivity_figure(section["sensitivity"])
     for index, candidate in enumerate(result.candidates):
         entry: dict[str, Any] = {"candidate": as_jsonable(candidate), "mcmc": None,
@@ -511,6 +522,12 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
         entry["radius_rearth"] = radius
         entry["vetting"] = {**asdict(verdict), "status": verdict.status,
                             "failed": list(verdict.failed)}
+        entry["completeness_this_star"] = None
+        if star is not None and candidate.period_days and radius:
+            from transiteye.evaluation.sensitivity import recovery_probability
+
+            entry["completeness_this_star"] = recovery_probability(
+                star, curve, candidate.period_days, radius)
         entry["completeness"] = completeness_at(completeness, candidate.period_days, radius)
         entry["completeness_similar_stars"] = matched_completeness(
             completeness, candidate.period_days, radius, radius_rsun, noise_ppm)
@@ -688,6 +705,9 @@ def render_html(report: Mapping[str, Any]) -> str:
                 out.append(f"<p class='na'>{_fmt(entry.get('mcmc_error'))}</p>")
             comp = entry.get("completeness")
             out.append("<h4>Survey completeness at this period and radius</h4>")
+            if entry.get("completeness_this_star") is not None:
+                out.append("<p>Calculated for this star: the search would find "
+                           f"{entry['completeness_this_star']:.0%} of such planets.</p>")
             if comp and comp.get("fraction") is not None:
                 similar = entry.get("completeness_similar_stars")
                 if similar and similar["fraction"] is not None:

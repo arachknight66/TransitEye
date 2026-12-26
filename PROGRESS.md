@@ -9,8 +9,8 @@
 
 ## Project snapshot
 
-**Last updated:** 2026-12-26
-**Current work:** Phase 1 of "A real working project" (PLAN, approved 2026-12-26). The completeness map and
+**Last updated:** 2026-12-27
+**Current work:** "A real working project" (PLAN): Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |
@@ -26,6 +26,32 @@ detection tool below are finished except for the release gate.
 The real MAST cohort's test split and the 631-source holdout are spent; the EB holdout remains sealed.
 
 ## Completed
+
+- [x] Read a silence (PLAN, Phase 2 of "A real working project", 2026-12-27). `transiteye detect` now
+  calculates completeness for the star at hand and charts it by period and radius.
+  - **Confirming test passed**, one run under the rule frozen at 4581ae7. The predictions were written and
+    hashed (`9d463f5d…`) one second before the search of 421 unused planet hosts began. 540 planets; 46 left
+    out (45 stars without a catalogue radius or log g, 1 planet without a radius).
+
+    | Planets | Number | Predicted | Found | 95% range holds |
+    |---|---|---|---|---|
+    | All (rule) | 494 | 29.2 +/- 3.1 | 29 | yes |
+    | Noisiest third (rule) | 165 | 0.7 +/- 0.9 | 1 | yes |
+    | Quietest third | 165 | 26.8 +/- 2.8 | 27 | yes |
+    | Chance below 0.1 | 454 | 3.3 +/- 1.9 | 1 | yes |
+    | Chance 0.1 to 0.7 | 19 | 6.9 | 7 | yes, both bins |
+    | Chance above 0.7 | 21 | 19.0 | 21 | yes, both bins |
+
+  - For the 424 of these planets inside the map's grid, the map's average over stars predicts 63.3 +/- 5.8
+    and 28 were found. On the 2,131 audited planets inside the grid it predicts 539 +/- 13 and 457 were found.
+  - **Limits.** Any count from 24 to 35 would have passed, so an overall error of up to about 20% could go
+    unseen. The noisiest third could only have revealed a large error: 0, 1 or 2 finds would all have passed.
+    On map v2's injections, development data, that third was predicted 5% too high (481 +/- 10 against 458).
+    The one planet found there, CoRoT-29 b, had a predicted chance of 4%. The planets come from surveys with
+    their own selection, and a wrong stellar radius carries straight into the result.
+  - The earlier (period, radius) calibration of the map stays failed: this replaces it, it does not repair it.
+  - Outside Git: `score.json` `5b8a7d60…`, `audit_rows.jsonl` `692a0126…`, `injections_v2.json` `ef2d54eb…`,
+    `score_train.json` `f9fc7358…`. The 421 hosts are now spent for completeness tests.
 
 - [~] Make it run anywhere (PLAN, Phase 1 of "A real working project", 2026-12-26). Map v3 is packaged
   byte for byte (config SHA-256 `5aaf7e1d…`) with a compact copy of its trials, whose count (6,123) and

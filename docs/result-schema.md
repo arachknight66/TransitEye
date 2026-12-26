@@ -184,6 +184,7 @@ Each entry of `candidates[]` contains:
 | `mcmc` | `converged`, `steps`, `walkers`, `tau_max`, `acceptance_fraction`, `samples`, `flags`, `summary` (2.5, 16, 50, 84 and 97.5 percentiles) and `hpd` (low 68, high 68, low 95, high 95) |
 | `mcmc_error` | Why there is no posterior, for example an SNR below the limit |
 | `radius_rearth` | The radius used for vetting and completeness |
+| `completeness_this_star` | Recovery probability calculated for this star at the signal's period and radius, or null (added 2026-12-27) |
 | `completeness`, `completeness_similar_stars` | Recovery fraction for all map stars, and for stars about as noisy as the target |
 
 `sensitivity` (added 2026-12-27) holds the chance that this search would have found a transiting planet

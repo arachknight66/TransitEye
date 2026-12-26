@@ -33,6 +33,7 @@ def check_command(folder: Path) -> None:
     check(abs(period / PUBLISHED_PERIOD_DAYS - 1) < 1e-3, f"found the known planet at {period:.4f} d")
     check(candidate["vetting"]["status"] == "candidate", "it passed vetting")
     check(candidate["completeness_similar_stars"]["fraction"] is not None, "completeness is reported")
+    check(candidate["completeness_this_star"] > 0.9, "completeness is calculated for the star itself")
     check("Not available." not in (folder / "report" / "report.html").read_text(encoding="utf-8"),
           "the HTML report is complete")
 

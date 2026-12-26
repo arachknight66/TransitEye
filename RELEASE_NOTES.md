@@ -13,6 +13,8 @@
   published values. Both passed on a second, separately fixed test after a narrow first failure.
 - Not met: the map's period-radius values do not predict recoveries on fainter known-planet hosts.
   See `PROGRESS.md`.
+- `transiteye detect` calculates which planets the search could have found around the star at hand and
+  charts it. In its one confirming test, 29.2 +/- 3.1 finds were predicted and 29 were made.
 - `transiteye detect --sample` searches a packaged TESS light curve of WASP-154, with no download. The
   final completeness map is packaged too and used by default.
 - The desktop sample uses the same star and no longer needs the historical classifier.
