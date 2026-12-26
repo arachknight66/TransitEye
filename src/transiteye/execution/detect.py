@@ -625,7 +625,7 @@ def _sensitivity_html(section: Mapping[str, Any]) -> str:
                "[R<sub>⊕</sub>]</th><th>Smallest planet found 9 times in 10 [R<sub>⊕</sub>]</th></tr>")
     for period, half, most in zip(table["period_days"], table["found_half_the_time"],
                                   table["found_nine_times_in_ten"], strict=True):
-        out.append(f"<tr><td>{period:g} days</td><td>{cell(half)}</td><td>{cell(most)}</td></tr>")
+        out.append(f"<tr><td>{period:g} day{'' if period == 1 else 's'}</td><td>{cell(half)}</td><td>{cell(most)}</td></tr>")
     out.append(f"</table><p class='na'>{html.escape(SENSITIVITY_NOTE)}</p>")
     return "\n".join(out)
 
