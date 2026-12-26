@@ -10,8 +10,8 @@
 ## Project snapshot
 
 **Last updated:** 2026-12-26
-**Current work:** Completeness map and detection tool (PLAN, approved 2026-12-12). All code is merged into
-`main` (PRs #18 to #21).
+**Current work:** Phase 1 of "A real working project" (PLAN, approved 2026-12-26). The completeness map and
+detection tool below are finished except for the release gate.
 
 | Phase | Result |
 |---|---|
@@ -26,6 +26,18 @@
 The real MAST cohort's test split and the 631-source holdout are spent; the EB holdout remains sealed.
 
 ## Completed
+
+- [~] Make it run anywhere (PLAN, Phase 1 of "A real working project", 2026-12-26). Map v3 is packaged
+  byte for byte (config SHA-256 `5aaf7e1d…`) with a compact copy of its trials, whose count (6,123) and
+  digest match the original, and `detect` uses it by default. The sample is a reduced copy of the
+  sector 92 light curve of WASP-154 (TIC 857186). The reduced and the original file give the same
+  candidate, field for field, apart from completeness, which the earlier run did not have. `detect
+  --sample` finds P = 3.81170 d (published 3.811678 d), verdict `candidate`, and completeness 0.98 (95%
+  0.96–0.99, 100 trials) for all stars and 1.00 (0.97–1.00, 32 trials) for similar ones. WASP-154 is an
+  easy, deep signal chosen to show the tool working; it measures nothing about the search. The new
+  `install` job in CI builds the package and runs `scripts/check_installed_package.py` on Linux, Windows
+  and macOS. Batch jobs need POSIX file locks and are refused on Windows with a message. **Still open:**
+  the gate needs a person new to the project to follow the README.
 
 - [x] On 2026-11-22 Colab checked 1,792 Astronet-Triage sector products, verified 1,713 QLP FITS files and recorded 79 failures. After prior-source and mixed-label exclusions, 803 variability and 707 instrumental-artifact stars each have a distinct verified FITS and published event label. The Drive ledger and cohort locations are recorded in [the acquisition manifest](manifests/astronet_qlp_acquisition.v1.json). Blind event recovery and four-class fitting remain open.
 

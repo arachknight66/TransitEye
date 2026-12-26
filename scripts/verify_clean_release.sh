@@ -24,7 +24,9 @@ uv run transiteye --help > /dev/null
 
 # 5. Git clean state check (no large datasets tracked in git)
 echo "[5/5] Checking Git hygiene..."
-TRACKED_LARGE=$(git ls-files "*.fits" "*.fits.gz" "*.db" "*.parquet" "*.npz" || true)
+# The packaged sample star is the one allowed exception (see PLAN.md, "Make it run anywhere").
+TRACKED_LARGE=$(git ls-files "*.fits" "*.fits.gz" "*.db" "*.parquet" "*.npz" \
+    ":!src/transiteye/data/sample_wasp154_s0092.fits.gz")
 if [ -n "${TRACKED_LARGE}" ]; then
     echo "ERROR: Large or generated data files are tracked in Git:"
     echo "${TRACKED_LARGE}"

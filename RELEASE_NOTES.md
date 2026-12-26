@@ -13,6 +13,11 @@
   published values. Both passed on a second, separately fixed test after a narrow first failure.
 - Not met: the map's period-radius values do not predict recoveries on fainter known-planet hosts.
   See `PROGRESS.md`.
+- `transiteye detect --sample` searches a packaged TESS light curve of WASP-154, with no download. The
+  final completeness map is packaged too and used by default.
+- The desktop sample uses the same star and no longer needs the historical classifier.
+- Installation is tested on Linux, Windows and macOS. Batch jobs need Linux or macOS.
+- Added the MIT licence file that `NOTICE` refers to.
 - Removed: the v0.1.0 report PDF, its figures, the synthetic cohorts and the disabled evaluator behind
   its invalid scores. They remain in Git history at commit `0ff4787`.
 

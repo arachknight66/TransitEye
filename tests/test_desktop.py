@@ -371,9 +371,7 @@ def sample_model(tmp_path: Path, monkeypatch) -> Path:
     return model
 
 
-def test_sample_runs_normal_backend_and_clears_old_results(qtbot, tmp_path: Path, monkeypatch, sample_model: Path) -> None:
-    from transiteye_desktop.main_window import HISTORICAL_CALIBRATOR_SHA256
-
+def test_sample_runs_normal_backend_and_clears_old_results(qtbot, tmp_path: Path, monkeypatch) -> None:
     window = TransitEyeMainWindow()
     qtbot.addWidget(window)
     window.display_bundle_from_path(_create_canonical_bundle(tmp_path / "old"))
@@ -386,9 +384,8 @@ def test_sample_runs_normal_backend_and_clears_old_results(qtbot, tmp_path: Path
     window.start_sample(sample)
 
     assert calls == [((sample.resolve(),), {"device": "cpu", "tpf_path": None,
-                      "min_period_days": 0.3, "max_period_days": None,
-                      "model_dir": sample_model, "model_calibrator_sha256": HISTORICAL_CALIBRATOR_SHA256})]
-    assert window.check_historical_model.isChecked()
+                      "min_period_days": 0.3, "max_period_days": None})]
+    assert not window.check_historical_model.isChecked()
     assert window._current_bundle is None
     assert window._current_tpf is None
     assert not window.lbl_sample.isHidden()
@@ -410,7 +407,7 @@ def test_missing_sample_preserves_existing_result(qtbot, tmp_path: Path, monkeyp
     assert window.lbl_sample.isHidden()
 
 
-def test_default_sample_range_and_busy_guard(qtbot, tmp_path: Path, monkeypatch, sample_model: Path) -> None:
+def test_default_sample_range_and_busy_guard(qtbot, tmp_path: Path, monkeypatch) -> None:
     window = TransitEyeMainWindow()
     qtbot.addWidget(window)
     sample = tmp_path / "sample.fits"
@@ -419,15 +416,15 @@ def test_default_sample_range_and_busy_guard(qtbot, tmp_path: Path, monkeypatch,
     calls = []
     monkeypatch.setattr(window._bridge, "analyze_fits", lambda *args, **kwargs: calls.append(kwargs))
     window.start_sample()
-    assert calls[0]["min_period_days"] == 1.0
-    assert calls[0]["max_period_days"] == 20.0
+    assert calls[0]["min_period_days"] == 0.3
+    assert calls[0]["max_period_days"] is None
     monkeypatch.setattr(type(window._bridge), "is_running", property(lambda self: True))
     window.start_sample()
     assert len(calls) == 1
     assert "already running" in window.lbl_status.text()
 
 
-def test_sample_keyboard_shortcut(qtbot, tmp_path: Path, monkeypatch, sample_model: Path) -> None:
+def test_sample_keyboard_shortcut(qtbot, tmp_path: Path, monkeypatch) -> None:
     window = TransitEyeMainWindow()
     qtbot.addWidget(window)
     sample = tmp_path / "sample.fits"
@@ -445,12 +442,22 @@ def test_sample_keyboard_shortcut(qtbot, tmp_path: Path, monkeypatch, sample_mod
 def test_default_sample_rejects_changed_data(tmp_path: Path, monkeypatch) -> None:
     from transiteye_desktop import sample
 
-    path = tmp_path / ".transiteye-workspace" / sample.SAMPLE_RELATIVE_PATH
-    path.parent.mkdir(parents=True)
+    path = tmp_path / "sample.fits.gz"
     path.write_bytes(b"unexpected content")
-    monkeypatch.chdir(tmp_path)
-    with pytest.raises(ValueError, match="checksum"):
+    monkeypatch.setattr("transiteye.data.SAMPLE_PATH", path)
+    with pytest.raises(ValueError, match="has been changed"):
         sample.resolve_sample()
+
+
+def test_launcher_explains_a_missing_desktop_package(monkeypatch, capsys) -> None:
+    import sys
+
+    from transiteye_desktop.launcher import main
+
+    monkeypatch.delitem(sys.modules, "transiteye_desktop.app", raising=False)
+    monkeypatch.setitem(sys.modules, "PyQt6.QtCore", None)
+    assert main() == 1
+    assert "pip install" in capsys.readouterr().err
 
 
 def test_historical_model_requires_explicit_opt_in_for_single_and_batch(qtbot, tmp_path: Path, monkeypatch, sample_model: Path) -> None:
@@ -501,9 +508,9 @@ def test_demo_rejects_changed_model_before_clearing_result(qtbot, tmp_path: Path
     (sample_model / "estimator.joblib").write_bytes(b"changed")
     warnings = []
     monkeypatch.setattr("transiteye_desktop.main_window.QMessageBox.warning", lambda *args: warnings.append(args))
+    window.check_historical_model.setChecked(True)
     window.start_sample(sample)
     assert window._current_bundle is old_result
-    assert not window.check_historical_model.isChecked()
     assert "Checksum mismatch" in warnings[0][2]
 
 

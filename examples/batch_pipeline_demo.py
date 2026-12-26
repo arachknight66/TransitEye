@@ -11,17 +11,15 @@ import sys
 import tempfile
 from pathlib import Path
 
+from transiteye.data import sample_light_curve_path
 from transiteye.execution.runner import BatchProgress, BatchRunner
 from transiteye.execution.store import JobStatus, JobStore
 
 
 def main() -> int:
-    pilot_dir = Path(".transiteye-workspace/data/pilot")
-    sample_files = sorted(pilot_dir.glob("*.fits"))[:4] if pilot_dir.is_dir() else []
-
-    if len(sample_files) < 2:
-        print("Need at least 2 FITS files in .transiteye-workspace/data/pilot to demonstrate batch processing.")
-        return 1
+    # Pass your own TESS light curves, for example: python examples/batch_pipeline_demo.py a.fits b.fits
+    # Without any, the packaged sample star is used.
+    sample_files = [Path(name) for name in sys.argv[1:]] or [sample_light_curve_path()]
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         db_path = Path(tmp_dir) / "demo_state.db"

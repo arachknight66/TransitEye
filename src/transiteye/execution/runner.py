@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import json
 import logging
@@ -17,6 +16,11 @@ from dataclasses import dataclass
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import Any
+
+try:
+    import fcntl
+except ModuleNotFoundError:  # Windows: only batch jobs need these locks
+    fcntl = None
 
 from transiteye.classification.models import ModelBundle
 from transiteye.config import AppConfig, default_config
@@ -241,6 +245,9 @@ class BatchRunner:
         progress_callback: Callable[[BatchProgress], None] | None = None,
     ) -> JobRecord:
         """Execute a job with one coordinator and bounded, individually supervised workers."""
+        if fcntl is None:
+            raise RuntimeError("Batch jobs need Linux or macOS. On Windows, analyze one star at a "
+                               "time with `transiteye detect`.")
         lock_name = hashlib.sha256(job_id.encode()).hexdigest()
         lock_path = self.store.db_path.parent / f".{self.store.db_path.name}.{lock_name}.lock"
         lease_path = lock_path.with_suffix(".workers.lock")

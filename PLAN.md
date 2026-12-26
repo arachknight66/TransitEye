@@ -244,6 +244,27 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
   from the local archive and produces correct reports; the TLS comparison is recorded.
 - Verification: an end-to-end smoke test on a fixture in CI; the ten-target run in PROGRESS.
 
+## A real working project (Phase 1 approved 2026-12-26)
+
+User request (2026-12-26): make TransitEye a real working project. Five phases were proposed: run
+anywhere; completeness for the star at hand; false alarms and real impostors; many sectors together;
+one product with a first survey. Only Phase 1 is approved. The others start when the user says so.
+Classifier work stays frozen.
+
+### Phase 1 — Make it run anywhere
+
+1. Package completeness map v3 and use it by default. Withhold it when the search settings differ from
+   those it was measured with.
+2. Package one real light curve with a known planet, so that the tool and its example run without a
+   download. This sample and the map are the only data files allowed in Git.
+3. Explain missing desktop packages and an unreachable archive in plain words, without a traceback.
+4. Add the MIT licence file.
+5. Install the built package on Linux, Windows and macOS in CI, then search the sample from the command
+   line and in the desktop.
+
+**Gate:** on a clean computer, a person new to the project gets a report for a known planet, with a
+completeness figure, using the README alone. If Windows or macOS fails, state Linux only and carry on.
+
 ## Working-product remediation (approved 2026-11-01)
 
 ## TIC/KIC lookup extension (approved 2026-11-17)

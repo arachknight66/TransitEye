@@ -26,7 +26,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
 WORKDIR /app
 
 # Copy dependency specifications first for optimal Docker layer caching
-COPY pyproject.toml uv.lock README.md NOTICE ./
+COPY pyproject.toml uv.lock README.md LICENSE NOTICE ./
 
 # Sync dependencies in a frozen environment
 RUN uv sync --locked --all-extras

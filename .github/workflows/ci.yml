@@ -30,6 +30,47 @@ jobs:
       - name: Run Ruff Lint Check
         run: uv run ruff check .
 
+  install:
+    name: Install and Run (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies for headless Qt
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libegl1 libxkbcommon-x11-0 libdbus-1-3
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+
+      # The built package in a clean environment with the newest allowed dependencies, as a user gets it.
+      - name: Build the package
+        run: uv build --wheel
+
+      - name: Check the command without the desktop packages
+        run: >
+          uv run --no-project --isolated --python 3.11 --with "$(ls dist/*.whl)"
+          python scripts/check_installed_package.py
+
+      - name: Check the desktop
+        run: >
+          uv run --no-project --isolated --python 3.11 --with "$(ls dist/*.whl)[desktop]"
+          python scripts/check_installed_package.py --desktop
+
   test:
     name: Headless Test Suite & Release Verification
     runs-on: ubuntu-24.04

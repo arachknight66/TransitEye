@@ -96,3 +96,5 @@ ephemerides, and TIC parameters must not be used as model features.
 - The completeness stars are not stored here. `scripts/build_completeness_substrate.py` draws them, and
   their manifest is written beside the files under `.transiteye-workspace/completeness_substrate/` (maps
   v1 and v2) and `.transiteye-workspace/completeness_substrate_v3/` (map v3).
+- The finished map v3 is packaged in `src/transiteye/data/completeness_v3/`. `scripts/build_packaged_data.py`
+  rebuilds it, and the sample star, from the original files and checks their SHA-256 first.

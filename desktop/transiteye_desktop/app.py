@@ -19,7 +19,7 @@ def main() -> int:
     parser.add_argument("--file", type=Path, default=None, help="Initial TESS light-curve FITS file to load")
     parser.add_argument("--bundle", type=Path, default=None, help="Initial result bundle directory to display")
     parser.add_argument("--tpf", type=Path, default=None, help="Companion Target Pixel File (TPF)")
-    parser.add_argument("--demo", action="store_true", help="Analyze a local sample light curve")
+    parser.add_argument("--demo", action="store_true", help="Analyze the packaged sample star")
     parser.add_argument("--demo-file", type=Path, help="Use this FITS file as the sample")
     args = parser.parse_args()
     if args.demo_file and not args.demo:
