@@ -46,8 +46,8 @@ Status on 2026-12-25 (all code merged into `main`, PRs #18 to #21; evidence in P
 | 1 Search correctness | Gate passed 2026-12-12 |
 | 2 Completeness map | Gate passed 2026-12-23 on map v3, after v1 and v2 failed earlier forms of it |
 | 3 Known-planet audit | Audit done; the (period, radius) calibration check **failed** |
-| 4 MCMC | Built; (a) interval coverage **failed** narrowly (17 of 20 checks), (b) published values **failed** on T0 |
-| 5 Tool and comparisons | Tool, TLS comparison and vetting measurement done; in the ten-star check all five planets were found and three of five binaries were found and rejected, two were missed; the release gate is open because of phases 3 and 4 |
+| 4 MCMC | Built; (a) interval coverage and (b) published values failed narrowly at first and **passed** when repeated on new planets under rules fixed in advance |
+| 5 Tool and comparisons | Tool, TLS comparison and vetting measurement done; in the ten-star check all five planets were found and three of five binaries were found and rejected, two were missed; the release gate is open because of phase 3 |
 
 The user decided on 2026-12-25 to merge with these failures recorded and to fix them later. Any new
 coverage run needs its rule fixed here first and starts only when the user asks for it.
@@ -199,6 +199,8 @@ Goal: posteriors for each candidate, with a convergence check that cannot be ski
   means that coverage is within about 0.08 of 0.68 and 0.04 of 0.95, not that it is exact. It is run
   once and its result stands. If it passes, the comparison on 60 other planets follows as fixed
   above. The first failure is quoted with it in either case.
+- Outcome 2026-12-26: the coverage retest **passed** (20 of 20 checks) and the comparison on 60 other
+  planets **passed** (median |pull| 0.47 to 0.74), so (a) and (b) are met (PROGRESS).
 - Verification: simulation-based coverage test (small version in CI); known-planet comparison
   table in PROGRESS.
 

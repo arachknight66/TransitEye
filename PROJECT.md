@@ -4,10 +4,11 @@
 
 **Name:** TransitEye  
 **Problem:** AI-enabled detection of exoplanets from noisy astronomical light curves  
-**Status (2026-12-25):** The planet-search tool (`transiteye detect`), its completeness map and the
+**Status (2026-12-26):** The planet-search tool (`transiteye detect`), its completeness map and the
 measurements of its reliability are merged into `main`. The map and the vetting rules passed their
-fixed tests. Three checks did not pass: interval coverage, agreement with published parameters, and
-prediction of known-planet recoveries from period and radius alone. The planet search uses no classifier.
+fixed tests. Interval coverage and agreement with published parameters failed narrowly at first and
+passed on new planets under rules fixed in advance. One check did not pass: prediction of known-planet
+recoveries from period and radius alone. The planet search uses no classifier.
 Classifier development is paused, and the v0.1.0 release gates still require revalidation.
 The `morphology_real_catalog_v3` retraining candidate has not had an independent locked evaluation.
 **Primary platform:** Linux, CUDA GPU-accelerated with deterministic CPU fallback  

@@ -9,7 +9,7 @@
 
 ## Project snapshot
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 **Current work:** Completeness map and detection tool (PLAN, approved 2026-12-12). All code is merged into
 `main` (PRs #18 to #21).
 
@@ -18,11 +18,10 @@
 | 1 Search correctness | Passed |
 | 2 Completeness map | Passed on map v3; v1 and v2 failed earlier forms of the gate |
 | 3 Known-planet audit | Done; the map's (period, radius) calibration **failed**, the SNR calibration agrees |
-| 4 MCMC fits | Interval coverage **failed** narrowly (17 of 20 checks); published values **failed** on T0 |
-| 5 End-to-end tool | Built and measured; new vetting rules adopted; release gate open because of 3 and 4 |
+| 4 MCMC fits | Interval coverage passed the retest (20 of 20 checks; the first test failed 3); published values passed on 60 other planets (the first 60 failed on T0) |
+| 5 End-to-end tool | Built and measured; new vetting rules adopted; release gate open because of 3 |
 
-**Next, only when the user asks:** one coverage run with a new rule fixed in advance (drafted on branch
-`feature/interval-coverage-retest`). If it passes, the comparison with 60 other known planets follows.
+**Next, only when the user asks:** the items under Backlog.
 **Earlier remediation:** R1–R3 passed; the R4 release gates remain open. Classifier development is paused.
 The real MAST cohort's test split and the 631-source holdout are spent; the EB holdout remains sealed.
 
@@ -336,8 +335,8 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
     injected sinusoid) was fitted at 36–40 h, at that bound. Fits that end on a bound must be
     flagged; the MCMC stage will replace this path. Done in Phase 4: see below.
 
-- [~] Completeness plan Phase 4: MCMC characterisation (from 2026-12-13; merged 2026-12-25, coverage and
-  published-value checks failed, see below).
+- [x] Completeness plan Phase 4: MCMC characterisation (from 2026-12-13; merged 2026-12-25). The coverage
+  and published-value checks failed at first and passed the repeats of 2026-12-26, see below.
   - `characterization/mcmc.py`: emcee stretch move over (t0, P, k, b, ln T14, q1, q2,
     ln error scale, f0); a/R* follows from T14 and rho* from a/R* by Kepler's third law; Kipping
     (2013) q -> u. A multiplicative error scale replaces the planned additive jitter: it mixed
@@ -536,7 +535,8 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
     5 added (p = 0.10), so the second gain is not established by itself. Strong false alarms became
     slightly more common, as on the development stars; all of them at SNR >= 10 are on stars with a
     signal of their own. A strong candidate on a variable star still needs inspection by eye.
-- [~] Completeness plan Phase 4 (b): comparison with published values (2026-12-23). **FAILED**.
+- [x] Completeness plan Phase 4 (b): comparison with published values. First run (2026-12-23) **FAILED**;
+  the repeat on 60 other planets (2026-12-26) passed, see the end of this entry.
   60 planets, no failures, 48 usable posteriors. Median |pull|: T0 1.032 (14 planets), Rp/R* 0.944
   (48), P 0.619 (48), rho* 0.564 (33), b 0.409 (41); the limit is 1 for each. Seven Rp/R* pulls
   exceed 3 sigma (KELT-17 b, KELT-19 A b, Kepler-1590 b, TIC 9344899 b, TOI-1181 b, TOI-2109 b,
@@ -574,6 +574,30 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
     so this is weak evidence of a fault; the rule has no allowance for that and stands. The b
     intervals are the most suspect: 68% coverage is low in all three sets, which share their
     planets. The repeat comparison was therefore not run and (b) stays failed.
+  - Coverage retest (2026-12-26, 600 new simulated planets, method unchanged, code efe3c03, rule fixed
+    in PLAN before its first trial). **PASSED**: 20 of 20 checks. HPD coverage of the converged fits,
+    with Wilson intervals of joint error rate 5% (z = 3.02):
+
+    | | drifting noise, 68% | 95% | white noise, 68% | 95% |
+    |---|---|---|---|---|
+    | P | 0.727 [0.641, 0.799] | 0.972 [0.924, 0.990] | 0.722 [0.635, 0.795] | 0.949 [0.893, 0.977] |
+    | T0 | 0.720 [0.633, 0.793] | 0.972 [0.924, 0.990] | 0.682 [0.593, 0.760] | 0.964 [0.913, 0.986] |
+    | Rp/R* | 0.762 [0.678, 0.830] | 0.986 [0.945, 0.996] | 0.736 [0.650, 0.808] | 0.975 [0.928, 0.991] |
+    | b | 0.635 [0.545, 0.716] | 0.957 [0.904, 0.982] | 0.646 [0.556, 0.727] | 0.942 [0.884, 0.972] |
+    | rho* | 0.663 [0.574, 0.742] | 0.943 [0.886, 0.973] | 0.639 [0.549, 0.720] | 0.928 [0.866, 0.962] |
+
+    282 and 277 of 300 fits converged; the other 41 are not counted. Under the first rule (z = 1.96)
+    this run would also fail 3 of 20 checks, all for Rp/R*: its intervals are probably slightly too
+    wide. They were not among the 3 that failed on 2026-12-24 (T0 twice, b once), so those failures
+    did not repeat. The equal-tailed interval of Rp/R* with drifting noise, not part of the rule, lies
+    outside even at z = 3.02 (0.770 [0.686, 0.836]). The run was paused twice; finished trials were
+    kept and nobody looked at partial results. JSON sha256 c7886c3f... (drifting), 28bb4e96... (white).
+  - Repeat comparison (2026-12-26, 60 other planets, seed 20261224, fixed in PLAN). **PASSED**. Median
+    |pull|: P 0.74 (41 planets), T0 0.62 (13), Rp/R* 0.56 (41), b 0.47 (36), rho* 0.67 (29); limit 1.
+    41 of 60 were compared: 14 fits were withheld as unreliable, and 5 fitted signals did not match
+    the known planet (TOI-4724 b, TOI-5515 b, TOI-248 b, HD 93963 A b, HD 152843 b). Four planets have
+    one |pull| above 3: HAT-P-20 b, KELT-12 b and XO-5 b in Rp/R*, WASP-46 b in T0. The T0 result
+    rests on 13 planets. JSON sha256 3d8a5516..., rows dc86a141....
 - [~] Completeness plan Phase 3: known-planet audit (2026-12-22).
   - `transiteye audit-known-planets` over 2,628 catalogue planets on 2,031 development stars.
     A matcher bug folded the catalogue reference epoch with the found period, so a 0.03% period
@@ -1115,8 +1139,6 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
 
 ## Backlog
 
-- One interval-coverage run under a rule fixed in advance, then the repeat comparison with published
-  values (only when the user asks).
 - Predicting recoveries on faint known-planet hosts from period and radius: 554 audited planets have too
   few comparable stars in the map.
 - Strong false alarms on variable stars, which still pass vetting on 11 of 294 stars at SNR 10 and above.
