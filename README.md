@@ -26,7 +26,8 @@ instrument effects, not for eclipsing binaries that mimic planets.
 
 **Classifier results are separate and older.** The synthetic-cohort and legacy locked-evaluation
 scores are invalid, because that evaluation used label-conditioned features and references that were
-not independent. The historical PDF and v0.1.0 release claims must not be used as evidence of
+not independent. The v0.1.0 report, that evaluator and its synthetic cohorts
+were removed on 2026-12-26 and remain only in Git history. The v0.1.0 release claims must not be used as evidence of
 performance. The [model card](docs/model-card.md) describes the later real-catalogue evaluation,
 whose labels are catalogue-derived proxies. The planet search does not use a classifier, and
 analyses run without one unless you select a model.

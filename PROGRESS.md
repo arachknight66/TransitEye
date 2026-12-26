@@ -1690,3 +1690,19 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   2026-12-10 on changed. Every commit's files and dates are unchanged. IDs quoted in this file were
   updated. Result files written before the rewrite still record the old IDs: `01d98f8` is now `99a8fa7`,
   `8e06560` is `69d8f5a`, `b4243ec` is `a0d6509`, `eaa8fa3` is `323a318` and `eb50de1` is `3a95a08`.
+
+### Repository clean-up (2026-12-26)
+
+- Requested by the owner: remove what the project no longer needs. Removed the v0.1.0 report PDF, its
+  LaTeX source and three sets of figures; the synthetic cohort v2 and v3 manifests; the locked
+  protocols v2 and v3; the disabled cohort builders and `train_morphology_v3.py`; and the disabled
+  evaluator with its `run-locked-evaluation` command. All belonged to the evaluation that used true
+  labels to modify features. The PDF still claimed 100% accuracy without a warning.
+- Older entries above still name these files. They are in Git history at commit `0ff4787`.
+- The exclusion list of the 50,000-target corpus was read from every manifest, these included. The
+  corpus is frozen and complete, but rebuilding its selection needs the old manifests restored.
+- Kept: `evaluation_locked.v1.toml`, the pilot and real-catalogue manifests, failed sequence-model
+  protocols, and every script that reproduces a recorded result, even if nothing calls it.
+- The release script no longer checks the report's page count, so CI and Docker no longer install
+  `poppler-utils`. `RELEASE_NOTES.md` no longer lists the passed coverage and parameter tests as unmet.
+- No search, fit, vetting, schema, label or partition changed.

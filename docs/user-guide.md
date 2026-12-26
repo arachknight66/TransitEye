@@ -110,9 +110,9 @@ Query the SQLite WAL state database for ongoing or completed jobs:
 uv run python -m transiteye job-status <job_id>
 ```
 
-### Locked evaluation (disabled)
-`run-locked-evaluation` stops with an error on purpose. The old evaluator used true labels to modify
-features, so its results are invalid. A new evaluation needs a new protocol and unopened data.
+### Locked evaluation (removed)
+`run-locked-evaluation` was removed on 2026-12-26. It used true labels to modify features, so its
+results are invalid. A new evaluation needs a new protocol and unopened data.
 
 ## 3. Interactive Desktop Application
 Launch the desktop UI with:

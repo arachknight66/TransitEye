@@ -714,6 +714,10 @@ and desktop results match the backend CLI.
 
 **Goal:** Establish final evidence, document limitations, and produce a reproducible release.
 
+**Removed 2026-12-26 (user request):** the task 5.2 evaluator and its command, and the task 5.3 report,
+figures and LaTeX source. Their scores are invalid. The frozen `evaluation_locked.v1.toml` stays as the
+record of the protocol; everything else is in Git history at commit `0ff4787`.
+
 - [x] **5.1 Freeze the final evaluation protocol**
   - Build: `src/transiteye/evaluation/protocol.py` and `configs/evaluation_locked.v1.toml` freezing
     ephemeris matching rules ($|\Delta P / P| \le 0.01$ or exact $1/2\times, 2\times$ harmonic overlap plus

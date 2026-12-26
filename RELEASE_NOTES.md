@@ -1,4 +1,4 @@
-# Changes on `main` since v0.1.0 (2026-12-25, not a tagged release)
+# Changes on `main` since v0.1.0 (2026-12-26, not a tagged release)
 
 - `transiteye detect`: search, vetting, transit fit and HTML report for one star.
 - `transiteye completeness`: measured recovery by period and radius, with `compare-completeness`,
@@ -9,11 +9,15 @@
   at any phase, centroid offset, half-period correction, and a minimum SNR against correlated noise.
 - Fits: product exposure instead of a fixed two minutes, and `emcee` posteriors with a
   Gaussian-process noise model.
-- Not met: interval coverage failed its fixed rule narrowly, the comparison with published
-  parameters failed on transit time, and the map's period-radius values do not predict recoveries on
-  fainter known-planet hosts. See `PROGRESS.md`.
+- Checked: fitted 68% ranges passed all 20 coverage checks, and fits of 41 known planets agree with
+  published values. Both passed on a second, separately fixed test after a narrow first failure.
+- Not met: the map's period-radius values do not predict recoveries on fainter known-planet hosts.
+  See `PROGRESS.md`.
+- Removed: the v0.1.0 report PDF, its figures, the synthetic cohorts and the disabled evaluator behind
+  its invalid scores. They remain in Git history at commit `0ff4787`.
 
-Results from earlier versions can differ from new ones. `RELEASE_MANIFEST.sha256` describes v0.1.0 only.
+Results from earlier versions can differ from new ones. `RELEASE_MANIFEST.sha256` describes v0.1.0 only and
+lists files that are no longer here.
 
 # Historical release notice
 
