@@ -23,7 +23,8 @@ If the terminal does not find `transiteye`, run `uv tool update-shell` and open 
 The second command searches a real TESS light curve that comes with TransitEye, so it needs no
 download. It takes a few minutes. Open `sample-report/report.html` in a browser. You should see one
 candidate with a period of 3.8117 days: the known planet WASP-154 b, whose published period is
-3.811678 days. The report also says how often the search finds such a planet around similar stars.
+3.811678 days. The report also charts which other planets
+the search would have found around this star, and which it would have missed.
 
 To search another star, use its TIC number. This downloads its light curves from the MAST archive:
 
@@ -45,7 +46,8 @@ Numbers are from [PROGRESS.md](PROGRESS.md), which also records the runs that fa
 | Does the search find planets with a strong signal? | Yes: 1,517 of 1,517 injected planets with a signal-to-noise ratio (SNR) above 20 against the star's own correlated noise, on 294 stars kept for this test. Two earlier maps failed earlier forms of this test. |
 | Where does the search reach 50% recovery? | At an expected SNR of about 8. |
 | What does vetting keep and reject? | It keeps 255 of 296 injected planets. A false alarm still passes on 17 of 294 stars. The strong ones (SNR 10 and above) are all on stars with a signal of their own, so inspect those by eye. |
-| Can a map value be read as the chance for one particular star? | No. For 1,455 known planets the map predicted 651 recoveries and 464 were found. Compared at equal SNR, the two agree. The likely reason is that many of these stars are noisier than the map's, which holds for the 901 planets where it could be tested. |
+| Can a map value be read as the chance for one particular star? | No. For 1,455 known planets the map predicted 651 recoveries and 464 were found. Compared at equal SNR, the two agree. The likely reason is that many of these stars are noisier than the map's, which holds for the 901 planets where it could be tested. Use the calculation in the next row instead. |
+| Can the tool say what it would have found around one star? | Yes, on average. A calculation from the star's own noise, gaps and size was tested once on 494 known planets around stars not used before: 29.2 ± 3.1 finds predicted, 29 made. An overall error of up to about 20% could have gone unseen, and the noisiest stars are only weakly tested. |
 | Are the fitted error bars reliable? | Approximately. In 600 simulated planets the 68% ranges held the true value 64–76% of the time, and all 20 checks passed under a rule fixed in advance. A first test failed 3 of 20 checks under a rule that made no allowance for 20 checks at once. The ranges for the planet-to-star radius ratio look slightly too wide. |
 | Do fits agree with published values? | Yes, for the fits the tool accepts. Of 60 known planets, 41 were compared, and the median difference was 0.47 to 0.74 combined errors for each of five values (limit 1). For 14 the fit was withheld, and 5 did not match the known planet. A first comparison of 60 other planets failed narrowly on transit time, with an earlier noise model. |
 
@@ -107,7 +109,10 @@ sector separately. It writes `report.json` and a self-contained `report.html`. F
 3. **Transit fit** above SNR 7. The report gives the median and the 68% highest-posterior-density
    interval. It withholds the values when the chain did not converge, the model does not fit, or
    the transit is grazing, and it states that the intervals are approximate.
-4. **Completeness** at the signal's period and radius, for all map stars and for stars about as
+4. **Completeness for this star**: a chart of the chance that the search would have found a planet, by
+   period and radius, calculated from the star's own noise, gaps and size. An empty result then says
+   which planets are unlikely to be there. It covers the search, not the vetting.
+5. **Completeness from the map** at the signal's period and radius, for all map stars and for stars about as
    noisy as the target. The all-star average overstates the chance on noisy stars, and the report
    says when the map has no comparable stars. The map comes with TransitEye and is used by default.
    It is left out when you change the search settings, because it was measured with the defaults.

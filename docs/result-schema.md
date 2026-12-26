@@ -169,7 +169,7 @@ sector also has its own result bundle, as described above. The plots appear only
 | `analysis_settings`, `mcmc_settings` | Every option used |
 | `completeness_config_sha256` | Identity of the completeness map, or null |
 | `completeness_note` | Why no map was used, or null (added 2026-12-26; absent in older reports) |
-| `sectors[]` | One entry per sector: target, `bundle_path`, `stellar_radius_rsun`, `noise_ppm`, `fit_exposure_days`, `candidates[]`, and `duplicates[]` when one signal was found twice |
+| `sectors[]` | One entry per sector: target, `bundle_path`, `stellar_radius_rsun`, `noise_ppm`, `fit_exposure_days`, `sensitivity`, `candidates[]`, and `duplicates[]` when one signal was found twice |
 
 Each entry of `candidates[]` contains:
 
@@ -184,7 +184,12 @@ Each entry of `candidates[]` contains:
 | `mcmc` | `converged`, `steps`, `walkers`, `tau_max`, `acceptance_fraction`, `samples`, `flags`, `summary` (2.5, 16, 50, 84 and 97.5 percentiles) and `hpd` (low 68, high 68, low 95, high 95) |
 | `mcmc_error` | Why there is no posterior, for example an SNR below the limit |
 | `radius_rearth` | The radius used for vetting and completeness |
+| `completeness_this_star` | Recovery probability calculated for this star at the signal's period and radius, or null (added 2026-12-27) |
 | `completeness`, `completeness_similar_stars` | Recovery fraction for all map stars, and for stars about as noisy as the target |
+
+`sensitivity` (added 2026-12-27) holds the chance that this search would have found a transiting planet
+around this star: `recovery_probability` by `radius_rearth` (rows) and `period_days` (columns), null where
+no planet was injected, and `smallest_radius_rearth` at a few periods. `note` says why it is missing.
 
 `report.json` keeps the numbers of every chain. The HTML withholds them when `converged` is false or when
 `flags` contains `model_misfit_error_scale_at_ceiling` or `grazing_or_degenerate_impact_parameter`;

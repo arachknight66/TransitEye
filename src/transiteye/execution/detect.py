@@ -62,6 +62,16 @@ INTERVAL_NOTE = (
     "the time. A first test failed narrowly; a second one, with 600 new planets and a rule that "
     "allows for 20 checks at once, passed."
 )
+SENSITIVITY_NOTE = (
+    "Calculated for this light curve from the star's own noise, gaps, radius and density, and from "
+    "the recovery of planets injected into other stars. It assumes a circular orbit that transits "
+    "the star, not at its very edge, and it covers the search alone: vetting can still reject a "
+    "planet that was found. A planet with a longer period than the search covers can still be found, "
+    "but at a half or a third of its period. An error in the catalogue's stellar radius shifts every planet radius "
+    "here by the same factor. Tested once on 494 known planets around 421 stars not used before: 29.2 "
+    "+/- 3.1 finds were predicted and 29 were made. Few planets could be found around the noisiest of "
+    "those stars, so the calculation is less well tested there."
+)
 
 # Vetting thresholds. Each is a Gaussian-equivalent z (or SNR) beyond which the statistic is
 # inconsistent, at roughly the 3-sigma level, with a planet transiting the catalogue target.
@@ -235,6 +245,94 @@ def matched_completeness(summary: Mapping[str, Any] | None, period_days: float |
             "wilson68": list(wilson_interval(sum(hits), len(hits), Z_68)) if enough else None}
 
 
+SENSITIVITY_PERIODS_DAYS = tuple(float(p) for p in np.geomspace(0.5, 30.0, 25))
+SENSITIVITY_RADII_REARTH = tuple(float(r) for r in np.geomspace(0.5, 16.0, 21))
+SENSITIVITY_TABLE_PERIODS_DAYS = (1.0, 3.0, 5.0, 10.0)
+
+
+def load_curve(path: Path | None, completeness: Mapping[str, Any] | None) -> Any | None:
+    """The recovery curve measured with the map in use, or None when that map has none."""
+    if path is None or completeness is None:
+        return None
+    curve = path.parent / "recovery_curve.json"
+    if not curve.is_file():
+        return None
+    from transiteye.evaluation.sensitivity import load_recovery_curve
+
+    return load_recovery_curve(curve)
+
+
+def measure_star(light_curve: LightCurve, settings: AnalysisSettings, curve: Any | None
+                 ) -> tuple[Any | None, str | None]:
+    """The star's noise, gaps and size for the sensitivity calculation, or why it is missing."""
+    if curve is None:
+        return None, "No recovery curve applies to this search."
+    from transiteye.evaluation.sensitivity import describe_star
+
+    try:
+        return describe_star(light_curve, settings), None
+    except (ValueError, RuntimeError) as exc:
+        return None, f"Not calculated: {exc}."
+
+
+def star_sensitivity(star: Any | None, note: str | None, curve: Any | None) -> dict[str, Any]:
+    """Which transiting planets this search would have found around this star, and how surely."""
+    if star is None:
+        return {"note": note}
+    from transiteye.evaluation.sensitivity import recovery_grid, smallest_radius
+
+    grid = recovery_grid(star, curve, SENSITIVITY_PERIODS_DAYS, SENSITIVITY_RADII_REARTH)
+    table = recovery_grid(star, curve, SENSITIVITY_TABLE_PERIODS_DAYS, SENSITIVITY_RADII_REARTH)
+    return {
+        "note": None, "period_days": list(SENSITIVITY_PERIODS_DAYS),
+        "radius_rearth": list(SENSITIVITY_RADII_REARTH),
+        "recovery_probability": [[None if not math.isfinite(v) else round(float(v), 4)
+                                  for v in row] for row in grid],
+        "smallest_radius_rearth": {
+            "period_days": list(SENSITIVITY_TABLE_PERIODS_DAYS),
+            "found_half_the_time": smallest_radius(table, SENSITIVITY_RADII_REARTH, 0.5),
+            "found_nine_times_in_ten": smallest_radius(table, SENSITIVITY_RADII_REARTH, 0.9)},
+        "longest_searched_period_days": star.longest_period_days,
+        "noise_scale": star.noise_scale,
+    }
+
+
+def sensitivity_figure(sensitivity: Mapping[str, Any]) -> str | None:
+    """Recovery probability over period and radius, with the 50% and 90% lines named."""
+    if sensitivity.get("note"):
+        return None
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
+
+    periods, radii = sensitivity["period_days"], sensitivity["radius_rearth"]
+    grid = np.array([[np.nan if v is None else v for v in row]
+                     for row in sensitivity["recovery_probability"]])
+    figure, axes = plt.subplots(figsize=(8, 4.6), layout="constrained")
+    mesh = axes.contourf(periods, radii, grid, levels=np.linspace(0.0, 1.0, 11),
+                         colors=plt.get_cmap("Blues")(np.linspace(0.03, 0.62, 10)))
+    if np.nanmin(grid) < 0.5 < np.nanmax(grid):
+        levels = [level for level in (0.5, 0.9) if level < np.nanmax(grid)]
+        lines = axes.contour(periods, radii, grid, levels=levels, colors="#1d1d1f",
+                             linewidths=2, linestyles=["-", "--"][:len(levels)])
+        axes.clabel(lines, fmt=lambda level: f"found {level:.0%}", fontsize=9)
+    axes.set_xscale("log")
+    axes.set_yscale("log")
+    for axis, ticks in ((axes.xaxis, (0.5, 1, 2, 5, 10, 20, 30)), (axes.yaxis, (0.5, 1, 2, 4, 8, 16))):
+        axis.set_major_locator(FixedLocator(ticks))
+        axis.set_minor_locator(NullLocator())
+        axis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    axes.set_xlabel("Orbital period [days]")
+    axes.set_ylabel("Planet radius [Earth radii]")
+    bar = figure.colorbar(mesh, ax=axes, ticks=[0, 0.25, 0.5, 0.75, 1])
+    bar.set_label("Chance of being found")
+    encoded = _png(figure)
+    plt.close(figure)
+    return encoded
+
+
 def _metadata_float(light_curve: LightCurve, key: str) -> float | None:
     try:
         value = float(light_curve.metadata.get(key, "nan"))
@@ -366,6 +464,7 @@ def duplicate_of(candidate: Any, earlier: Sequence[Any], tolerance: float = 0.01
 def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
                    analysis_settings: AnalysisSettings, detect_settings: DetectSettings,
                    output_dir: Path, completeness: Mapping[str, Any] | None,
+                   curve: Any | None = None,
                    analyse: Callable[..., tuple[AnalysisResult, Path]] = analyze_light_curve,
                    ) -> dict[str, Any]:
     """Search, vet and characterise one sector; returns the report section for it."""
@@ -390,6 +489,9 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
     noise_ppm = (1.4826e6 * float(np.median(np.abs(flux - np.median(flux)))) if flux.size
                  else None)
     section["noise_ppm"] = noise_ppm
+    star, star_note = measure_star(light_curve, analysis_settings, curve)
+    section["sensitivity"] = star_sensitivity(star, star_note, curve)
+    section["sensitivity_figure_png"] = sensitivity_figure(section["sensitivity"])
     for index, candidate in enumerate(result.candidates):
         entry: dict[str, Any] = {"candidate": as_jsonable(candidate), "mcmc": None,
                                  "mcmc_error": None}
@@ -420,6 +522,12 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
         entry["radius_rearth"] = radius
         entry["vetting"] = {**asdict(verdict), "status": verdict.status,
                             "failed": list(verdict.failed)}
+        entry["completeness_this_star"] = None
+        if star is not None and candidate.period_days and radius:
+            from transiteye.evaluation.sensitivity import recovery_probability
+
+            entry["completeness_this_star"] = recovery_probability(
+                star, curve, candidate.period_days, radius)
         entry["completeness"] = completeness_at(completeness, candidate.period_days, radius)
         entry["completeness_similar_stars"] = matched_completeness(
             completeness, candidate.period_days, radius, radius_rsun, noise_ppm)
@@ -439,6 +547,7 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
     output_dir.mkdir(parents=True, exist_ok=True)
     completeness, completeness_note = resolve_completeness(
         detect_settings.completeness_path, analysis_settings)
+    curve = load_curve(detect_settings.completeness_path, completeness)
     sections = []
     for index, light_curve in enumerate(light_curves):
         sector = light_curve.provenance.sector
@@ -448,7 +557,7 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
         sections.append(analyse_sector(
             light_curve, config=config, analysis_settings=analysis_settings,
             detect_settings=detect_settings, output_dir=output_dir / name,
-            completeness=completeness, analyse=analyse,
+            completeness=completeness, curve=curve, analyse=analyse,
         ))
     report = {
         "schema_version": REPORT_SCHEMA_VERSION,
@@ -462,6 +571,7 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
     }
     figures_stripped = json.loads(json.dumps(report, default=str))
     for section in figures_stripped["sectors"]:
+        section.pop("sensitivity_figure_png", None)
         for entry in section["candidates"]:
             entry.pop("figure_png", None)
     (output_dir / "report.json").write_text(json.dumps(figures_stripped, indent=2, sort_keys=True)
@@ -493,6 +603,33 @@ def _interval(q: Sequence[float] | None, hpd: Sequence[float] | None = None) -> 
     return f"{median:.{decimals}f} <small>−{low:.{decimals}f} / +{high:.{decimals}f}</small>"
 
 
+def _sensitivity_html(section: Mapping[str, Any]) -> str:
+    """The star's own completeness: a chart, the same numbers as a table, and what they assume."""
+    data = section.get("sensitivity")
+    if not data:
+        return ""
+    out = ["<h3>What this search could have found around this star</h3>"]
+    if data.get("note"):
+        return out[0] + f"<p class='na'>{html.escape(data['note'])}</p>"
+    if section.get("sensitivity_figure_png"):
+        out.append("<img alt='Chance of finding a planet by period and radius' "
+                   f"src='data:image/png;base64,{section['sensitivity_figure_png']}'>")
+    table = data["smallest_radius_rearth"]
+
+    def cell(radius: float | None) -> str:
+        if radius is None:
+            return "none up to 16"
+        return f"{radius:.1f}" if radius > SENSITIVITY_RADII_REARTH[0] else "0.5 or smaller"
+
+    out.append("<table><tr><th>Orbital period</th><th>Smallest planet found half the time "
+               "[R<sub>⊕</sub>]</th><th>Smallest planet found 9 times in 10 [R<sub>⊕</sub>]</th></tr>")
+    for period, half, most in zip(table["period_days"], table["found_half_the_time"],
+                                  table["found_nine_times_in_ten"], strict=True):
+        out.append(f"<tr><td>{period:g} day{'' if period == 1 else 's'}</td><td>{cell(half)}</td><td>{cell(most)}</td></tr>")
+    out.append(f"</table><p class='na'>{html.escape(SENSITIVITY_NOTE)}</p>")
+    return "\n".join(out)
+
+
 def render_html(report: Mapping[str, Any]) -> str:
     """A self-contained HTML page (figures inlined as base64 PNG)."""
     out = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
@@ -511,7 +648,9 @@ def render_html(report: Mapping[str, Any]) -> str:
                    f"Candidates: {len(section['candidates'])}. Catalogue stellar radius: "
                    f"{_fmt(section['stellar_radius_rsun'])} R<sub>☉</sub>.</p>")
         if not section["candidates"]:
-            out.append("<p>No periodic signal cleared the detection threshold.</p>")
+            out.append("<p>No periodic signal cleared the detection threshold. The chart below "
+                       "shows which planets would probably have been found.</p>")
+        out.append(_sensitivity_html(section))
         for entry in section.get("duplicates", ()):
             cand = entry["candidate"]
             out.append(f"<p class='na'>{_fmt(cand['candidate_id'])} repeats "
@@ -566,6 +705,9 @@ def render_html(report: Mapping[str, Any]) -> str:
                 out.append(f"<p class='na'>{_fmt(entry.get('mcmc_error'))}</p>")
             comp = entry.get("completeness")
             out.append("<h4>Survey completeness at this period and radius</h4>")
+            if entry.get("completeness_this_star") is not None:
+                out.append("<p>Calculated for this star: the search would find "
+                           f"{entry['completeness_this_star']:.0%} of such planets.</p>")
             if comp and comp.get("fraction") is not None:
                 similar = entry.get("completeness_similar_stars")
                 if similar and similar["fraction"] is not None:

@@ -45,7 +45,10 @@ Before trusting a `candidate`:
   left after the correction, so the period is a guess.
 - Treat the fitted ranges as approximate. Fits that did not converge, do not match the data or are
   grazing are withheld.
-- Read the completeness for similar stars, not the all-star average, when both are shown.
+- Read the completeness calculated for this star first, then the one for similar stars. The all-star
+  average is the least relevant.
+- When nothing is found, the chart shows which planets the search would probably have caught. It cannot
+  speak for planets that do not transit.
 
 ### Finding and fetching archive light curves
 

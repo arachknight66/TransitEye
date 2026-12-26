@@ -19,6 +19,10 @@ MAP_DIRECTORY = _ROOT / "completeness_v3"
 COMPLETENESS_PATH = MAP_DIRECTORY / "completeness.json"
 COMPLETENESS_SHA256 = "26043ca9fb004b8e1d495d8487dace550afa95ce05645e26b282f98b359c57fc"
 
+# f(S) measured from the same trials: `scripts/check_star_sensitivity.py curve --run <v3 run>`.
+RECOVERY_CURVE_PATH = MAP_DIRECTORY / "recovery_curve.json"
+RECOVERY_CURVE_SHA256 = "23264e6c094b8c668be8bb29d475865e46460d8afac14fb2f5c096e348fcb247"
+
 SAMPLE_PATH = _ROOT / "sample_wasp154_s0092.fits.gz"
 SAMPLE_SOURCE_SHA256 = "bc72da696325dc56949d1d871d6a1ce404984388a83dddc77fb3086c370994ef"
 SAMPLE_SHA256 = "061adb02e823768960b37b16368123028413d5c76b2004f1079a5ab40fcf5d86"
