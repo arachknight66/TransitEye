@@ -307,7 +307,7 @@ TransitEye/
 │   ├── result-schema.md
 │   ├── user-guide.md
 │   ├── *-v1.md               # Dated experiment records
-│   └── report/               # Historical v0.1.0 report; its scores are invalid
+│   └── report/               # Term paper
 ├── manifests/
 │   ├── README.md
 │   ├── pilot_labels.v1.json

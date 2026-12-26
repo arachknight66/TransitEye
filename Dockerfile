@@ -7,7 +7,7 @@ ENV PYTHONUNBUFFERED=1
 ENV QT_QPA_PLATFORM=offscreen
 ENV OMP_NUM_THREADS=1
 
-# Install required system libraries for headless Qt6, BLAS, and PDF validation
+# Install required system libraries for headless Qt6 and BLAS
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
@@ -17,7 +17,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
     libglib2.0-0 \
     libxkbcommon-x11-0 \
-    poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv package manager

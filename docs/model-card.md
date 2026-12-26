@@ -12,9 +12,10 @@ Following the framework of Mitchell et al. (2019) (*Model Cards for Model Report
 > against catalog-derived proxies (Section 11), but that result does not validate the current
 > pipeline or establish independently adjudicated morphology. The newer candidate
 > `morphology_real_catalog_v3` has no independent locked evaluation. Sections 1–10 describe an
-> earlier synthetic experiment with invalid generalization scores.
+> earlier synthetic experiment with invalid generalization scores. Its manifests, protocols and
+> training scripts were removed on 2026-12-26; they remain in Git history at commit `0ff4787`.
 
-> **Execution update (2026-11-01):** The legacy evaluation entry point is disabled. Analysis no
+> **Execution update (2026-11-01):** The legacy evaluation entry point is disabled (removed 2026-12-26). Analysis no
 > longer selects or trains a default classifier; the historical real-catalog v1 bundle can be
 > explicitly selected as described in the README. Its performance describes the historical fixed
 > evaluation path against catalog-derived proxies and does not validate the complete desktop or

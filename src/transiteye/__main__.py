@@ -469,16 +469,6 @@ def _resume_job(args: argparse.Namespace) -> int:
     return 0 if result.status in (JobStatus.COMPLETED, JobStatus.PAUSED, JobStatus.CANCELLED) else 1
 
 
-def _run_locked_eval(args: argparse.Namespace) -> int:
-    from transiteye.evaluation.runner import run_locked_evaluation
-
-    cfg = args.config or Path("configs/evaluation_locked.v1.toml")
-    out = args.output_dir or Path("docs/report/generated")
-    res = run_locked_evaluation(cfg, out)
-    print(json.dumps(res, indent=2, sort_keys=True))
-    return 0
-
-
 def _export_vetting_sheet(args: argparse.Namespace) -> int:
     out_path = generate_vetting_sheet(
         bundle_path=args.bundle,
@@ -929,13 +919,6 @@ def build_parser() -> argparse.ArgumentParser:
     resume.add_argument("--workers", type=int, default=4)
     resume.add_argument("--progress-jsonl", action="store_true")
     resume.set_defaults(handler=_resume_job)
-
-    eval_parser = subparsers.add_parser(
-        "run-locked-evaluation", help="run sealed single-shot evaluation across locked test set"
-    )
-    eval_parser.add_argument("--config", type=Path, default=None, help="evaluation config toml")
-    eval_parser.add_argument("--output-dir", type=Path, default=None, help="output directory for reports")
-    eval_parser.set_defaults(handler=_run_locked_eval)
 
     export_fig = subparsers.add_parser(
         "export-vetting-sheet",
