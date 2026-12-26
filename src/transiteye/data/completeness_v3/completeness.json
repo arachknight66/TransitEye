@@ -1,0 +1,5245 @@
+{
+ "cells": [
+  {
+   "alias_recovered": 0,
+   "counted": 67,
+   "excluded": 33,
+   "failures": 0,
+   "fraction": 0.01492537313,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 0.8622395997,
+   "period_bin": 0,
+   "period_days": [
+    0.5,
+    0.8341399289
+   ],
+   "radius_bin": 0,
+   "radius_rearth": [
+    0.5,
+    0.7711054127
+   ],
+   "recovered": 1,
+   "searchable": 67,
+   "searchable_fraction": 0.01492537313,
+   "searchable_median_expected_snr_red": 0.7560839811,
+   "searchable_recovered": 1,
+   "searchable_wilson95": [
+    0.002639571734,
+    0.0798186232
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.00574402731,
+    0.03821821414
+   ],
+   "wilson95": [
+    0.002639571734,
+    0.0798186232
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 75,
+   "excluded": 25,
+   "failures": 0,
+   "fraction": 0.02666666667,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 1.314683067,
+   "period_bin": 0,
+   "period_days": [
+    0.5,
+    0.8341399289
+   ],
+   "radius_bin": 1,
+   "radius_rearth": [
+    0.7711054127,
+    1.189207115
+   ],
+   "recovered": 2,
+   "searchable": 75,
+   "searchable_fraction": 0.02666666667,
+   "searchable_median_expected_snr_red": 1.090657349,
+   "searchable_recovered": 2,
+   "searchable_wilson95": [
+    0.007343689006,
+    0.09211488188
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.01344273223,
+    0.05221084914
+   ],
+   "wilson95": [
+    0.007343689006,
+    0.09211488188
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 73,
+   "excluded": 27,
+   "failures": 0,
+   "fraction": 0.3150684932,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 4.680486892,
+   "period_bin": 0,
+   "period_days": [
+    0.5,
+    0.8341399289
+   ],
+   "radius_bin": 2,
+   "radius_rearth": [
+    1.189207115,
+    1.834008086
+   ],
+   "recovered": 23,
+   "searchable": 73,
+   "searchable_fraction": 0.3150684932,
+   "searchable_median_expected_snr_red": 4.251330028,
+   "searchable_recovered": 23,
+   "searchable_wilson95": [
+    0.2200362486,
+    0.4285909324
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.2637766915,
+    0.371303935
+   ],
+   "wilson95": [
+    0.2200362486,
+    0.4285909324
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 82,
+   "excluded": 18,
+   "failures": 0,
+   "fraction": 0.5365853659,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 9.480616608,
+   "period_bin": 0,
+   "period_days": [
+    0.5,
+    0.8341399289
+   ],
+   "radius_bin": 3,
+   "radius_rearth": [
+    1.834008086,
+    2.828427125
+   ],
+   "recovered": 44,
+   "searchable": 82,
+   "searchable_fraction": 0.5365853659,
+   "searchable_median_expected_snr_red": 6.881549922,
+   "searchable_recovered": 44,
+   "searchable_wilson95": [
+    0.429447256,
+    0.6404490398
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.4817123551,
+    0.5905864299
+   ],
+   "wilson95": [
+    0.429447256,
+    0.6404490398
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 80,
+   "excluded": 20,
+   "failures": 0,
+   "fraction": 0.75,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 20.5423018,
+   "period_bin": 0,
+   "period_days": [
+    0.5,
+    0.8341399289
+   ],
+   "radius_bin": 4,
+   "radius_rearth": [
+    2.828427125,
+    4.362030931
+   ],
+   "recovered": 60,
+   "searchable": 80,
+   "searchable_fraction": 0.75,
+   "searchable_median_expected_snr_red": 18.85437335,
+   "searchable_recovered": 60,
+   "searchable_wilson95": [
+    0.6451532538,
+    0.8319376814
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.6990008562,
+    0.7948937028
+   ],
+   "wilson95": [
+    0.6451532538,
+    0.8319376814
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 84,
+   "excluded": 16,
+   "failures": 0,
+   "fraction": 0.880952381,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 48.5247044,
+   "period_bin": 0,
+   "period_days": [
+    0.5,
+    0.8341399289
+   ],
+   "radius_bin": 5,
+   "radius_rearth": [
+    4.362030931,
+    6.727171322
+   ],
+   "recovered": 74,
+   "searchable": 84,
+   "searchable_fraction": 0.880952381,
+   "searchable_median_expected_snr_red": 38.61969506,
+   "searchable_recovered": 74,
+   "searchable_wilson95": [
+    0.7945508423,
+    0.9340345075
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.8413059544,
+    0.9117331483
+   ],
+   "wilson95": [
+    0.7945508423,
+    0.9340345075
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 78,
+   "excluded": 22,
+   "failures": 0,
+   "fraction": 0.9743589744,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 136.1440686,
+   "period_bin": 0,
+   "period_days": [
+    0.5,
+    0.8341399289
+   ],
+   "radius_bin": 6,
+   "radius_rearth": [
+    6.727171322,
+    10.37471644
+   ],
+   "recovered": 76,
+   "searchable": 78,
+   "searchable_fraction": 0.9743589744,
+   "searchable_median_expected_snr_red": 112.6212323,
+   "searchable_recovered": 76,
+   "searchable_wilson95": [
+    0.9112472996,
+    0.9929399065
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.949763403,
+    0.9870765385
+   ],
+   "wilson95": [
+    0.9112472996,
+    0.9929399065
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 73,
+   "excluded": 27,
+   "failures": 0,
+   "fraction": 0.9863013699,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 320.4487049,
+   "period_bin": 0,
+   "period_days": [
+    0.5,
+    0.8341399289
+   ],
+   "radius_bin": 7,
+   "radius_rearth": [
+    10.37471644,
+    16.0
+   ],
+   "recovered": 72,
+   "searchable": 73,
+   "searchable_fraction": 0.9863013699,
+   "searchable_median_expected_snr_red": 248.1719354,
+   "searchable_recovered": 72,
+   "searchable_wilson95": [
+    0.9264026273,
+    0.9975777485
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.9648735983,
+    0.9947291988
+   ],
+   "wilson95": [
+    0.9264026273,
+    0.9975777485
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 92,
+   "excluded": 8,
+   "failures": 0,
+   "fraction": 0.01086956522,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 0.5620211755,
+   "period_bin": 1,
+   "period_days": [
+    0.8341399289,
+    1.391578842
+   ],
+   "radius_bin": 0,
+   "radius_rearth": [
+    0.5,
+    0.7711054127
+   ],
+   "recovered": 1,
+   "searchable": 92,
+   "searchable_fraction": 0.01086956522,
+   "searchable_median_expected_snr_red": 0.4530840828,
+   "searchable_recovered": 1,
+   "searchable_wilson95": [
+    0.00192132904,
+    0.05902785613
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.004180230154,
+    0.02796279969
+   ],
+   "wilson95": [
+    0.00192132904,
+    0.05902785613
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 96,
+   "excluded": 4,
+   "failures": 0,
+   "fraction": 0.01041666667,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 1.064683474,
+   "period_bin": 1,
+   "period_days": [
+    0.8341399289,
+    1.391578842
+   ],
+   "radius_bin": 1,
+   "radius_rearth": [
+    0.7711054127,
+    1.189207115
+   ],
+   "recovered": 1,
+   "searchable": 96,
+   "searchable_fraction": 0.01041666667,
+   "searchable_median_expected_snr_red": 0.8128139639,
+   "searchable_recovered": 1,
+   "searchable_wilson95": [
+    0.001841170217,
+    0.05666617623
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.004005741926,
+    0.02681165109
+   ],
+   "wilson95": [
+    0.001841170217,
+    0.05666617623
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 90,
+   "excluded": 10,
+   "failures": 0,
+   "fraction": 0.1888888889,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 3.136844883,
+   "period_bin": 1,
+   "period_days": [
+    0.8341399289,
+    1.391578842
+   ],
+   "radius_bin": 2,
+   "radius_rearth": [
+    1.189207115,
+    1.834008086
+   ],
+   "recovered": 17,
+   "searchable": 90,
+   "searchable_fraction": 0.1888888889,
+   "searchable_median_expected_snr_red": 2.588978352,
+   "searchable_recovered": 17,
+   "searchable_wilson95": [
+    0.1214125984,
+    0.2818362352
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.1513233801,
+    0.2332172464
+   ],
+   "wilson95": [
+    0.1214125984,
+    0.2818362352
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 88,
+   "excluded": 12,
+   "failures": 0,
+   "fraction": 0.5113636364,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 7.839973712,
+   "period_bin": 1,
+   "period_days": [
+    0.8341399289,
+    1.391578842
+   ],
+   "radius_bin": 3,
+   "radius_rearth": [
+    1.834008086,
+    2.828427125
+   ],
+   "recovered": 45,
+   "searchable": 88,
+   "searchable_fraction": 0.5113636364,
+   "searchable_median_expected_snr_red": 6.461559224,
+   "searchable_recovered": 45,
+   "searchable_wilson95": [
+    0.408655304,
+    0.6131213536
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.4585413784,
+    0.563933323
+   ],
+   "wilson95": [
+    0.408655304,
+    0.6131213536
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 92,
+   "excluded": 8,
+   "failures": 0,
+   "fraction": 0.7826086957,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 20.93874774,
+   "period_bin": 1,
+   "period_days": [
+    0.8341399289,
+    1.391578842
+   ],
+   "radius_bin": 4,
+   "radius_rearth": [
+    2.828427125,
+    4.362030931
+   ],
+   "recovered": 72,
+   "searchable": 92,
+   "searchable_fraction": 0.7826086957,
+   "searchable_median_expected_snr_red": 15.26617147,
+   "searchable_recovered": 72,
+   "searchable_wilson95": [
+    0.687929989,
+    0.854632704
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.7369603379,
+    0.8222459115
+   ],
+   "wilson95": [
+    0.687929989,
+    0.854632704
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 94,
+   "excluded": 6,
+   "failures": 0,
+   "fraction": 0.914893617,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 45.56156025,
+   "period_bin": 1,
+   "period_days": [
+    0.8341399289,
+    1.391578842
+   ],
+   "radius_bin": 5,
+   "radius_rearth": [
+    4.362030931,
+    6.727171322
+   ],
+   "recovered": 86,
+   "searchable": 94,
+   "searchable_fraction": 0.914893617,
+   "searchable_median_expected_snr_red": 33.77312848,
+   "searchable_recovered": 86,
+   "searchable_wilson95": [
+    0.8409635527,
+    0.9562445116
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.8817764035,
+    0.939371771
+   ],
+   "wilson95": [
+    0.8409635527,
+    0.9562445116
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 89,
+   "excluded": 11,
+   "failures": 0,
+   "fraction": 0.9438202247,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 76.65743235,
+   "period_bin": 1,
+   "period_days": [
+    0.8341399289,
+    1.391578842
+   ],
+   "radius_bin": 6,
+   "radius_rearth": [
+    6.727171322,
+    10.37471644
+   ],
+   "recovered": 84,
+   "searchable": 89,
+   "searchable_fraction": 0.9438202247,
+   "searchable_median_expected_snr_red": 61.76592025,
+   "searchable_recovered": 84,
+   "searchable_wilson95": [
+    0.8751458326,
+    0.9757671216
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.9143155806,
+    0.9635700164
+   ],
+   "wilson95": [
+    0.8751458326,
+    0.9757671216
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 92,
+   "excluded": 8,
+   "failures": 0,
+   "fraction": 0.9673913043,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 172.4462778,
+   "period_bin": 1,
+   "period_days": [
+    0.8341399289,
+    1.391578842
+   ],
+   "radius_bin": 7,
+   "radius_rearth": [
+    10.37471644,
+    16.0
+   ],
+   "recovered": 89,
+   "searchable": 92,
+   "searchable_fraction": 0.9673913043,
+   "searchable_median_expected_snr_red": 135.6677771,
+   "searchable_recovered": 89,
+   "searchable_wilson95": [
+    0.9084664005,
+    0.9888488226
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.9434417106,
+    0.9813993942
+   ],
+   "wilson95": [
+    0.9084664005,
+    0.9888488226
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 94,
+   "excluded": 6,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 0.477740406,
+   "period_bin": 2,
+   "period_days": [
+    1.391578842,
+    2.321542952
+   ],
+   "radius_bin": 0,
+   "radius_rearth": [
+    0.5,
+    0.7711054127
+   ],
+   "recovered": 0,
+   "searchable": 94,
+   "searchable_fraction": 0.0,
+   "searchable_median_expected_snr_red": 0.3925582813,
+   "searchable_recovered": 0,
+   "searchable_wilson95": [
+    0.0,
+    0.03926207629
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.01041117433
+   ],
+   "wilson95": [
+    0.0,
+    0.03926207629
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 99,
+   "excluded": 1,
+   "failures": 0,
+   "fraction": 0.0101010101,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 1.086207312,
+   "period_bin": 2,
+   "period_days": [
+    1.391578842,
+    2.321542952
+   ],
+   "radius_bin": 1,
+   "radius_rearth": [
+    0.7711054127,
+    1.189207115
+   ],
+   "recovered": 1,
+   "searchable": 99,
+   "searchable_fraction": 0.0101010101,
+   "searchable_median_expected_snr_red": 0.7767952597,
+   "searchable_recovered": 1,
+   "searchable_wilson95": [
+    0.001785307279,
+    0.05501531465
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.003884145022,
+    0.026008624
+   ],
+   "wilson95": [
+    0.001785307279,
+    0.05501531465
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 99,
+   "excluded": 1,
+   "failures": 0,
+   "fraction": 0.1717171717,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 3.23202926,
+   "period_bin": 2,
+   "period_days": [
+    1.391578842,
+    2.321542952
+   ],
+   "radius_bin": 2,
+   "radius_rearth": [
+    1.189207115,
+    1.834008086
+   ],
+   "recovered": 17,
+   "searchable": 99,
+   "searchable_fraction": 0.1717171717,
+   "searchable_median_expected_snr_red": 2.401897245,
+   "searchable_recovered": 17,
+   "searchable_wilson95": [
+    0.1100666098,
+    0.2578925699
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.1373172895,
+    0.2126108547
+   ],
+   "wilson95": [
+    0.1100666098,
+    0.2578925699
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 98,
+   "excluded": 2,
+   "failures": 0,
+   "fraction": 0.3979591837,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 7.220843666,
+   "period_bin": 2,
+   "period_days": [
+    1.391578842,
+    2.321542952
+   ],
+   "radius_bin": 3,
+   "radius_rearth": [
+    1.834008086,
+    2.828427125
+   ],
+   "recovered": 39,
+   "searchable": 98,
+   "searchable_fraction": 0.3979591837,
+   "searchable_median_expected_snr_red": 5.601874097,
+   "searchable_recovered": 39,
+   "searchable_wilson95": [
+    0.3066658517,
+    0.4969504728
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.350043626,
+    0.4479136136
+   ],
+   "wilson95": [
+    0.3066658517,
+    0.4969504728
+   ]
+  },
+  {
+   "alias_recovered": 2,
+   "counted": 98,
+   "excluded": 2,
+   "failures": 0,
+   "fraction": 0.7346938776,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 13.42329102,
+   "period_bin": 2,
+   "period_days": [
+    1.391578842,
+    2.321542952
+   ],
+   "radius_bin": 4,
+   "radius_rearth": [
+    2.828427125,
+    4.362030931
+   ],
+   "recovered": 72,
+   "searchable": 98,
+   "searchable_fraction": 0.7346938776,
+   "searchable_median_expected_snr_red": 11.78901388,
+   "searchable_recovered": 72,
+   "searchable_wilson95": [
+    0.6396396953,
+    0.8120427583
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.6881583537,
+    0.7765399953
+   ],
+   "wilson95": [
+    0.6396396953,
+    0.8120427583
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 95,
+   "excluded": 5,
+   "failures": 0,
+   "fraction": 0.8,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 28.12185644,
+   "period_bin": 2,
+   "period_days": [
+    1.391578842,
+    2.321542952
+   ],
+   "radius_bin": 5,
+   "radius_rearth": [
+    4.362030931,
+    6.727171322
+   ],
+   "recovered": 76,
+   "searchable": 95,
+   "searchable_fraction": 0.8,
+   "searchable_median_expected_snr_red": 25.47084103,
+   "searchable_recovered": 76,
+   "searchable_wilson95": [
+    0.7086265585,
+    0.8680545294
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.756190799,
+    0.8376275737
+   ],
+   "wilson95": [
+    0.7086265585,
+    0.8680545294
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 96,
+   "excluded": 4,
+   "failures": 0,
+   "fraction": 0.9583333333,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 68.75119142,
+   "period_bin": 2,
+   "period_days": [
+    1.391578842,
+    2.321542952
+   ],
+   "radius_bin": 6,
+   "radius_rearth": [
+    6.727171322,
+    10.37471644
+   ],
+   "recovered": 92,
+   "searchable": 96,
+   "searchable_fraction": 0.9583333333,
+   "searchable_median_expected_snr_red": 59.54849885,
+   "searchable_recovered": 92,
+   "searchable_wilson95": [
+    0.8977180853,
+    0.9836792925
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.9329478231,
+    0.9743720643
+   ],
+   "wilson95": [
+    0.8977180853,
+    0.9836792925
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 99,
+   "excluded": 1,
+   "failures": 0,
+   "fraction": 0.9595959596,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 165.7190229,
+   "period_bin": 2,
+   "period_days": [
+    1.391578842,
+    2.321542952
+   ],
+   "radius_bin": 7,
+   "radius_rearth": [
+    10.37471644,
+    16.0
+   ],
+   "recovered": 95,
+   "searchable": 99,
+   "searchable_fraction": 0.9595959596,
+   "searchable_median_expected_snr_red": 143.3962114,
+   "searchable_recovered": 95,
+   "searchable_wilson95": [
+    0.9006797875,
+    0.984177361
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.9349471815,
+    0.9751534166
+   ],
+   "wilson95": [
+    0.9006797875,
+    0.984177361
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.01,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 0.3673630385,
+   "period_bin": 3,
+   "period_days": [
+    2.321542952,
+    3.872983346
+   ],
+   "radius_bin": 0,
+   "radius_rearth": [
+    0.5,
+    0.7711054127
+   ],
+   "recovered": 1,
+   "searchable": 100,
+   "searchable_fraction": 0.01,
+   "searchable_median_expected_snr_red": 0.3273590835,
+   "searchable_recovered": 1,
+   "searchable_wilson95": [
+    0.001767432064,
+    0.05448619618
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.003845236805,
+    0.02575153181
+   ],
+   "wilson95": [
+    0.001767432064,
+    0.05448619618
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 0.9427524098,
+   "period_bin": 3,
+   "period_days": [
+    2.321542952,
+    3.872983346
+   ],
+   "radius_bin": 1,
+   "radius_rearth": [
+    0.7711054127,
+    1.189207115
+   ],
+   "recovered": 0,
+   "searchable": 100,
+   "searchable_fraction": 0.0,
+   "searchable_median_expected_snr_red": 0.7341937949,
+   "searchable_recovered": 0,
+   "searchable_wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 2,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.09,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 1.798822946,
+   "period_bin": 3,
+   "period_days": [
+    2.321542952,
+    3.872983346
+   ],
+   "radius_bin": 2,
+   "radius_rearth": [
+    1.189207115,
+    1.834008086
+   ],
+   "recovered": 9,
+   "searchable": 100,
+   "searchable_fraction": 0.09,
+   "searchable_median_expected_snr_red": 1.586706897,
+   "searchable_recovered": 9,
+   "searchable_wilson95": [
+    0.04807254,
+    0.1622621285
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.06541190339,
+    0.1226180459
+   ],
+   "wilson95": [
+    0.04807254,
+    0.1622621285
+   ]
+  },
+  {
+   "alias_recovered": 3,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.3,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 4.846394763,
+   "period_bin": 3,
+   "period_days": [
+    2.321542952,
+    3.872983346
+   ],
+   "radius_bin": 3,
+   "radius_rearth": [
+    1.834008086,
+    2.828427125
+   ],
+   "recovered": 30,
+   "searchable": 100,
+   "searchable_fraction": 0.3,
+   "searchable_median_expected_snr_red": 3.914620967,
+   "searchable_recovered": 30,
+   "searchable_wilson95": [
+    0.2189488529,
+    0.3958485463
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.2565681482,
+    0.3473489002
+   ],
+   "wilson95": [
+    0.2189488529,
+    0.3958485463
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.64,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 11.71678821,
+   "period_bin": 3,
+   "period_days": [
+    2.321542952,
+    3.872983346
+   ],
+   "radius_bin": 4,
+   "radius_rearth": [
+    2.828427125,
+    4.362030931
+   ],
+   "recovered": 64,
+   "searchable": 100,
+   "searchable_fraction": 0.64,
+   "searchable_median_expected_snr_red": 9.950411357,
+   "searchable_recovered": 64,
+   "searchable_wilson95": [
+    0.5423540245,
+    0.727287796
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.5911095693,
+    0.6861484968
+   ],
+   "wilson95": [
+    0.5423540245,
+    0.727287796
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.83,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 24.47701344,
+   "period_bin": 3,
+   "period_days": [
+    2.321542952,
+    3.872983346
+   ],
+   "radius_bin": 5,
+   "radius_rearth": [
+    4.362030931,
+    6.727171322
+   ],
+   "recovered": 83,
+   "searchable": 100,
+   "searchable_fraction": 0.83,
+   "searchable_median_expected_snr_red": 21.75398793,
+   "searchable_recovered": 83,
+   "searchable_wilson95": [
+    0.7445199523,
+    0.8910643389
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.789456482,
+    0.8640803881
+   ],
+   "wilson95": [
+    0.7445199523,
+    0.8910643389
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.9,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 61.20736077,
+   "period_bin": 3,
+   "period_days": [
+    2.321542952,
+    3.872983346
+   ],
+   "radius_bin": 6,
+   "radius_rearth": [
+    6.727171322,
+    10.37471644
+   ],
+   "recovered": 90,
+   "searchable": 100,
+   "searchable_fraction": 0.9,
+   "searchable_median_expected_snr_red": 39.92304503,
+   "searchable_recovered": 90,
+   "searchable_wilson95": [
+    0.8256343385,
+    0.9447708629
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.86613835,
+    0.9260275531
+   ],
+   "wilson95": [
+    0.8256343385,
+    0.9447708629
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.98,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 155.0655815,
+   "period_bin": 3,
+   "period_days": [
+    2.321542952,
+    3.872983346
+   ],
+   "radius_bin": 7,
+   "radius_rearth": [
+    10.37471644,
+    16.0
+   ],
+   "recovered": 98,
+   "searchable": 100,
+   "searchable_fraction": 0.98,
+   "searchable_median_expected_snr_red": 110.219067,
+   "searchable_recovered": 98,
+   "searchable_wilson95": [
+    0.9299882093,
+    0.9944980324
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.9606697887,
+    0.9899292951
+   ],
+   "wilson95": [
+    0.9299882093,
+    0.9944980324
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 0.3143155383,
+   "period_bin": 4,
+   "period_days": [
+    3.872983346,
+    6.461220106
+   ],
+   "radius_bin": 0,
+   "radius_rearth": [
+    0.5,
+    0.7711054127
+   ],
+   "recovered": 0,
+   "searchable": 100,
+   "searchable_fraction": 0.0,
+   "searchable_median_expected_snr_red": 0.2574413355,
+   "searchable_recovered": 0,
+   "searchable_wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 0.647494764,
+   "period_bin": 4,
+   "period_days": [
+    3.872983346,
+    6.461220106
+   ],
+   "radius_bin": 1,
+   "radius_rearth": [
+    0.7711054127,
+    1.189207115
+   ],
+   "recovered": 0,
+   "searchable": 100,
+   "searchable_fraction": 0.0,
+   "searchable_median_expected_snr_red": 0.5413588943,
+   "searchable_recovered": 0,
+   "searchable_wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.06,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 1.790224314,
+   "period_bin": 4,
+   "period_days": [
+    3.872983346,
+    6.461220106
+   ],
+   "radius_bin": 2,
+   "radius_rearth": [
+    1.189207115,
+    1.834008086
+   ],
+   "recovered": 6,
+   "searchable": 100,
+   "searchable_fraction": 0.06,
+   "searchable_median_expected_snr_red": 1.258279125,
+   "searchable_recovered": 6,
+   "searchable_wilson95": [
+    0.02778612396,
+    0.1247681545
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.04041588443,
+    0.08820162208
+   ],
+   "wilson95": [
+    0.02778612396,
+    0.1247681545
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.23,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 4.634001849,
+   "period_bin": 4,
+   "period_days": [
+    3.872983346,
+    6.461220106
+   ],
+   "radius_bin": 3,
+   "radius_rearth": [
+    1.834008086,
+    2.828427125
+   ],
+   "recovered": 23,
+   "searchable": 100,
+   "searchable_fraction": 0.23,
+   "searchable_median_expected_snr_red": 3.556300111,
+   "searchable_recovered": 23,
+   "searchable_wilson95": [
+    0.1584326588,
+    0.3215438302
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.1909155526,
+    0.2743724627
+   ],
+   "wilson95": [
+    0.1584326588,
+    0.3215438302
+   ]
+  },
+  {
+   "alias_recovered": 2,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.55,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 10.1361967,
+   "period_bin": 4,
+   "period_days": [
+    3.872983346,
+    6.461220106
+   ],
+   "radius_bin": 4,
+   "radius_rearth": [
+    2.828427125,
+    4.362030931
+   ],
+   "recovered": 55,
+   "searchable": 100,
+   "searchable_fraction": 0.55,
+   "searchable_median_expected_snr_red": 8.20537027,
+   "searchable_recovered": 55,
+   "searchable_wilson95": [
+    0.45244603,
+    0.6438546202
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.5002771135,
+    0.5987436244
+   ],
+   "wilson95": [
+    0.45244603,
+    0.6438546202
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.75,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 21.45498223,
+   "period_bin": 4,
+   "period_days": [
+    3.872983346,
+    6.461220106
+   ],
+   "radius_bin": 5,
+   "radius_rearth": [
+    4.362030931,
+    6.727171322
+   ],
+   "recovered": 75,
+   "searchable": 100,
+   "searchable_fraction": 0.75,
+   "searchable_median_expected_snr_red": 19.85856926,
+   "searchable_recovered": 75,
+   "searchable_wilson95": [
+    0.6569553645,
+    0.8245478864
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.7046320369,
+    0.7904716526
+   ],
+   "wilson95": [
+    0.6569553645,
+    0.8245478864
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.91,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 59.75746868,
+   "period_bin": 4,
+   "period_days": [
+    3.872983346,
+    6.461220106
+   ],
+   "radius_bin": 6,
+   "radius_rearth": [
+    6.727171322,
+    10.37471644
+   ],
+   "recovered": 91,
+   "searchable": 100,
+   "searchable_fraction": 0.91,
+   "searchable_median_expected_snr_red": 46.75975577,
+   "searchable_recovered": 91,
+   "searchable_wilson95": [
+    0.8377378715,
+    0.95192746
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.8773819541,
+    0.9345880966
+   ],
+   "wilson95": [
+    0.8377378715,
+    0.95192746
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.9,
+   "fraction_two_or_more_transits": 1.0,
+   "median_expected_snr": 104.8060737,
+   "period_bin": 4,
+   "period_days": [
+    3.872983346,
+    6.461220106
+   ],
+   "radius_bin": 7,
+   "radius_rearth": [
+    10.37471644,
+    16.0
+   ],
+   "recovered": 90,
+   "searchable": 100,
+   "searchable_fraction": 0.9,
+   "searchable_median_expected_snr_red": 93.06905895,
+   "searchable_recovered": 90,
+   "searchable_wilson95": [
+    0.8256343385,
+    0.9447708629
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.86613835,
+    0.9260275531
+   ],
+   "wilson95": [
+    0.8256343385,
+    0.9447708629
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 0.96,
+   "median_expected_snr": 0.277959051,
+   "period_bin": 5,
+   "period_days": [
+    6.461220106,
+    10.77912336
+   ],
+   "radius_bin": 0,
+   "radius_rearth": [
+    0.5,
+    0.7711054127
+   ],
+   "recovered": 0,
+   "searchable": 96,
+   "searchable_fraction": 0.0,
+   "searchable_median_expected_snr_red": 0.207418882,
+   "searchable_recovered": 0,
+   "searchable_wilson95": [
+    3.469446952e-18,
+    0.03847558786
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 0.99,
+   "median_expected_snr": 0.5835205906,
+   "period_bin": 5,
+   "period_days": [
+    6.461220106,
+    10.77912336
+   ],
+   "radius_bin": 1,
+   "radius_rearth": [
+    0.7711054127,
+    1.189207115
+   ],
+   "recovered": 0,
+   "searchable": 99,
+   "searchable_fraction": 0.0,
+   "searchable_median_expected_snr_red": 0.5035172268,
+   "searchable_recovered": 0,
+   "searchable_wilson95": [
+    0.0,
+    0.03735321207
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.01,
+   "fraction_two_or_more_transits": 0.97,
+   "median_expected_snr": 1.347202047,
+   "period_bin": 5,
+   "period_days": [
+    6.461220106,
+    10.77912336
+   ],
+   "radius_bin": 2,
+   "radius_rearth": [
+    1.189207115,
+    1.834008086
+   ],
+   "recovered": 1,
+   "searchable": 97,
+   "searchable_fraction": 0.01030927835,
+   "searchable_median_expected_snr_red": 1.158661834,
+   "searchable_recovered": 1,
+   "searchable_wilson95": [
+    0.001822164808,
+    0.05610499024
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.003845236805,
+    0.02575153181
+   ],
+   "wilson95": [
+    0.001767432064,
+    0.05448619618
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.08,
+   "fraction_two_or_more_transits": 0.97,
+   "median_expected_snr": 3.037466289,
+   "period_bin": 5,
+   "period_days": [
+    6.461220106,
+    10.77912336
+   ],
+   "radius_bin": 3,
+   "radius_rearth": [
+    1.834008086,
+    2.828427125
+   ],
+   "recovered": 8,
+   "searchable": 97,
+   "searchable_fraction": 0.0824742268,
+   "searchable_median_expected_snr_red": 2.434867947,
+   "searchable_recovered": 8,
+   "searchable_wilson95": [
+    0.04238270446,
+    0.1543762383
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.05695313535,
+    0.1112726663
+   ],
+   "wilson95": [
+    0.04109346148,
+    0.149981077
+   ]
+  },
+  {
+   "alias_recovered": 2,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.44,
+   "fraction_two_or_more_transits": 0.99,
+   "median_expected_snr": 9.149667603,
+   "period_bin": 5,
+   "period_days": [
+    6.461220106,
+    10.77912336
+   ],
+   "radius_bin": 4,
+   "radius_rearth": [
+    2.828427125,
+    4.362030931
+   ],
+   "recovered": 44,
+   "searchable": 99,
+   "searchable_fraction": 0.4444444444,
+   "searchable_median_expected_snr_red": 7.69694919,
+   "searchable_recovered": 44,
+   "searchable_wilson95": [
+    0.3504606739,
+    0.5425785719
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.3914627464,
+    0.4897123682
+   ],
+   "wilson95": [
+    0.3467202663,
+    0.5377189535
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.66,
+   "fraction_two_or_more_transits": 0.98,
+   "median_expected_snr": 16.73955186,
+   "period_bin": 5,
+   "period_days": [
+    6.461220106,
+    10.77912336
+   ],
+   "radius_bin": 5,
+   "radius_rearth": [
+    4.362030931,
+    6.727171322
+   ],
+   "recovered": 66,
+   "searchable": 98,
+   "searchable_fraction": 0.6632653061,
+   "searchable_median_expected_snr_red": 13.8054797,
+   "searchable_recovered": 65,
+   "searchable_wilson95": [
+    0.5651152259,
+    0.7490986549
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.6115298856,
+    0.7053364756
+   ],
+   "wilson95": [
+    0.5627772885,
+    0.745384792
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.85,
+   "fraction_two_or_more_transits": 0.98,
+   "median_expected_snr": 45.81945677,
+   "period_bin": 5,
+   "period_days": [
+    6.461220106,
+    10.77912336
+   ],
+   "radius_bin": 6,
+   "radius_rearth": [
+    6.727171322,
+    10.37471644
+   ],
+   "recovered": 85,
+   "searchable": 98,
+   "searchable_fraction": 0.8571428571,
+   "searchable_median_expected_snr_red": 37.74764276,
+   "searchable_recovered": 84,
+   "searchable_wilson95": [
+    0.7743875697,
+    0.9129552945
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.8110717887,
+    0.8820733766
+   ],
+   "wilson95": [
+    0.7671644041,
+    0.9069401472
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.92,
+   "fraction_two_or_more_transits": 0.99,
+   "median_expected_snr": 80.18745362,
+   "period_bin": 5,
+   "period_days": [
+    6.461220106,
+    10.77912336
+   ],
+   "radius_bin": 7,
+   "radius_rearth": [
+    10.37471644,
+    16.0
+   ],
+   "recovered": 92,
+   "searchable": 99,
+   "searchable_fraction": 0.9292929293,
+   "searchable_median_expected_snr_red": 74.8694713,
+   "searchable_recovered": 92,
+   "searchable_wilson95": [
+    0.8611851492,
+    0.9653297697
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.8887273337,
+    0.9430468647
+   ],
+   "wilson95": [
+    0.850018923,
+    0.9589065385
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 0.72,
+   "median_expected_snr": 0.1773853322,
+   "period_bin": 6,
+   "period_days": [
+    10.77912336,
+    17.98259438
+   ],
+   "radius_bin": 0,
+   "radius_rearth": [
+    0.5,
+    0.7711054127
+   ],
+   "recovered": 0,
+   "searchable": 24,
+   "searchable_fraction": 0.0,
+   "searchable_median_expected_snr_red": 0.1262222037,
+   "searchable_recovered": 0,
+   "searchable_wilson95": [
+    1.387778781e-17,
+    0.1379762047
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 0.82,
+   "median_expected_snr": 0.494031853,
+   "period_bin": 6,
+   "period_days": [
+    10.77912336,
+    17.98259438
+   ],
+   "radius_bin": 1,
+   "radius_rearth": [
+    0.7711054127,
+    1.189207115
+   ],
+   "recovered": 0,
+   "searchable": 33,
+   "searchable_fraction": 0.0,
+   "searchable_median_expected_snr_red": 0.2895923981,
+   "searchable_recovered": 0,
+   "searchable_wilson95": [
+    0.0,
+    0.1042699975
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 1,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.01,
+   "fraction_two_or_more_transits": 0.75,
+   "median_expected_snr": 0.855831479,
+   "period_bin": 6,
+   "period_days": [
+    10.77912336,
+    17.98259438
+   ],
+   "radius_bin": 2,
+   "radius_rearth": [
+    1.189207115,
+    1.834008086
+   ],
+   "recovered": 1,
+   "searchable": 28,
+   "searchable_fraction": 0.0,
+   "searchable_median_expected_snr_red": 0.9242208214,
+   "searchable_recovered": 0,
+   "searchable_wilson95": [
+    1.387778781e-17,
+    0.1206433048
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.003845236805,
+    0.02575153181
+   ],
+   "wilson95": [
+    0.001767432064,
+    0.05448619618
+   ]
+  },
+  {
+   "alias_recovered": 2,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.05,
+   "fraction_two_or_more_transits": 0.71,
+   "median_expected_snr": 2.572972051,
+   "period_bin": 6,
+   "period_days": [
+    10.77912336,
+    17.98259438
+   ],
+   "radius_bin": 3,
+   "radius_rearth": [
+    1.834008086,
+    2.828427125
+   ],
+   "recovered": 5,
+   "searchable": 31,
+   "searchable_fraction": 0.09677419355,
+   "searchable_median_expected_snr_red": 2.688075783,
+   "searchable_recovered": 3,
+   "searchable_wilson95": [
+    0.03346464416,
+    0.2489993844
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.03239376682,
+    0.07641959211
+   ],
+   "wilson95": [
+    0.02154367915,
+    0.1117504692
+   ]
+  },
+  {
+   "alias_recovered": 15,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.2,
+   "fraction_two_or_more_transits": 0.64,
+   "median_expected_snr": 5.753625571,
+   "period_bin": 6,
+   "period_days": [
+    10.77912336,
+    17.98259438
+   ],
+   "radius_bin": 4,
+   "radius_rearth": [
+    2.828427125,
+    4.362030931
+   ],
+   "recovered": 20,
+   "searchable": 22,
+   "searchable_fraction": 0.2272727273,
+   "searchable_median_expected_snr_red": 2.838427713,
+   "searchable_recovered": 5,
+   "searchable_wilson95": [
+    0.1012303999,
+    0.4343995318
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.1632458482,
+    0.2426297245
+   ],
+   "wilson95": [
+    0.1333669333,
+    0.2888291656
+   ]
+  },
+  {
+   "alias_recovered": 25,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.43,
+   "fraction_two_or_more_transits": 0.72,
+   "median_expected_snr": 16.0136158,
+   "period_bin": 6,
+   "period_days": [
+    10.77912336,
+    17.98259438
+   ],
+   "radius_bin": 5,
+   "radius_rearth": [
+    4.362030931,
+    6.727171322
+   ],
+   "recovered": 43,
+   "searchable": 27,
+   "searchable_fraction": 0.6666666667,
+   "searchable_median_expected_snr_red": 13.9124388,
+   "searchable_recovered": 18,
+   "searchable_wilson95": [
+    0.4782476051,
+    0.813567385
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.3816891438,
+    0.4796818232
+   ],
+   "wilson95": [
+    0.3373329852,
+    0.5278461045
+   ]
+  },
+  {
+   "alias_recovered": 23,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.49,
+   "fraction_two_or_more_transits": 0.71,
+   "median_expected_snr": 25.89492537,
+   "period_bin": 6,
+   "period_days": [
+    10.77912336,
+    17.98259438
+   ],
+   "radius_bin": 6,
+   "radius_rearth": [
+    6.727171322,
+    10.37471644
+   ],
+   "recovered": 49,
+   "searchable": 30,
+   "searchable_fraction": 0.8,
+   "searchable_median_expected_snr_red": 27.10270063,
+   "searchable_recovered": 24,
+   "searchable_wilson95": [
+    0.6269430359,
+    0.9049489282
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.4406288896,
+    0.5395669628
+   ],
+   "wilson95": [
+    0.3942199893,
+    0.5865198807
+   ]
+  },
+  {
+   "alias_recovered": 34,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.6,
+   "fraction_two_or_more_transits": 0.77,
+   "median_expected_snr": 86.3312369,
+   "period_bin": 6,
+   "period_days": [
+    10.77912336,
+    17.98259438
+   ],
+   "radius_bin": 7,
+   "radius_rearth": [
+    10.37471644,
+    16.0
+   ],
+   "recovered": 60,
+   "searchable": 26,
+   "searchable_fraction": 0.9615384615,
+   "searchable_median_expected_snr_red": 81.73347259,
+   "searchable_recovered": 25,
+   "searchable_wilson95": [
+    0.811072211,
+    0.993178015
+   ],
+   "trials": 100,
+   "wilson68": [
+    0.5505316876,
+    0.6475097882
+   ],
+   "wilson95": [
+    0.5020025868,
+    0.6905987136
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 0.1,
+   "median_expected_snr": 0.201723498,
+   "period_bin": 7,
+   "period_days": [
+    17.98259438,
+    30.0
+   ],
+   "radius_bin": 0,
+   "radius_rearth": [
+    0.5,
+    0.7711054127
+   ],
+   "recovered": 0,
+   "searchable": 0,
+   "searchable_fraction": null,
+   "searchable_median_expected_snr_red": null,
+   "searchable_recovered": null,
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 0.11,
+   "median_expected_snr": 0.3627183532,
+   "period_bin": 7,
+   "period_days": [
+    17.98259438,
+    30.0
+   ],
+   "radius_bin": 1,
+   "radius_rearth": [
+    0.7711054127,
+    1.189207115
+   ],
+   "recovered": 0,
+   "searchable": 0,
+   "searchable_fraction": null,
+   "searchable_median_expected_snr_red": null,
+   "searchable_recovered": null,
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 0,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.0,
+   "fraction_two_or_more_transits": 0.09,
+   "median_expected_snr": 1.075285948,
+   "period_bin": 7,
+   "period_days": [
+    17.98259438,
+    30.0
+   ],
+   "radius_bin": 2,
+   "radius_rearth": [
+    1.189207115,
+    1.834008086
+   ],
+   "recovered": 0,
+   "searchable": 0,
+   "searchable_fraction": null,
+   "searchable_median_expected_snr_red": null,
+   "searchable_recovered": null,
+   "trials": 100,
+   "wilson68": [
+    0.0,
+    0.009792621034
+   ],
+   "wilson95": [
+    3.469446952e-18,
+    0.03699349821
+   ]
+  },
+  {
+   "alias_recovered": 3,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.03,
+   "fraction_two_or_more_transits": 0.18,
+   "median_expected_snr": 2.214560362,
+   "period_bin": 7,
+   "period_days": [
+    17.98259438,
+    30.0
+   ],
+   "radius_bin": 3,
+   "radius_rearth": [
+    1.834008086,
+    2.828427125
+   ],
+   "recovered": 3,
+   "searchable": 0,
+   "searchable_fraction": null,
+   "searchable_median_expected_snr_red": null,
+   "searchable_recovered": null,
+   "trials": 100,
+   "wilson68": [
+    0.01710543007,
+    0.0520996337
+   ],
+   "wilson95": [
+    0.01025452402,
+    0.08451936429
+   ]
+  },
+  {
+   "alias_recovered": 3,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.03,
+   "fraction_two_or_more_transits": 0.14,
+   "median_expected_snr": 4.016733241,
+   "period_bin": 7,
+   "period_days": [
+    17.98259438,
+    30.0
+   ],
+   "radius_bin": 4,
+   "radius_rearth": [
+    2.828427125,
+    4.362030931
+   ],
+   "recovered": 3,
+   "searchable": 0,
+   "searchable_fraction": null,
+   "searchable_median_expected_snr_red": null,
+   "searchable_recovered": null,
+   "trials": 100,
+   "wilson68": [
+    0.01710543007,
+    0.0520996337
+   ],
+   "wilson95": [
+    0.01025452402,
+    0.08451936429
+   ]
+  },
+  {
+   "alias_recovered": 11,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.11,
+   "fraction_two_or_more_transits": 0.12,
+   "median_expected_snr": 9.360991843,
+   "period_bin": 7,
+   "period_days": [
+    17.98259438,
+    30.0
+   ],
+   "radius_bin": 5,
+   "radius_rearth": [
+    4.362030931,
+    6.727171322
+   ],
+   "recovered": 11,
+   "searchable": 0,
+   "searchable_fraction": null,
+   "searchable_median_expected_snr_red": null,
+   "searchable_recovered": null,
+   "trials": 100,
+   "wilson68": [
+    0.08262163362,
+    0.1450166108
+   ],
+   "wilson95": [
+    0.06254196357,
+    0.186312965
+   ]
+  },
+  {
+   "alias_recovered": 10,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.1,
+   "fraction_two_or_more_transits": 0.12,
+   "median_expected_snr": 22.31352445,
+   "period_bin": 7,
+   "period_days": [
+    17.98259438,
+    30.0
+   ],
+   "radius_bin": 6,
+   "radius_rearth": [
+    6.727171322,
+    10.37471644
+   ],
+   "recovered": 10,
+   "searchable": 0,
+   "searchable_fraction": null,
+   "searchable_median_expected_snr_red": null,
+   "searchable_recovered": null,
+   "trials": 100,
+   "wilson68": [
+    0.07397244687,
+    0.13386165
+   ],
+   "wilson95": [
+    0.05522913706,
+    0.1743656615
+   ]
+  },
+  {
+   "alias_recovered": 14,
+   "counted": 100,
+   "excluded": 0,
+   "failures": 0,
+   "fraction": 0.14,
+   "fraction_two_or_more_transits": 0.11,
+   "median_expected_snr": 40.51277282,
+   "period_bin": 7,
+   "period_days": [
+    17.98259438,
+    30.0
+   ],
+   "radius_bin": 7,
+   "radius_rearth": [
+    10.37471644,
+    16.0
+   ],
+   "recovered": 14,
+   "searchable": 0,
+   "searchable_fraction": null,
+   "searchable_median_expected_snr_red": null,
+   "searchable_recovered": null,
+   "trials": 100,
+   "wilson68": [
+    0.1090078173,
+    0.1780428698
+   ],
+   "wilson95": [
+    0.0852634366,
+    0.2213718821
+   ]
+  }
+ ],
+ "code_version": "0.1.0",
+ "complete": true,
+ "config_sha256": "5aaf7e1dc8bd4bbac116cf07880bc8b2610fff28145bf9314575f293b18e5935",
+ "counted": 6123,
+ "excluded": 277,
+ "failures": 0,
+ "manifest_sha256": "c7b5e1c0a053abe4363f5dbc0c2998878a3c5236b66d144651f9de6a46a09423",
+ "min_a_over_rstar": 2.0,
+ "quiet_hosts": {
+  "cells": [
+   {
+    "alias_recovered": 0,
+    "counted": 40,
+    "excluded": 15,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 0.736839177,
+    "period_bin": 0,
+    "period_days": [
+     0.5,
+     0.8341399289
+    ],
+    "radius_bin": 0,
+    "radius_rearth": [
+     0.5,
+     0.7711054127
+    ],
+    "recovered": 0,
+    "searchable": 40,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.7348976248,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.0876216012
+    ],
+    "trials": 55,
+    "wilson68": [
+     0.0,
+     0.02412715052
+    ],
+    "wilson95": [
+     0.0,
+     0.0876216012
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 45,
+    "excluded": 12,
+    "failures": 0,
+    "fraction": 0.04444444444,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 1.17823194,
+    "period_bin": 0,
+    "period_days": [
+     0.5,
+     0.8341399289
+    ],
+    "radius_bin": 1,
+    "radius_rearth": [
+     0.7711054127,
+     1.189207115
+    ],
+    "recovered": 2,
+    "searchable": 45,
+    "searchable_fraction": 0.04444444444,
+    "searchable_median_expected_snr_red": 1.090657349,
+    "searchable_recovered": 2,
+    "searchable_wilson95": [
+     0.01227412671,
+     0.1482751077
+    ],
+    "trials": 57,
+    "wilson68": [
+     0.02247243727,
+     0.08600898845
+    ],
+    "wilson95": [
+     0.01227412671,
+     0.1482751077
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 41,
+    "excluded": 15,
+    "failures": 0,
+    "fraction": 0.3658536585,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 4.532766919,
+    "period_bin": 0,
+    "period_days": [
+     0.5,
+     0.8341399289
+    ],
+    "radius_bin": 2,
+    "radius_rearth": [
+     1.189207115,
+     1.834008086
+    ],
+    "recovered": 15,
+    "searchable": 41,
+    "searchable_fraction": 0.3658536585,
+    "searchable_median_expected_snr_red": 4.251330028,
+    "searchable_recovered": 15,
+    "searchable_wilson95": [
+     0.2358983102,
+     0.5187929891
+    ],
+    "trials": 56,
+    "wilson68": [
+     0.2950247382,
+     0.443001554
+    ],
+    "wilson95": [
+     0.2358983102,
+     0.5187929891
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 52,
+    "excluded": 5,
+    "failures": 0,
+    "fraction": 0.6153846154,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 7.06225864,
+    "period_bin": 0,
+    "period_days": [
+     0.5,
+     0.8341399289
+    ],
+    "radius_bin": 3,
+    "radius_rearth": [
+     1.834008086,
+     2.828427125
+    ],
+    "recovered": 32,
+    "searchable": 52,
+    "searchable_fraction": 0.6153846154,
+    "searchable_median_expected_snr_red": 7.284833366,
+    "searchable_recovered": 32,
+    "searchable_wilson95": [
+     0.4795987372,
+     0.7352953622
+    ],
+    "trials": 57,
+    "wilson68": [
+     0.5467332151,
+     0.6797291096
+    ],
+    "wilson95": [
+     0.4795987372,
+     0.7352953622
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 53,
+    "excluded": 14,
+    "failures": 0,
+    "fraction": 0.7924528302,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 20.36807378,
+    "period_bin": 0,
+    "period_days": [
+     0.5,
+     0.8341399289
+    ],
+    "radius_bin": 4,
+    "radius_rearth": [
+     2.828427125,
+     4.362030931
+    ],
+    "recovered": 42,
+    "searchable": 53,
+    "searchable_fraction": 0.7924528302,
+    "searchable_median_expected_snr_red": 18.96238832,
+    "searchable_recovered": 42,
+    "searchable_wilson95": [
+     0.665422553,
+     0.8799540197
+    ],
+    "trials": 67,
+    "wilson68": [
+     0.7319467915,
+     0.8422448166
+    ],
+    "wilson95": [
+     0.665422553,
+     0.8799540197
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 42,
+    "excluded": 4,
+    "failures": 0,
+    "fraction": 0.9523809524,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 47.00284848,
+    "period_bin": 0,
+    "period_days": [
+     0.5,
+     0.8341399289
+    ],
+    "radius_bin": 5,
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "recovered": 40,
+    "searchable": 42,
+    "searchable_fraction": 0.9523809524,
+    "searchable_median_expected_snr_red": 46.6404113,
+    "searchable_recovered": 40,
+    "searchable_wilson95": [
+     0.842101476,
+     0.9868424751
+    ],
+    "trials": 46,
+    "wilson68": [
+     0.9080388655,
+     0.9759092912
+    ],
+    "wilson95": [
+     0.842101476,
+     0.9868424751
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 48,
+    "excluded": 7,
+    "failures": 0,
+    "fraction": 0.9791666667,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 135.2818452,
+    "period_bin": 0,
+    "period_days": [
+     0.5,
+     0.8341399289
+    ],
+    "radius_bin": 6,
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "recovered": 47,
+    "searchable": 48,
+    "searchable_fraction": 0.9791666667,
+    "searchable_median_expected_snr_red": 133.6536798,
+    "searchable_recovered": 47,
+    "searchable_wilson95": [
+     0.89100782,
+     0.996312889
+    ],
+    "trials": 55,
+    "wilson68": [
+     0.9470132172,
+     0.9919741117
+    ],
+    "wilson95": [
+     0.89100782,
+     0.996312889
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 43,
+    "excluded": 10,
+    "failures": 0,
+    "fraction": 1.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 312.6984666,
+    "period_bin": 0,
+    "period_days": [
+     0.5,
+     0.8341399289
+    ],
+    "radius_bin": 7,
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "recovered": 43,
+    "searchable": 43,
+    "searchable_fraction": 1.0,
+    "searchable_median_expected_snr_red": 290.3105327,
+    "searchable_recovered": 43,
+    "searchable_wilson95": [
+     0.9179901968,
+     1.0
+    ],
+    "trials": 53,
+    "wilson68": [
+     0.9775182958,
+     1.0
+    ],
+    "wilson95": [
+     0.9179901968,
+     1.0
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 53,
+    "excluded": 3,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 0.400351964,
+    "period_bin": 1,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_bin": 0,
+    "radius_rearth": [
+     0.5,
+     0.7711054127
+    ],
+    "recovered": 0,
+    "searchable": 53,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.4217365894,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.06758198858
+    ],
+    "trials": 56,
+    "wilson68": [
+     0.0,
+     0.01831757324
+    ],
+    "wilson95": [
+     0.0,
+     0.06758198858
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 60,
+    "excluded": 1,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 1.064683474,
+    "period_bin": 1,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_bin": 1,
+    "radius_rearth": [
+     0.7711054127,
+     1.189207115
+    ],
+    "recovered": 0,
+    "searchable": 60,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 1.063371446,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.06017185214
+    ],
+    "trials": 61,
+    "wilson68": [
+     0.0,
+     0.01621517568
+    ],
+    "wilson95": [
+     0.0,
+     0.06017185214
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 48,
+    "excluded": 2,
+    "failures": 0,
+    "fraction": 0.2083333333,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 2.897634764,
+    "period_bin": 1,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_bin": 2,
+    "radius_rearth": [
+     1.189207115,
+     1.834008086
+    ],
+    "recovered": 10,
+    "searchable": 48,
+    "searchable_fraction": 0.2083333333,
+    "searchable_median_expected_snr_red": 2.6863727,
+    "searchable_recovered": 10,
+    "searchable_wilson95": [
+     0.1173027296,
+     0.3425890127
+    ],
+    "trials": 50,
+    "wilson68": [
+     0.1562200155,
+     0.27222248
+    ],
+    "wilson95": [
+     0.1173027296,
+     0.3425890127
+    ]
+   },
+   {
+    "alias_recovered": 1,
+    "counted": 51,
+    "excluded": 4,
+    "failures": 0,
+    "fraction": 0.568627451,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 7.268888744,
+    "period_bin": 1,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_bin": 3,
+    "radius_rearth": [
+     1.834008086,
+     2.828427125
+    ],
+    "recovered": 29,
+    "searchable": 51,
+    "searchable_fraction": 0.568627451,
+    "searchable_median_expected_snr_red": 6.492809145,
+    "searchable_recovered": 29,
+    "searchable_wilson95": [
+     0.4326530211,
+     0.6949876389
+    ],
+    "trials": 55,
+    "wilson68": [
+     0.4990016114,
+     0.6356423942
+    ],
+    "wilson95": [
+     0.4326530211,
+     0.6949876389
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 47,
+    "excluded": 6,
+    "failures": 0,
+    "fraction": 0.8510638298,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 17.54346031,
+    "period_bin": 1,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_bin": 4,
+    "radius_rearth": [
+     2.828427125,
+     4.362030931
+    ],
+    "recovered": 40,
+    "searchable": 47,
+    "searchable_fraction": 0.8510638298,
+    "searchable_median_expected_snr_red": 17.82923564,
+    "searchable_recovered": 40,
+    "searchable_wilson95": [
+     0.7231437758,
+     0.9259328
+    ],
+    "trials": 53,
+    "wilson68": [
+     0.7922107235,
+     0.8954476315
+    ],
+    "wilson95": [
+     0.7231437758,
+     0.9259328
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 62,
+    "excluded": 3,
+    "failures": 0,
+    "fraction": 0.9677419355,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 35.61311804,
+    "period_bin": 1,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_bin": 5,
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "recovered": 60,
+    "searchable": 62,
+    "searchable_fraction": 0.9677419355,
+    "searchable_median_expected_snr_red": 35.1259134,
+    "searchable_recovered": 60,
+    "searchable_wilson95": [
+     0.8897953041,
+     0.9911086285
+    ],
+    "trials": 65,
+    "wilson68": [
+     0.9370732674,
+     0.9837232094
+    ],
+    "wilson95": [
+     0.8897953041,
+     0.9911086285
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 49,
+    "excluded": 5,
+    "failures": 0,
+    "fraction": 1.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 66.54363983,
+    "period_bin": 1,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_bin": 6,
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "recovered": 49,
+    "searchable": 49,
+    "searchable_fraction": 1.0,
+    "searchable_median_expected_snr_red": 65.75170938,
+    "searchable_recovered": 49,
+    "searchable_wilson95": [
+     0.9273021808,
+     1.0
+    ],
+    "trials": 54,
+    "wilson68": [
+     0.9802166969,
+     1.0
+    ],
+    "wilson95": [
+     0.9273021808,
+     1.0
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 57,
+    "excluded": 1,
+    "failures": 0,
+    "fraction": 1.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 149.9422074,
+    "period_bin": 1,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_bin": 7,
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "recovered": 57,
+    "searchable": 57,
+    "searchable_fraction": 1.0,
+    "searchable_median_expected_snr_red": 144.427489,
+    "searchable_recovered": 57,
+    "searchable_wilson95": [
+     0.9368611651,
+     1.0
+    ],
+    "trials": 58,
+    "wilson68": [
+     0.9829459485,
+     1.0
+    ],
+    "wilson95": [
+     0.9368611651,
+     1.0
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 54,
+    "excluded": 3,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 0.4171063542,
+    "period_bin": 2,
+    "period_days": [
+     1.391578842,
+     2.321542952
+    ],
+    "radius_bin": 0,
+    "radius_rearth": [
+     0.5,
+     0.7711054127
+    ],
+    "recovered": 0,
+    "searchable": 54,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.3925582813,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.06641358809
+    ],
+    "trials": 57,
+    "wilson68": [
+     0.0,
+     0.01798445951
+    ],
+    "wilson95": [
+     0.0,
+     0.06641358809
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 47,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.02127659574,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 1.323254755,
+    "period_bin": 2,
+    "period_days": [
+     1.391578842,
+     2.321542952
+    ],
+    "radius_bin": 1,
+    "radius_rearth": [
+     0.7711054127,
+     1.189207115
+    ],
+    "recovered": 1,
+    "searchable": 47,
+    "searchable_fraction": 0.02127659574,
+    "searchable_median_expected_snr_red": 1.262256309,
+    "searchable_recovered": 1,
+    "searchable_wilson95": [
+     0.003765768039,
+     0.1111298104
+    ],
+    "trials": 47,
+    "wilson68": [
+     0.008197280434,
+     0.05408678081
+    ],
+    "wilson95": [
+     0.003765768039,
+     0.1111298104
+    ]
+   },
+   {
+    "alias_recovered": 1,
+    "counted": 48,
+    "excluded": 1,
+    "failures": 0,
+    "fraction": 0.2083333333,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 3.641076477,
+    "period_bin": 2,
+    "period_days": [
+     1.391578842,
+     2.321542952
+    ],
+    "radius_bin": 2,
+    "radius_rearth": [
+     1.189207115,
+     1.834008086
+    ],
+    "recovered": 10,
+    "searchable": 48,
+    "searchable_fraction": 0.2083333333,
+    "searchable_median_expected_snr_red": 3.361008248,
+    "searchable_recovered": 10,
+    "searchable_wilson95": [
+     0.1173027296,
+     0.3425890127
+    ],
+    "trials": 49,
+    "wilson68": [
+     0.1562200155,
+     0.27222248
+    ],
+    "wilson95": [
+     0.1173027296,
+     0.3425890127
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 51,
+    "excluded": 1,
+    "failures": 0,
+    "fraction": 0.431372549,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 5.739621187,
+    "period_bin": 2,
+    "period_days": [
+     1.391578842,
+     2.321542952
+    ],
+    "radius_bin": 3,
+    "radius_rearth": [
+     1.834008086,
+     2.828427125
+    ],
+    "recovered": 22,
+    "searchable": 51,
+    "searchable_fraction": 0.431372549,
+    "searchable_median_expected_snr_red": 5.639579616,
+    "searchable_recovered": 22,
+    "searchable_wilson95": [
+     0.3050123611,
+     0.5673469789
+    ],
+    "trials": 52,
+    "wilson68": [
+     0.3643576058,
+     0.5009983886
+    ],
+    "wilson95": [
+     0.3050123611,
+     0.5673469789
+    ]
+   },
+   {
+    "alias_recovered": 1,
+    "counted": 57,
+    "excluded": 1,
+    "failures": 0,
+    "fraction": 0.8245614035,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 13.16868054,
+    "period_bin": 2,
+    "period_days": [
+     1.391578842,
+     2.321542952
+    ],
+    "radius_bin": 4,
+    "radius_rearth": [
+     2.828427125,
+     4.362030931
+    ],
+    "recovered": 47,
+    "searchable": 57,
+    "searchable_fraction": 0.8245614035,
+    "searchable_median_expected_snr_red": 12.88808021,
+    "searchable_recovered": 47,
+    "searchable_wilson95": [
+     0.7063264717,
+     0.9018114776
+    ],
+    "trials": 58,
+    "wilson68": [
+     0.7690495771,
+     0.8690030562
+    ],
+    "wilson95": [
+     0.7063264717,
+     0.9018114776
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 56,
+    "excluded": 2,
+    "failures": 0,
+    "fraction": 0.9107142857,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 27.9048463,
+    "period_bin": 2,
+    "period_days": [
+     1.391578842,
+     2.321542952
+    ],
+    "radius_bin": 5,
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "recovered": 51,
+    "searchable": 56,
+    "searchable_fraction": 0.9107142857,
+    "searchable_median_expected_snr_red": 28.71960436,
+    "searchable_recovered": 51,
+    "searchable_wilson95": [
+     0.8074399861,
+     0.9612578516
+    ],
+    "trials": 58,
+    "wilson68": [
+     0.8653527542,
+     0.9418213179
+    ],
+    "wilson95": [
+     0.8074399861,
+     0.9612578516
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 50,
+    "excluded": 3,
+    "failures": 0,
+    "fraction": 1.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 68.32353752,
+    "period_bin": 2,
+    "period_days": [
+     1.391578842,
+     2.321542952
+    ],
+    "radius_bin": 6,
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "recovered": 50,
+    "searchable": 50,
+    "searchable_fraction": 1.0,
+    "searchable_median_expected_snr_red": 72.45199063,
+    "searchable_recovered": 50,
+    "searchable_wilson95": [
+     0.9286524009,
+     1.0
+    ],
+    "trials": 53,
+    "wilson68": [
+     0.9806046889,
+     1.0
+    ],
+    "wilson95": [
+     0.9286524009,
+     1.0
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 50,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 1.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 156.7660131,
+    "period_bin": 2,
+    "period_days": [
+     1.391578842,
+     2.321542952
+    ],
+    "radius_bin": 7,
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "recovered": 50,
+    "searchable": 50,
+    "searchable_fraction": 1.0,
+    "searchable_median_expected_snr_red": 164.360928,
+    "searchable_recovered": 50,
+    "searchable_wilson95": [
+     0.9286524009,
+     1.0
+    ],
+    "trials": 50,
+    "wilson68": [
+     0.9806046889,
+     1.0
+    ],
+    "wilson95": [
+     0.9286524009,
+     1.0
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 57,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 0.4494318781,
+    "period_bin": 3,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_bin": 0,
+    "radius_rearth": [
+     0.5,
+     0.7711054127
+    ],
+    "recovered": 0,
+    "searchable": 57,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.4290936553,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.06313883485
+    ],
+    "trials": 57,
+    "wilson68": [
+     0.0,
+     0.01705405153
+    ],
+    "wilson95": [
+     0.0,
+     0.06313883485
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 57,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 0.9429794276,
+    "period_bin": 3,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_bin": 1,
+    "radius_rearth": [
+     0.7711054127,
+     1.189207115
+    ],
+    "recovered": 0,
+    "searchable": 57,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.9798259637,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.06313883485
+    ],
+    "trials": 57,
+    "wilson68": [
+     0.0,
+     0.01705405153
+    ],
+    "wilson95": [
+     0.0,
+     0.06313883485
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 60,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.05,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 1.773694727,
+    "period_bin": 3,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_bin": 2,
+    "radius_rearth": [
+     1.189207115,
+     1.834008086
+    ],
+    "recovered": 3,
+    "searchable": 60,
+    "searchable_fraction": 0.05,
+    "searchable_median_expected_snr_red": 1.742046291,
+    "searchable_recovered": 3,
+    "searchable_wilson95": [
+     0.01714950216,
+     0.1370051648
+    ],
+    "trials": 60,
+    "wilson68": [
+     0.02860075687,
+     0.08599290124
+    ],
+    "wilson95": [
+     0.01714950216,
+     0.1370051648
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 60,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.3,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 4.104254907,
+    "period_bin": 3,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_bin": 3,
+    "radius_rearth": [
+     1.834008086,
+     2.828427125
+    ],
+    "recovered": 18,
+    "searchable": 60,
+    "searchable_fraction": 0.3,
+    "searchable_median_expected_snr_red": 4.256067891,
+    "searchable_recovered": 18,
+    "searchable_wilson95": [
+     0.1989816614,
+     0.4250870795
+    ],
+    "trials": 60,
+    "wilson68": [
+     0.2447990092,
+     0.3616870611
+    ],
+    "wilson95": [
+     0.1989816614,
+     0.4250870795
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 48,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.6875,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 9.960986354,
+    "period_bin": 3,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_bin": 4,
+    "radius_rearth": [
+     2.828427125,
+     4.362030931
+    ],
+    "recovered": 33,
+    "searchable": 48,
+    "searchable_fraction": 0.6875,
+    "searchable_median_expected_snr_red": 9.411037134,
+    "searchable_recovered": 33,
+    "searchable_wilson95": [
+     0.5466692858,
+     0.8005431655
+    ],
+    "trials": 48,
+    "wilson68": [
+     0.6177497191,
+     0.7496801053
+    ],
+    "wilson95": [
+     0.5466692858,
+     0.8005431655
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 59,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.8983050847,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 20.99738054,
+    "period_bin": 3,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_bin": 5,
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "recovered": 53,
+    "searchable": 59,
+    "searchable_fraction": 0.8983050847,
+    "searchable_median_expected_snr_red": 23.40966921,
+    "searchable_recovered": 53,
+    "searchable_wilson95": [
+     0.7953618637,
+     0.9525520275
+    ],
+    "trials": 59,
+    "wilson68": [
+     0.8523800426,
+     0.9310976271
+    ],
+    "wilson95": [
+     0.7953618637,
+     0.9525520275
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 47,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.9574468085,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 61.09859581,
+    "period_bin": 3,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_bin": 6,
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "recovered": 45,
+    "searchable": 47,
+    "searchable_fraction": 0.9574468085,
+    "searchable_median_expected_snr_red": 61.43596557,
+    "searchable_recovered": 45,
+    "searchable_wilson95": [
+     0.8575147232,
+     0.988251724
+    ],
+    "trials": 47,
+    "wilson68": [
+     0.9175488797,
+     0.9784907951
+    ],
+    "wilson95": [
+     0.8575147232,
+     0.988251724
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 62,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 1.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 131.9554239,
+    "period_bin": 3,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_bin": 7,
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "recovered": 62,
+    "searchable": 62,
+    "searchable_fraction": 1.0,
+    "searchable_median_expected_snr_red": 138.5604983,
+    "searchable_recovered": 62,
+    "searchable_wilson95": [
+     0.9416559279,
+     1.0
+    ],
+    "trials": 62,
+    "wilson68": [
+     0.9842996821,
+     1.0
+    ],
+    "wilson95": [
+     0.9416559279,
+     1.0
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 61,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 0.2858329375,
+    "period_bin": 4,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_bin": 0,
+    "radius_rearth": [
+     0.5,
+     0.7711054127
+    ],
+    "recovered": 0,
+    "searchable": 61,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.2747089073,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.0592438679
+    ],
+    "trials": 61,
+    "wilson68": [
+     0.0,
+     0.01595359395
+    ],
+    "wilson95": [
+     0.0,
+     0.0592438679
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 66,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 0.564135807,
+    "period_bin": 4,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_bin": 1,
+    "radius_rearth": [
+     0.7711054127,
+     1.189207115
+    ],
+    "recovered": 0,
+    "searchable": 66,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.5768167608,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.05500255701
+    ],
+    "trials": 66,
+    "wilson68": [
+     0.0,
+     0.01476283079
+    ],
+    "wilson95": [
+     0.0,
+     0.05500255701
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 60,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.08333333333,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 1.448257999,
+    "period_bin": 4,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_bin": 2,
+    "radius_rearth": [
+     1.189207115,
+     1.834008086
+    ],
+    "recovered": 5,
+    "searchable": 60,
+    "searchable_fraction": 0.08333333333,
+    "searchable_median_expected_snr_red": 1.420415028,
+    "searchable_recovered": 5,
+    "searchable_wilson95": [
+     0.0361204566,
+     0.1806894202
+    ],
+    "trials": 60,
+    "wilson68": [
+     0.05425242511,
+     0.125926888
+    ],
+    "wilson95": [
+     0.0361204566,
+     0.1806894202
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 59,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.2542372881,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 4.396257375,
+    "period_bin": 4,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_bin": 3,
+    "radius_rearth": [
+     1.834008086,
+     2.828427125
+    ],
+    "recovered": 15,
+    "searchable": 59,
+    "searchable_fraction": 0.2542372881,
+    "searchable_median_expected_snr_red": 4.359326314,
+    "searchable_recovered": 15,
+    "searchable_wilson95": [
+     0.1605597757,
+     0.3779614403
+    ],
+    "trials": 59,
+    "wilson68": [
+     0.2022346083,
+     0.3143429997
+    ],
+    "wilson95": [
+     0.1605597757,
+     0.3779614403
+    ]
+   },
+   {
+    "alias_recovered": 1,
+    "counted": 56,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.5892857143,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 9.721787461,
+    "period_bin": 4,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_bin": 4,
+    "radius_rearth": [
+     2.828427125,
+     4.362030931
+    ],
+    "recovered": 33,
+    "searchable": 56,
+    "searchable_fraction": 0.5892857143,
+    "searchable_median_expected_snr_red": 9.563077167,
+    "searchable_recovered": 33,
+    "searchable_wilson95": [
+     0.4587759685,
+     0.7083322571
+    ],
+    "trials": 56,
+    "wilson68": [
+     0.5229104914,
+     0.6525621329
+    ],
+    "wilson95": [
+     0.4587759685,
+     0.7083322571
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 59,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.813559322,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 21.40961051,
+    "period_bin": 4,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_bin": 5,
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "recovered": 48,
+    "searchable": 59,
+    "searchable_fraction": 0.813559322,
+    "searchable_median_expected_snr_red": 22.75117214,
+    "searchable_recovered": 48,
+    "searchable_wilson95": [
+     0.6962104955,
+     0.8925727806
+    ],
+    "trials": 59,
+    "wilson68": [
+     0.7581184167,
+     0.8586618765
+    ],
+    "wilson95": [
+     0.6962104955,
+     0.8925727806
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 57,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.9824561404,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 54.38435603,
+    "period_bin": 4,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_bin": 6,
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "recovered": 56,
+    "searchable": 57,
+    "searchable_fraction": 0.9824561404,
+    "searchable_median_expected_snr_red": 56.40004593,
+    "searchable_recovered": 56,
+    "searchable_wilson95": [
+     0.9070925082,
+     0.9968963353
+    ],
+    "trials": 57,
+    "wilson68": [
+     0.9552114189,
+     0.993245198
+    ],
+    "wilson95": [
+     0.9070925082,
+     0.9968963353
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 59,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.9491525424,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 99.5449806,
+    "period_bin": 4,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_bin": 7,
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "recovered": 56,
+    "searchable": 59,
+    "searchable_fraction": 0.9491525424,
+    "searchable_median_expected_snr_red": 106.5251332,
+    "searchable_recovered": 56,
+    "searchable_wilson95": [
+     0.8608349778,
+     0.9825572825
+    ],
+    "trials": 59,
+    "wilson68": [
+     0.9125855961,
+     0.9709104996
+    ],
+    "wilson95": [
+     0.8608349778,
+     0.9825572825
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 48,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 0.9583333333,
+    "median_expected_snr": 0.2163212618,
+    "period_bin": 5,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_bin": 0,
+    "radius_rearth": [
+     0.5,
+     0.7711054127
+    ],
+    "recovered": 0,
+    "searchable": 46,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.2230585655,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.07707356309
+    ],
+    "trials": 48,
+    "wilson68": [
+     0.0,
+     0.02018713511
+    ],
+    "wilson95": [
+     6.938893904e-18,
+     0.07410012967
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 62,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 0.593234849,
+    "period_bin": 5,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_bin": 1,
+    "radius_rearth": [
+     0.7711054127,
+     1.189207115
+    ],
+    "recovered": 0,
+    "searchable": 62,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.6431289397,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.0583440721
+    ],
+    "trials": 62,
+    "wilson68": [
+     0.0,
+     0.01570031786
+    ],
+    "wilson95": [
+     0.0,
+     0.0583440721
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 47,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.02127659574,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 1.401314747,
+    "period_bin": 5,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_bin": 2,
+    "radius_rearth": [
+     1.189207115,
+     1.834008086
+    ],
+    "recovered": 1,
+    "searchable": 47,
+    "searchable_fraction": 0.02127659574,
+    "searchable_median_expected_snr_red": 1.585864132,
+    "searchable_recovered": 1,
+    "searchable_wilson95": [
+     0.003765768039,
+     0.1111298104
+    ],
+    "trials": 47,
+    "wilson68": [
+     0.008197280434,
+     0.05408678081
+    ],
+    "wilson95": [
+     0.003765768039,
+     0.1111298104
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 59,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.06779661017,
+    "fraction_two_or_more_transits": 0.9830508475,
+    "median_expected_snr": 2.763809229,
+    "period_bin": 5,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_bin": 3,
+    "radius_rearth": [
+     1.834008086,
+     2.828427125
+    ],
+    "recovered": 4,
+    "searchable": 58,
+    "searchable_fraction": 0.06896551724,
+    "searchable_median_expected_snr_red": 2.879062112,
+    "searchable_recovered": 4,
+    "searchable_wilson95": [
+     0.02714424702,
+     0.1643366631
+    ],
+    "trials": 59,
+    "wilson68": [
+     0.04186639094,
+     0.1079769887
+    ],
+    "wilson95": [
+     0.02667861897,
+     0.1617552437
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 59,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.5084745763,
+    "fraction_two_or_more_transits": 0.9830508475,
+    "median_expected_snr": 7.594161933,
+    "period_bin": 5,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_bin": 4,
+    "radius_rearth": [
+     2.828427125,
+     4.362030931
+    ],
+    "recovered": 30,
+    "searchable": 58,
+    "searchable_fraction": 0.5172413793,
+    "searchable_median_expected_snr_red": 8.053997238,
+    "searchable_recovered": 30,
+    "searchable_wilson95": [
+     0.3916226178,
+     0.6407181458
+    ],
+    "trials": 59,
+    "wilson68": [
+     0.4441460446,
+     0.5725236931
+    ],
+    "wilson95": [
+     0.3843514306,
+     0.6315616309
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 54,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.8148148148,
+    "fraction_two_or_more_transits": 0.9814814815,
+    "median_expected_snr": 16.67995848,
+    "period_bin": 5,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_bin": 5,
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "recovered": 44,
+    "searchable": 53,
+    "searchable_fraction": 0.8301886792,
+    "searchable_median_expected_snr_red": 18.01513964,
+    "searchable_recovered": 44,
+    "searchable_wilson95": [
+     0.7077471972,
+     0.9080005462
+    ],
+    "trials": 54,
+    "wilson68": [
+     0.7567530392,
+     0.8615530419
+    ],
+    "wilson95": [
+     0.6916405222,
+     0.8961731446
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 55,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.9454545455,
+    "fraction_two_or_more_transits": 1.0,
+    "median_expected_snr": 41.27711568,
+    "period_bin": 5,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_bin": 6,
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "recovered": 52,
+    "searchable": 55,
+    "searchable_fraction": 0.9454545455,
+    "searchable_median_expected_snr_red": 41.25025864,
+    "searchable_recovered": 52,
+    "searchable_wilson95": [
+     0.8514693946,
+     0.9812767844
+    ],
+    "trials": 55,
+    "wilson68": [
+     0.9063965335,
+     0.9687762119
+    ],
+    "wilson95": [
+     0.8514693946,
+     0.9812767844
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 49,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.9591836735,
+    "fraction_two_or_more_transits": 0.9795918367,
+    "median_expected_snr": 75.24226642,
+    "period_bin": 5,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_bin": 7,
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "recovered": 47,
+    "searchable": 48,
+    "searchable_fraction": 0.9791666667,
+    "searchable_median_expected_snr_red": 71.14240577,
+    "searchable_recovered": 47,
+    "searchable_wilson95": [
+     0.89100782,
+     0.996312889
+    ],
+    "trials": 49,
+    "wilson68": [
+     0.9208241649,
+     0.9793748425
+    ],
+    "wilson95": [
+     0.8628696769,
+     0.9887343666
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 57,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 0.7543859649,
+    "median_expected_snr": 0.1542203813,
+    "period_bin": 6,
+    "period_days": [
+     10.77912336,
+     17.98259438
+    ],
+    "radius_bin": 0,
+    "radius_rearth": [
+     0.5,
+     0.7711054127
+    ],
+    "recovered": 0,
+    "searchable": 13,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.1201244583,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.2280953724
+    ],
+    "trials": 57,
+    "wilson68": [
+     0.0,
+     0.01705405153
+    ],
+    "wilson95": [
+     0.0,
+     0.06313883485
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 48,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 0.75,
+    "median_expected_snr": 0.4477491762,
+    "period_bin": 6,
+    "period_days": [
+     10.77912336,
+     17.98259438
+    ],
+    "radius_bin": 1,
+    "radius_rearth": [
+     0.7711054127,
+     1.189207115
+    ],
+    "recovered": 0,
+    "searchable": 15,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 0.3086190347,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.203883301
+    ],
+    "trials": 48,
+    "wilson68": [
+     0.0,
+     0.02018713511
+    ],
+    "wilson95": [
+     6.938893904e-18,
+     0.07410012967
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 53,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 0.7547169811,
+    "median_expected_snr": 0.8595489967,
+    "period_bin": 6,
+    "period_days": [
+     10.77912336,
+     17.98259438
+    ],
+    "radius_bin": 2,
+    "radius_rearth": [
+     1.189207115,
+     1.834008086
+    ],
+    "recovered": 0,
+    "searchable": 17,
+    "searchable_fraction": 0.0,
+    "searchable_median_expected_snr_red": 1.419963275,
+    "searchable_recovered": 0,
+    "searchable_wilson95": [
+     0.0,
+     0.184318135
+    ],
+    "trials": 53,
+    "wilson68": [
+     0.0,
+     0.01831757324
+    ],
+    "wilson95": [
+     0.0,
+     0.06758198858
+    ]
+   },
+   {
+    "alias_recovered": 2,
+    "counted": 58,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.06896551724,
+    "fraction_two_or_more_transits": 0.6724137931,
+    "median_expected_snr": 2.524556559,
+    "period_bin": 6,
+    "period_days": [
+     10.77912336,
+     17.98259438
+    ],
+    "radius_bin": 3,
+    "radius_rearth": [
+     1.834008086,
+     2.828427125
+    ],
+    "recovered": 4,
+    "searchable": 19,
+    "searchable_fraction": 0.1052631579,
+    "searchable_median_expected_snr_red": 2.276637696,
+    "searchable_recovered": 2,
+    "searchable_wilson95": [
+     0.0293585603,
+     0.3139408271
+    ],
+    "trials": 58,
+    "wilson68": [
+     0.04259589471,
+     0.1097876791
+    ],
+    "wilson95": [
+     0.02714424702,
+     0.1643366631
+    ]
+   },
+   {
+    "alias_recovered": 11,
+    "counted": 62,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.2419354839,
+    "fraction_two_or_more_transits": 0.5806451613,
+    "median_expected_snr": 5.983748226,
+    "period_bin": 6,
+    "period_days": [
+     10.77912336,
+     17.98259438
+    ],
+    "radius_bin": 4,
+    "radius_rearth": [
+     2.828427125,
+     4.362030931
+    ],
+    "recovered": 15,
+    "searchable": 13,
+    "searchable_fraction": 0.3076923077,
+    "searchable_median_expected_snr_red": 3.878502622,
+    "searchable_recovered": 4,
+    "searchable_wilson95": [
+     0.1268070366,
+     0.5763065682
+    ],
+    "trials": 62,
+    "wilson68": [
+     0.1921736396,
+     0.299800718
+    ],
+    "wilson95": [
+     0.1524589621,
+     0.3615250752
+    ]
+   },
+   {
+    "alias_recovered": 19,
+    "counted": 63,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.5238095238,
+    "fraction_two_or_more_transits": 0.6825396825,
+    "median_expected_snr": 16.29437289,
+    "period_bin": 6,
+    "period_days": [
+     10.77912336,
+     17.98259438
+    ],
+    "radius_bin": 5,
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "recovered": 33,
+    "searchable": 18,
+    "searchable_fraction": 0.7777777778,
+    "searchable_median_expected_snr_red": 25.33782913,
+    "searchable_recovered": 14,
+    "searchable_wilson95": [
+     0.5478541568,
+     0.9099907189
+    ],
+    "trials": 63,
+    "wilson68": [
+     0.4613519875,
+     0.5855311097
+    ],
+    "wilson95": [
+     0.4027035644,
+     0.6421787595
+    ]
+   },
+   {
+    "alias_recovered": 15,
+    "counted": 62,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.5322580645,
+    "fraction_two_or_more_transits": 0.6935483871,
+    "median_expected_snr": 23.65438146,
+    "period_bin": 6,
+    "period_days": [
+     10.77912336,
+     17.98259438
+    ],
+    "radius_bin": 6,
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "recovered": 33,
+    "searchable": 18,
+    "searchable_fraction": 0.8888888889,
+    "searchable_median_expected_snr_red": 25.84404038,
+    "searchable_recovered": 16,
+    "searchable_wilson95": [
+     0.6720023487,
+     0.9689804774
+    ],
+    "trials": 62,
+    "wilson68": [
+     0.4692296186,
+     0.5942735867
+    ],
+    "wilson95": [
+     0.4098403251,
+     0.6509116703
+    ]
+   },
+   {
+    "alias_recovered": 21,
+    "counted": 59,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.6949152542,
+    "fraction_two_or_more_transits": 0.7457627119,
+    "median_expected_snr": 99.14963916,
+    "period_bin": 6,
+    "period_days": [
+     10.77912336,
+     17.98259438
+    ],
+    "radius_bin": 7,
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "recovered": 41,
+    "searchable": 19,
+    "searchable_fraction": 1.0,
+    "searchable_median_expected_snr_red": 99.36989224,
+    "searchable_recovered": 19,
+    "searchable_wilson95": [
+     0.8318207759,
+     1.0
+    ],
+    "trials": 59,
+    "wilson68": [
+     0.6324957406,
+     0.7509082254
+    ],
+    "wilson95": [
+     0.5685367347,
+     0.7974636802
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 59,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 0.08474576271,
+    "median_expected_snr": 0.2072138666,
+    "period_bin": 7,
+    "period_days": [
+     17.98259438,
+     30.0
+    ],
+    "radius_bin": 0,
+    "radius_rearth": [
+     0.5,
+     0.7711054127
+    ],
+    "recovered": 0,
+    "searchable": 0,
+    "searchable_fraction": null,
+    "searchable_median_expected_snr_red": null,
+    "searchable_recovered": null,
+    "trials": 59,
+    "wilson68": [
+     1.734723476e-18,
+     0.0164854784
+    ],
+    "wilson95": [
+     0.0,
+     0.06112937053
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 51,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 0.1176470588,
+    "median_expected_snr": 0.3693841349,
+    "period_bin": 7,
+    "period_days": [
+     17.98259438,
+     30.0
+    ],
+    "radius_bin": 1,
+    "radius_rearth": [
+     0.7711054127,
+     1.189207115
+    ],
+    "recovered": 0,
+    "searchable": 0,
+    "searchable_fraction": null,
+    "searchable_median_expected_snr_red": null,
+    "searchable_recovered": null,
+    "trials": 51,
+    "wilson68": [
+     0.0,
+     0.01902224508
+    ],
+    "wilson95": [
+     0.0,
+     0.0700466199
+    ]
+   },
+   {
+    "alias_recovered": 0,
+    "counted": 59,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.0,
+    "fraction_two_or_more_transits": 0.06779661017,
+    "median_expected_snr": 1.161909619,
+    "period_bin": 7,
+    "period_days": [
+     17.98259438,
+     30.0
+    ],
+    "radius_bin": 2,
+    "radius_rearth": [
+     1.189207115,
+     1.834008086
+    ],
+    "recovered": 0,
+    "searchable": 0,
+    "searchable_fraction": null,
+    "searchable_median_expected_snr_red": null,
+    "searchable_recovered": null,
+    "trials": 59,
+    "wilson68": [
+     1.734723476e-18,
+     0.0164854784
+    ],
+    "wilson95": [
+     0.0,
+     0.06112937053
+    ]
+   },
+   {
+    "alias_recovered": 3,
+    "counted": 60,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.05,
+    "fraction_two_or_more_transits": 0.1833333333,
+    "median_expected_snr": 1.840695918,
+    "period_bin": 7,
+    "period_days": [
+     17.98259438,
+     30.0
+    ],
+    "radius_bin": 3,
+    "radius_rearth": [
+     1.834008086,
+     2.828427125
+    ],
+    "recovered": 3,
+    "searchable": 0,
+    "searchable_fraction": null,
+    "searchable_median_expected_snr_red": null,
+    "searchable_recovered": null,
+    "trials": 60,
+    "wilson68": [
+     0.02860075687,
+     0.08599290124
+    ],
+    "wilson95": [
+     0.01714950216,
+     0.1370051648
+    ]
+   },
+   {
+    "alias_recovered": 2,
+    "counted": 50,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.04,
+    "fraction_two_or_more_transits": 0.14,
+    "median_expected_snr": 4.443775987,
+    "period_bin": 7,
+    "period_days": [
+     17.98259438,
+     30.0
+    ],
+    "radius_bin": 4,
+    "radius_rearth": [
+     2.828427125,
+     4.362030931
+    ],
+    "recovered": 2,
+    "searchable": 0,
+    "searchable_fraction": null,
+    "searchable_median_expected_snr_red": null,
+    "searchable_recovered": null,
+    "trials": 50,
+    "wilson68": [
+     0.0202098381,
+     0.07763384814
+    ],
+    "wilson95": [
+     0.01103888433,
+     0.1346009069
+    ]
+   },
+   {
+    "alias_recovered": 4,
+    "counted": 53,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.07547169811,
+    "fraction_two_or_more_transits": 0.05660377358,
+    "median_expected_snr": 10.1777563,
+    "period_bin": 7,
+    "period_days": [
+     17.98259438,
+     30.0
+    ],
+    "radius_bin": 5,
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "recovered": 4,
+    "searchable": 0,
+    "searchable_fraction": null,
+    "searchable_median_expected_snr_red": null,
+    "searchable_recovered": null,
+    "trials": 53,
+    "wilson68": [
+     0.04666123697,
+     0.1198348158
+    ],
+    "wilson95": [
+     0.02973955509,
+     0.1785847748
+    ]
+   },
+   {
+    "alias_recovered": 7,
+    "counted": 51,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.137254902,
+    "fraction_two_or_more_transits": 0.137254902,
+    "median_expected_snr": 17.45258406,
+    "period_bin": 7,
+    "period_days": [
+     17.98259438,
+     30.0
+    ],
+    "radius_bin": 6,
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "recovered": 7,
+    "searchable": 0,
+    "searchable_fraction": null,
+    "searchable_median_expected_snr_red": null,
+    "searchable_recovered": null,
+    "trials": 51,
+    "wilson68": [
+     0.09619523678,
+     0.1921150195
+    ],
+    "wilson95": [
+     0.06811101735,
+     0.2572169226
+    ]
+   },
+   {
+    "alias_recovered": 8,
+    "counted": 65,
+    "excluded": 0,
+    "failures": 0,
+    "fraction": 0.1230769231,
+    "fraction_two_or_more_transits": 0.1076923077,
+    "median_expected_snr": 35.66127731,
+    "period_bin": 7,
+    "period_days": [
+     17.98259438,
+     30.0
+    ],
+    "radius_bin": 7,
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "recovered": 8,
+    "searchable": 0,
+    "searchable_fraction": null,
+    "searchable_median_expected_snr_red": null,
+    "searchable_recovered": null,
+    "trials": 65,
+    "wilson68": [
+     0.08811299545,
+     0.1693384019
+    ],
+    "wilson95": [
+     0.0637046751,
+     0.2245149408
+    ]
+   }
+  ],
+  "counted": 3474,
+  "excluded": 118,
+  "failures": 0,
+  "recovered": 1452,
+  "recovery_vs_expected_snr": [
+   {
+    "expected_snr": [
+     0,
+     2
+    ],
+    "fraction": 0.0,
+    "recovered": 0,
+    "trials": 946,
+    "wilson95": [
+     0.0,
+     0.004044315801
+    ]
+   },
+   {
+    "expected_snr": [
+     2,
+     4
+    ],
+    "fraction": 0.006493506494,
+    "recovered": 2,
+    "trials": 308,
+    "wilson95": [
+     0.001782563666,
+     0.02336309481
+    ]
+   },
+   {
+    "expected_snr": [
+     4,
+     5
+    ],
+    "fraction": 0.06451612903,
+    "recovered": 6,
+    "trials": 93,
+    "wilson95": [
+     0.02990143162,
+     0.1336799416
+    ]
+   },
+   {
+    "expected_snr": [
+     5,
+     6
+    ],
+    "fraction": 0.1666666667,
+    "recovered": 13,
+    "trials": 78,
+    "wilson95": [
+     0.1000694542,
+     0.2645557523
+    ]
+   },
+   {
+    "expected_snr": [
+     6,
+     7
+    ],
+    "fraction": 0.4264705882,
+    "recovered": 29,
+    "trials": 68,
+    "wilson95": [
+     0.3159724315,
+     0.5448321768
+    ]
+   },
+   {
+    "expected_snr": [
+     7,
+     8
+    ],
+    "fraction": 0.6212121212,
+    "recovered": 41,
+    "trials": 66,
+    "wilson95": [
+     0.5005847591,
+     0.7285055301
+    ]
+   },
+   {
+    "expected_snr": [
+     8,
+     9
+    ],
+    "fraction": 0.8205128205,
+    "recovered": 32,
+    "trials": 39,
+    "wilson95": [
+     0.6733195434,
+     0.9102273453
+    ]
+   },
+   {
+    "expected_snr": [
+     9,
+     10
+    ],
+    "fraction": 0.9583333333,
+    "recovered": 46,
+    "trials": 48,
+    "wilson95": [
+     0.8602434413,
+     0.9884981065
+    ]
+   },
+   {
+    "expected_snr": [
+     10,
+     12
+    ],
+    "fraction": 1.0,
+    "recovered": 72,
+    "trials": 72,
+    "wilson95": [
+     0.9493488274,
+     1.0
+    ]
+   },
+   {
+    "expected_snr": [
+     12,
+     15
+    ],
+    "fraction": 0.99,
+    "recovered": 99,
+    "trials": 100,
+    "wilson95": [
+     0.9455138038,
+     0.9982325679
+    ]
+   },
+   {
+    "expected_snr": [
+     15,
+     20
+    ],
+    "fraction": 0.9913043478,
+    "recovered": 114,
+    "trials": 115,
+    "wilson95": [
+     0.9523832737,
+     0.9984633511
+    ]
+   },
+   {
+    "expected_snr": [
+     20,
+     30
+    ],
+    "fraction": 0.9831460674,
+    "recovered": 175,
+    "trials": 178,
+    "wilson95": [
+     0.95162704,
+     0.9942518653
+    ]
+   },
+   {
+    "expected_snr": [
+     30,
+     50
+    ],
+    "fraction": 1.0,
+    "recovered": 209,
+    "trials": 209,
+    "wilson95": [
+     0.9819515482,
+     1.0
+    ]
+   },
+   {
+    "expected_snr": [
+     50,
+     100
+    ],
+    "fraction": 0.9922779923,
+    "recovered": 257,
+    "trials": 259,
+    "wilson95": [
+     0.9722867968,
+     0.9978797863
+    ]
+   },
+   {
+    "expected_snr": [
+     100,
+     1000000000.0
+    ],
+    "fraction": 0.9943342776,
+    "recovered": 351,
+    "trials": 353,
+    "wilson95": [
+     0.9795804936,
+     0.998444877
+    ]
+   }
+  ],
+  "trials": 3592
+ },
+ "recovered": 2369,
+ "recovery_vs_expected_snr": [
+  {
+   "expected_snr": [
+    0,
+    2
+   ],
+   "fraction": 0.00241984271,
+   "recovered": 4,
+   "trials": 1653,
+   "wilson95": [
+    0.0009414195684,
+    0.006205588226
+   ]
+  },
+  {
+   "expected_snr": [
+    2,
+    4
+   ],
+   "fraction": 0.007692307692,
+   "recovered": 4,
+   "trials": 520,
+   "wilson95": [
+    0.002995336944,
+    0.01960970628
+   ]
+  },
+  {
+   "expected_snr": [
+    4,
+    5
+   ],
+   "fraction": 0.04117647059,
+   "recovered": 7,
+   "trials": 170,
+   "wilson95": [
+    0.02008670329,
+    0.08254392891
+   ]
+  },
+  {
+   "expected_snr": [
+    5,
+    6
+   ],
+   "fraction": 0.125984252,
+   "recovered": 16,
+   "trials": 127,
+   "wilson95": [
+    0.07905634995,
+    0.1948740934
+   ]
+  },
+  {
+   "expected_snr": [
+    6,
+    7
+   ],
+   "fraction": 0.3114754098,
+   "recovered": 38,
+   "trials": 122,
+   "wilson95": [
+    0.23611489,
+    0.3983458003
+   ]
+  },
+  {
+   "expected_snr": [
+    7,
+    8
+   ],
+   "fraction": 0.4380165289,
+   "recovered": 53,
+   "trials": 121,
+   "wilson95": [
+    0.3528715625,
+    0.5269760447
+   ]
+  },
+  {
+   "expected_snr": [
+    8,
+    9
+   ],
+   "fraction": 0.523255814,
+   "recovered": 45,
+   "trials": 86,
+   "wilson95": [
+    0.4189782679,
+    0.6255446066
+   ]
+  },
+  {
+   "expected_snr": [
+    9,
+    10
+   ],
+   "fraction": 0.7317073171,
+   "recovered": 60,
+   "trials": 82,
+   "wilson95": [
+    0.6270377452,
+    0.8156387951
+   ]
+  },
+  {
+   "expected_snr": [
+    10,
+    12
+   ],
+   "fraction": 0.7559055118,
+   "recovered": 96,
+   "trials": 127,
+   "wilson95": [
+    0.6744079799,
+    0.8223764537
+   ]
+  },
+  {
+   "expected_snr": [
+    12,
+    15
+   ],
+   "fraction": 0.8100558659,
+   "recovered": 145,
+   "trials": 179,
+   "wilson95": [
+    0.7463130641,
+    0.8607702567
+   ]
+  },
+  {
+   "expected_snr": [
+    15,
+    20
+   ],
+   "fraction": 0.8054298643,
+   "recovered": 178,
+   "trials": 221,
+   "wilson95": [
+    0.7482048522,
+    0.8522182224
+   ]
+  },
+  {
+   "expected_snr": [
+    20,
+    30
+   ],
+   "fraction": 0.8684210526,
+   "recovered": 264,
+   "trials": 304,
+   "wilson95": [
+    0.8257838506,
+    0.9018634288
+   ]
+  },
+  {
+   "expected_snr": [
+    30,
+    50
+   ],
+   "fraction": 0.9556786704,
+   "recovered": 345,
+   "trials": 361,
+   "wilson95": [
+    0.9292243422,
+    0.9725372094
+   ]
+  },
+  {
+   "expected_snr": [
+    50,
+    100
+   ],
+   "fraction": 0.9845132743,
+   "recovered": 445,
+   "trials": 452,
+   "wilson95": [
+    0.9683819631,
+    0.9924784227
+   ]
+  },
+  {
+   "expected_snr": [
+    100,
+    1000000000.0
+   ],
+   "fraction": 0.9909365559,
+   "recovered": 656,
+   "trials": 662,
+   "wilson95": [
+    0.9803686517,
+    0.9958397105
+   ]
+  }
+ ],
+ "schema_version": "transiteye_completeness.v1",
+ "snr_threshold": 7.0,
+ "strong_signal_gate": {
+  "failing": [
+   {
+    "fraction": 0.880952381,
+    "period_days": [
+     0.5,
+     0.8341399289
+    ],
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "searchable": 84
+   },
+   {
+    "fraction": 0.914893617,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "searchable": 94
+   },
+   {
+    "fraction": 0.9438202247,
+    "period_days": [
+     0.8341399289,
+     1.391578842
+    ],
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "searchable": 89
+   },
+   {
+    "fraction": 0.8,
+    "period_days": [
+     1.391578842,
+     2.321542952
+    ],
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "searchable": 95
+   },
+   {
+    "fraction": 0.83,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_rearth": [
+     4.362030931,
+     6.727171322
+    ],
+    "searchable": 100
+   },
+   {
+    "fraction": 0.9,
+    "period_days": [
+     2.321542952,
+     3.872983346
+    ],
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "searchable": 100
+   },
+   {
+    "fraction": 0.91,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "searchable": 100
+   },
+   {
+    "fraction": 0.9,
+    "period_days": [
+     3.872983346,
+     6.461220106
+    ],
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "searchable": 100
+   },
+   {
+    "fraction": 0.8571428571,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "searchable": 98
+   },
+   {
+    "fraction": 0.9292929293,
+    "period_days": [
+     6.461220106,
+     10.77912336
+    ],
+    "radius_rearth": [
+     10.37471644,
+     16.0
+    ],
+    "searchable": 99
+   },
+   {
+    "fraction": 0.8,
+    "period_days": [
+     10.77912336,
+     17.98259438
+    ],
+    "radius_rearth": [
+     6.727171322,
+     10.37471644
+    ],
+    "searchable": 30
+   }
+  ],
+  "failing_cells": 11,
+  "passes": false,
+  "qualifying_cells": 18
+ },
+ "strong_signal_gate_per_trial": {
+  "cells_tested": 22,
+  "failing_cells": [],
+  "missed_trial_ids": [],
+  "passes": true,
+  "recovered": 1517,
+  "searchable_without_noise_estimate": 0,
+  "strong_trials": 1517,
+  "wilson95": [
+   0.9974741228,
+   1.0
+  ]
+ },
+ "substrate_excluded": 106,
+ "substrate_hosts": 294,
+ "trials": 6400
+}

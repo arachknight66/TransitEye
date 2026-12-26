@@ -168,6 +168,7 @@ sector also has its own result bundle, as described above. The plots appear only
 | `disclaimer`, `interval_note` | The statements that candidates are not confirmed planets and that intervals are approximate |
 | `analysis_settings`, `mcmc_settings` | Every option used |
 | `completeness_config_sha256` | Identity of the completeness map, or null |
+| `completeness_note` | Why no map was used, or null (added 2026-12-26; absent in older reports) |
 | `sectors[]` | One entry per sector: target, `bundle_path`, `stellar_radius_rsun`, `noise_ppm`, `fit_exposure_days`, `candidates[]`, and `duplicates[]` when one signal was found twice |
 
 Each entry of `candidates[]` contains:

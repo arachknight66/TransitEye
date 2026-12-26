@@ -5,7 +5,8 @@ the combined multi-sector search is not yet integrated into one service (PLAN, T
 extension). Every candidate that survives the search is vetted with the diagnostics the service
 already computes (odd/even depth, secondary eclipse, centroid offset, stellar density), its transit
 posterior is sampled with emcee when its detection SNR clears ``mcmc_snr_threshold``, and its
-period and radius are placed on the injection-recovery completeness map when one is supplied.
+period and radius are placed on an injection-recovery completeness map: the packaged map v3, or
+another one when supplied. The packaged map is used only for the search settings it was measured with.
 
 The report never calls a candidate a planet. Passing every vetting test is necessary, not
 sufficient: blends, background eclipsing binaries and instrumental signals can pass all of them.
@@ -35,6 +36,7 @@ from transiteye.characterization.mcmc import (
     sample_transit,
 )
 from transiteye.config import AppConfig
+from transiteye.data import COMPLETENESS_PATH, settings_differing_from_map
 from transiteye.domain.models import (
     AnalysisResult,
     AnalysisSettings,
@@ -79,7 +81,7 @@ class DetectSettings:
 
     mcmc: McmcSettings = field(default_factory=McmcSettings)
     mcmc_snr_threshold: float = 7.0
-    completeness_path: Path | None = None
+    completeness_path: Path | None = COMPLETENESS_PATH  # None: report no completeness
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,13 +169,21 @@ MATCHED_MIN_TRIALS = 10
 
 
 def load_completeness(path: Path) -> dict[str, Any]:
-    """The map summary and, when the run's substrate and trials lie beside it, the per-trial
-    records that ``matched_completeness`` needs."""
+    """The map summary and the per-trial records that ``matched_completeness`` needs.
+
+    The records come from ``matched_trials.json`` (the packaged map) or from a run's own substrate
+    and trials. Without either, only the all-star fraction can be given.
+    """
     from transiteye.evaluation.completeness import _read_jsonl
 
     summary = json.loads(path.read_text(encoding="utf-8"))
+    packaged = path.parent / "matched_trials.json"
     substrate, trials = path.parent / "substrate.json", path.parent / "trials"
-    if substrate.is_file() and trials.is_dir():
+    if packaged.is_file():
+        summary["matched_trials"] = [
+            (i, j, scale, bool(hit))
+            for i, j, scale, hit in json.loads(packaged.read_text(encoding="utf-8"))["trials"]]
+    elif substrate.is_file() and trials.is_dir():
         hosts = json.loads(substrate.read_text(encoding="utf-8"))["hosts"]
         scale = {h["host_id"]: h["radius_rsun"] ** 2 * h["noise_ppm"] for h in hosts}
         summary["matched_trials"] = [
@@ -181,6 +191,19 @@ def load_completeness(path: Path) -> dict[str, Any]:
             for t in _read_jsonl(sorted(trials.glob("*.jsonl")))
             if t.get("failure") is None and not t.get("excluded") and t["host_id"] in scale]
     return summary
+
+
+def resolve_completeness(path: Path | None, settings: AnalysisSettings
+                         ) -> tuple[dict[str, Any] | None, str | None]:
+    """The map to quote, or the reason why none applies to this search."""
+    if path is None:
+        return None, "No completeness map was supplied."
+    if path == COMPLETENESS_PATH:
+        differing = settings_differing_from_map(settings)
+        if differing:
+            return None, ("The packaged completeness map was measured with other search settings "
+                          f"({', '.join(differing)}).")
+    return load_completeness(path), None
 
 
 def matched_completeness(summary: Mapping[str, Any] | None, period_days: float | None,
@@ -414,13 +437,14 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
                   ) -> dict[str, Any]:
     """Run the tool on every supplied sector and write report.json and report.html."""
     output_dir.mkdir(parents=True, exist_ok=True)
-    completeness = None
-    if detect_settings.completeness_path is not None:
-        completeness = load_completeness(detect_settings.completeness_path)
+    completeness, completeness_note = resolve_completeness(
+        detect_settings.completeness_path, analysis_settings)
     sections = []
     for index, light_curve in enumerate(light_curves):
         sector = light_curve.provenance.sector
         name = f"sector_{sector:03d}" if sector is not None else f"product_{index:02d}"
+        logger.info("Light curve %d of %d (%s): searching, vetting and fitting. This can take "
+                    "several minutes.", index + 1, len(light_curves), name)
         sections.append(analyse_sector(
             light_curve, config=config, analysis_settings=analysis_settings,
             detect_settings=detect_settings, output_dir=output_dir / name,
@@ -433,6 +457,7 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
         "analysis_settings": as_jsonable(analysis_settings),
         "mcmc_settings": asdict(detect_settings.mcmc),
         "completeness_config_sha256": completeness.get("config_sha256") if completeness else None,
+        "completeness_note": completeness_note,
         "sectors": sections,
     }
     figures_stripped = json.loads(json.dumps(report, default=str))
@@ -561,7 +586,8 @@ def render_html(report: Mapping[str, Any]) -> str:
             elif comp:
                 out.append(f"<p class='na'>{_fmt(comp.get('note'))}</p>")
             else:
-                out.append("<p class='na'>No completeness map supplied, or radius unknown.</p>")
+                reason = report.get("completeness_note") or "The companion radius is unknown."
+                out.append(f"<p class='na'>Not available. {html.escape(reason)}</p>")
         out.append("</section>")
     out.append("</body></html>")
     return "\n".join(out)

@@ -10,6 +10,9 @@
    - The interactive desktop interface depends on **PyQt6** (Riverbank Computing Limited, licensed under the **GNU General Public License v3.0**).
    - When distributing or executing the combined desktop application (`transiteye-desktop`), the desktop interface is provided under GPLv3-compatible open-source terms.
 
+3. **Packaged TESS data (`src/transiteye/data/`)**
+   - `sample_wasp154_s0092.fits.gz` is a reduced copy of a public TESS light curve (TIC 857186, sector 92), and the completeness map was measured on public TESS light curves. These data were collected by the TESS mission, funded by NASA's Science Mission Directorate, and obtained from the Mikulski Archive for Space Telescopes (MAST).
+
 ---
 
 ## Third-Party Runtime and Scientific Dependencies

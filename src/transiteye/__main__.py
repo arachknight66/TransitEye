@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import uuid
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
+from urllib.error import URLError
 
 import numpy as np
+from requests import RequestException
 
 from transiteye import __version__
 from transiteye.classification.models import ModelBundle
 from transiteye.config import ensure_workspace, load_config
+from transiteye.data import COMPLETENESS_PATH, sample_light_curve_path
 from transiteye.datasets.labels import read_labels
 from transiteye.datasets.splits import read_split_manifest, validate_labels_against_split
 from transiteye.domain.models import AnalysisSettings, as_jsonable
@@ -154,17 +158,35 @@ def _detect(args: argparse.Namespace) -> int:
 
     config = load_config(args.config)
     paths = list(args.fits or ())
+    if not paths and bool(args.target) == args.sample:
+        print("Name one star, such as \"TIC 307210830\", or use --sample.", file=sys.stderr)
+        return 2
+    if args.sample and paths:
+        print("--sample cannot be combined with --fits.", file=sys.stderr)
+        return 2
+    if args.sample:
+        paths = [sample_light_curve_path()]
     if not paths:
-        target = TargetReference.parse(" ".join(args.target), catalog=args.catalog)
-        products = discover_target(target)
-        if not products:
-            print(json.dumps({"target_id": target.canonical_id, "status": "no_products"}))
+        try:
+            target = TargetReference.parse(" ".join(args.target), catalog=args.catalog)
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
+        try:
+            products = discover_target(target)
+            if not products:
+                print(json.dumps({"target_id": target.canonical_id, "status": "no_products"}))
+                return 1
+            ensure_workspace(config)
+            _, completed = acquire_target_products(
+                target, products, AstroqueryMastClient(), config.workspace.cache_directory,
+                config.acquisition,
+            )
+        except (RequestException, URLError, ConnectionError, TimeoutError) as error:
+            print(f"Could not get light curves from the MAST archive: {error}\nCheck the "
+                  "connection and try again, or run `transiteye detect --sample`, which needs "
+                  "no download.", file=sys.stderr)
             return 1
-        ensure_workspace(config)
-        _, completed = acquire_target_products(
-            target, products, AstroqueryMastClient(), config.workspace.cache_directory,
-            config.acquisition,
-        )
         paths = sorted(Path(p) for p in completed.values() if str(p).endswith("lc.fits"))
     if args.max_sectors is not None:
         paths = paths[: args.max_sectors]
@@ -173,7 +195,8 @@ def _detect(args: argparse.Namespace) -> int:
         light_curves, config=config, analysis_settings=_settings_from_args(args),
         detect_settings=DetectSettings(
             mcmc=McmcSettings(max_steps=args.mcmc_max_steps, seed=args.seed),
-            mcmc_snr_threshold=args.mcmc_snr_threshold, completeness_path=args.completeness,
+            mcmc_snr_threshold=args.mcmc_snr_threshold,
+            completeness_path=args.completeness or COMPLETENESS_PATH,
         ),
         output_dir=args.out,
     )
@@ -765,7 +788,9 @@ def build_parser() -> argparse.ArgumentParser:
         "detect",
         help="search, vet and characterise a TIC end to end and write an HTML report",
     )
-    detect.add_argument("target", nargs="+", help="target, e.g. TIC 307210830")
+    detect.add_argument("target", nargs="*", help="target, e.g. TIC 307210830")
+    detect.add_argument("--sample", action="store_true",
+                        help="use the packaged light curve of WASP-154, which hosts a known planet")
     detect.add_argument("--catalog", choices=("TIC", "KIC"), default="TIC")
     detect.add_argument("--fits", type=Path, action="append",
                         help="local light-curve FITS instead of fetching from MAST (repeatable)")
@@ -778,7 +803,8 @@ def build_parser() -> argparse.ArgumentParser:
     detect.add_argument("--exposure-seconds", type=float)
     detect.add_argument("--max-sectors", type=int)
     detect.add_argument("--completeness", type=Path,
-                        help="completeness.json from `transiteye completeness`")
+                        help="completeness.json from your own `transiteye completeness` run "
+                             "(default: the packaged map v3)")
     detect.add_argument("--mcmc-snr-threshold", type=float, default=7.0)
     detect.add_argument("--mcmc-max-steps", type=int, default=60_000)
     detect.add_argument("--seed", type=int, default=20261213)

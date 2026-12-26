@@ -8,6 +8,34 @@ reports how likely the search was to find such a planet at all. It runs from the
 **A TransitEye candidate is not a confirmed planet.** Confirmation needs independent evidence, such
 as radial velocities or high-resolution imaging.
 
+## Install and search a star
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), which also fetches the Python
+version TransitEye needs (3.11), and [Git](https://git-scm.com/downloads). Then:
+
+```bash
+uv tool install --python 3.11 "transiteye[desktop] @ git+https://github.com/arachknight66/TransitEye"
+transiteye detect --sample --out sample-report
+```
+
+If the terminal does not find `transiteye`, run `uv tool update-shell` and open a new terminal.
+
+The second command searches a real TESS light curve that comes with TransitEye, so it needs no
+download. It takes a few minutes. Open `sample-report/report.html` in a browser. You should see one
+candidate with a period of 3.8117 days: the known planet WASP-154 b, whose published period is
+3.811678 days. The report also says how often the search finds such a planet around similar stars.
+
+To search another star, use its TIC number. This downloads its light curves from the MAST archive:
+
+```bash
+transiteye detect "TIC 307210830" --out tic307210830-report
+```
+
+`--max-sectors 1` limits the work to one light curve. `transiteye-desktop` opens the desktop app, and
+`Ctrl+Shift+D` there analyzes the same sample star. If you don't want the desktop, leave out
+`[desktop]`. Installation is tested on Linux, Windows and macOS (Apple silicon). Batch jobs do not run
+on Windows.
+
 ## What has been measured
 
 Numbers are from [PROGRESS.md](PROGRESS.md), which also records the runs that failed.
@@ -44,7 +72,7 @@ analyses run without one unless you select a model.
 - **Optional morphology classification**: an explicitly selected model gives four classes with abstention.
 - **Desktop and batch**: PyQt6 and PyQtGraph interface (`transiteye-desktop`), versioned result bundles, saved sessions, vetting sheets, and resumable batch jobs.
 
-## Quick Start
+## Working on the code
 
 ```bash
 uv sync --locked --extra desktop
@@ -63,7 +91,7 @@ uv run --no-sync transiteye analyze-fits path/to/lightcurve.fits --device auto
 ```bash
 uv sync --locked
 uv run --no-sync transiteye detect "TIC 307210830" --out results/tic307210830 \
-  --completeness .transiteye-workspace/completeness_v3/completeness.json
+  --max-sectors 1
 ```
 
 `detect` fetches the target's SPOC 2-minute sectors (or takes `--fits` files) and searches each
@@ -81,7 +109,9 @@ sector separately. It writes `report.json` and a self-contained `report.html`. F
    the transit is grazing, and it states that the intervals are approximate.
 4. **Completeness** at the signal's period and radius, for all map stars and for stars about as
    noisy as the target. The all-star average overstates the chance on noisy stars, and the report
-   says when the map has no comparable stars.
+   says when the map has no comparable stars. The map comes with TransitEye and is used by default.
+   It is left out when you change the search settings, because it was measured with the defaults.
+   `--completeness` uses a map of your own instead.
 
 ### Regenerate the completeness map
 
@@ -279,16 +309,10 @@ shape, the period search, the recorded warnings and the vetting checks. The **Ba
 light curves. **Help > Graph guide** (`F1`) explains the light curves, periodograms, folded profile and
 residuals, including the difference between previewing a period and fitting a candidate.
 
-For a sample walkthrough, press `Ctrl+Shift+D` in the desktop or start it with
-`uv run --no-sync transiteye-desktop --demo`. This analyzes the locally downloaded TIC 198356533
-sector 86 FITS file in `.transiteye-workspace/data/real_catalog_cohort_v1/`, using a 1–20 day
-search. The file is not included in a clean checkout. To use another local TESS light curve,
-launch with `--demo --demo-file /path/to/light-curve.fits`; this uses the usual automatic search
-range. The sample runs through the normal backend and retains its result and input provenance;
-results and any ambiguity or analysis failure depend on the actual data. Starting the sample also
-selects the historical experimental four-class model, with its selection visible in the desktop.
-The model files must be present and match the frozen historical checksums; otherwise the demo
-reports an error. Its performance and calibration on the current pipeline remain unvalidated.
+To see it work, press `Ctrl+Shift+D` or start it with `uv run --no-sync transiteye-desktop --demo`. This
+analyzes the packaged light curve of WASP-154. To use your own TESS file, add
+`--demo-file /path/to/light-curve.fits`. The sample runs through the normal backend, without a
+classifier.
 
 Run clean-room release verification:
 

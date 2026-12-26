@@ -530,17 +530,14 @@ class TransitEyeMainWindow(QMainWindow):
             QMessageBox.warning(self, "Sample Unavailable", str(error))
             return
 
-        previous_selection = self.check_historical_model.isChecked()
-        self.check_historical_model.setChecked(True)
         if self._model_options() is None:
-            self.check_historical_model.setChecked(previous_selection)
             return
 
         self._current_fits = sample
         self._current_tpf = None
         self.combo_device.setCurrentText("cpu")
-        self.spin_min_period.setValue(1.0 if path is None else 0.3)
-        self.spin_max_period.setValue(20.0 if path is None else 0.0)
+        self.spin_min_period.setValue(0.3)
+        self.spin_max_period.setValue(0.0)
         self._clear_result("Analyzing sample light curve.")
         self.lbl_sample.setVisible(True)
         self.tabs.setCurrentIndex(0)
