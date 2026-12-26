@@ -56,8 +56,9 @@ DISCLAIMER = (
 )
 
 INTERVAL_NOTE = (
-    "The intervals are approximate. In simulations with drifting noise the 68% ranges held the "
-    "true value 65-75% of the time, which narrowly failed the test fixed in advance."
+    "The intervals are approximate. In simulations the 68% ranges held the true value 64-76% of "
+    "the time. A first test failed narrowly; a second one, with 600 new planets and a rule that "
+    "allows for 20 checks at once, passed."
 )
 
 # Vetting thresholds. Each is a Gaussian-equivalent z (or SNR) beyond which the statistic is

@@ -18,8 +18,8 @@ Numbers are from [PROGRESS.md](PROGRESS.md), which also records the runs that fa
 | Where does the search reach 50% recovery? | At an expected SNR of about 8. |
 | What does vetting keep and reject? | It keeps 255 of 296 injected planets. A false alarm still passes on 17 of 294 stars. The strong ones (SNR 10 and above) are all on stars with a signal of their own, so inspect those by eye. |
 | Can a map value be read as the chance for one particular star? | No. For 1,455 known planets the map predicted 651 recoveries and 464 were found. Compared at equal SNR, the two agree. The likely reason is that many of these stars are noisier than the map's, which holds for the 901 planets where it could be tested. |
-| Are the fitted error bars reliable? | Approximately. With drifting noise the 68% ranges held the true value 65–75% of the time, and 17 of 20 coverage checks passed, so the test fixed in advance failed narrowly. |
-| Do fits agree with published values? | Not yet shown. The comparison of 60 known planets failed narrowly on transit time, with an earlier noise model, and has not been repeated. |
+| Are the fitted error bars reliable? | Approximately. In 600 simulated planets the 68% ranges held the true value 64–76% of the time, and all 20 checks passed under a rule fixed in advance. A first test failed 3 of 20 checks under a rule that made no allowance for 20 checks at once. The ranges for the planet-to-star radius ratio look slightly too wide. |
+| Do fits agree with published values? | Yes, for the fits the tool accepts. Of 60 known planets, 41 were compared, and the median difference was 0.47 to 0.74 combined errors for each of five values (limit 1). For 14 the fit was withheld, and 5 did not match the known planet. A first comparison of 60 other planets failed narrowly on transit time, with an earlier noise model. |
 
 The false alarms are measured on inverted light curves. They stand for stellar variability and
 instrument effects, not for eclipsing binaries that mimic planets.
