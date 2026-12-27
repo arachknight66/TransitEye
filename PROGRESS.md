@@ -1224,6 +1224,12 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
   (17.18 d), which is not in the list. The other 8 have an expected SNR near 3 in one sector: the joint search
   found none, and the single one gave Kepler-1008 b at SNR 8.4 with a period 0.6% off, on a star that varies,
   so perhaps by chance. Too few planets to show a gain; the larger design run comes next.
+- Prepared the larger design run (2026-12-28): `scripts/build_multisector_sample.py` freezes the stars and
+  `transiteye measure-joint` runs both searches with the vetting of `detect`, resumable. Tried on six design
+  stars: four finished within ten minutes, and the joint part alone took 6 and 8 minutes on two very variable
+  stars, half of it in the star-density fit. TOI-2104 b (5.90 d) passes vetting in the joint search at SNR 10.6
+  without its strongest event; one by one, it appears in one of six sectors at SNR 7.0 and fails the density
+  test. One star, not a measurement.
 - The centroid test across sectors averages inside each sector only. In simulations with six sectors, a
   plain mean found 15% of real offsets and this one 93%, with 0.7% false alarms (150 trials each).
 - To check: in the test of one sector the centroid z can be below -3 when the shift is unusually small, and

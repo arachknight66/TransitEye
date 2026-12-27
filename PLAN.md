@@ -371,6 +371,11 @@ sector come into reach.
 5. **Design** thresholds on spent stars only (maps v1 to v3, audit, Phases 2 and 3), with their inverted
    light curves for false alarms. The joint SNR has its own scale: more periods are tried, and the noise is
    measured on bins, so its threshold is set to give the false-alarm rate of the search of one sector.
+   The design run (`scripts/build_multisector_sample.py`, `transiteye measure-joint`) takes up to 120
+   stars per arm: audited hosts with a planet of expected SNR 4 to 12 in one sector, and inverted random
+   stars, each with two to six sectors. Both searches go through the vetting of `detect`. Stars are
+   divided into a design and a confirming half by a hash of the name; the confirming half stays closed.
+   Its stars were seen before by the search of one sector and by vetting, but not by the joint search.
 6. **Freeze** the settings, the sample and the pass rule here, then make one confirming run.
    Proposed rule: more known planets found than by searching the same sectors one by one, at no higher
    false-alarm rate on inverted light curves; and the true period among the allowed ones for at least 95%

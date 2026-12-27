@@ -151,6 +151,15 @@ def _measure_impostors(args: argparse.Namespace) -> int:
     return 0
 
 
+def _measure_joint(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.joint_recovery import run_joint_recovery
+
+    summary = run_joint_recovery(args.manifest, args.out, half=args.half, workers=args.workers,
+                                 limit=args.limit)
+    print(json.dumps(summary, indent=1, sort_keys=True))
+    return 0
+
+
 def _compare_parameters(args: argparse.Namespace) -> int:
     from transiteye.evaluation.planet_parameters import run_parameter_comparison
 
@@ -813,6 +822,19 @@ def build_parser() -> argparse.ArgumentParser:
     impostors.add_argument("--save-curves", action="store_true",
                            help="also keep the light curves that the vetting tests see")
     impostors.set_defaults(handler=_measure_impostors)
+    joint = subparsers.add_parser(
+        "measure-joint",
+        help="compare the search of several sectors together with the search one by one, on known "
+             "planets and on inverted light curves",
+    )
+    joint.add_argument("--manifest", type=Path, required=True,
+                       help="design_sample.json from scripts/build_multisector_sample.py")
+    joint.add_argument("--out", type=Path, required=True)
+    joint.add_argument("--half", choices=("design", "confirm"), default="design",
+                       help="settings are chosen on `design`; `confirm` is for one final run")
+    joint.add_argument("--workers", type=int, default=1)
+    joint.add_argument("--limit", type=int, help="run at most this many stars per arm")
+    joint.set_defaults(handler=_measure_joint)
     parameters = subparsers.add_parser(
         "compare-parameters",
         help="fit a sample of recovered known planets and compare with published values",
