@@ -347,6 +347,8 @@ that was dropped: failing every secondary too deep for a planet, which would hav
 - Reported without a rule: binaries and rejected objects that pass, by both sets of rules. Most of the gain there comes from
   the missing radius, not from recognising an eclipse.
 - One run. If it fails, step 5 applies and no third set of rules is tried on these stars.
+- **Passed 2026-12-27** (PROGRESS): strong false alarms on 6 stars instead of 13 (6 was the most allowed), and
+  202 planets kept instead of 210. These stars are now spent.
 
 ## Working-product remediation (approved 2026-11-01)
 

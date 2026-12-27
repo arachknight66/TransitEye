@@ -10,7 +10,7 @@
 ## Project snapshot
 
 **Last updated:** 2026-12-27
-**Current work:** "A real working project" (PLAN): Phase 3 (real impostors, strong false alarms) in progress; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
+**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together) is next; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |
@@ -27,6 +27,28 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
 
 ## Completed
 
+- [x] Trust a candidate (PLAN, Phase 3 of "A real working project", 2026-12-27). Vetting was measured on real
+  impostors for the first time, and three rules were added against variable stars and stars of unknown size.
+  - **Confirming test passed, narrowly on one part.** One run at ed1b465, where the rules and the pass rule
+    were frozen, on 1,649 stars not used before (sample `417dbae7…`, rows `0f3ae13c…`, summary `2ea94281…`).
+    No star failed. Both sets of rules judged the same measurements.
+
+    | Stars | Searched | Signal found | Pass, rules of 24 December | Pass, new rules | Rule |
+    |---|---|---|---|---|---|
+    | Inverted, strong false alarm (SNR >= 10) | 500 | | 13 stars | 6 stars | at most half: met, 6 was the limit |
+    | Known planets | 261 | 259 | 210 | 202 | lose at most 5%: met, 3.8% |
+    | Eclipsing binaries | 400 | 391 | 11 | 2 | none |
+    | Rejected objects of interest | 488 | 392 | 113 | 69 | none |
+
+  - **New rules:** the depth over the spread of box depths at the other phases must reach 4.5; density z must
+    be above -2; a candidate without a stellar radius is "not fully vetted".
+  - On the design stars strong false alarms had fallen from 22 to 5 of 592, a larger drop than here.
+  - **Limits.** The false-alarm counts are small: one more star would have failed the rule. Of the binaries
+    and rejected objects newly stopped, all 9 and 38 of 44 are "not fully vetted"; they were not recognised as impostors. On the design stars the
+    missing stellar radius caused all 15 and 39 of 45 of those. It also cost 7 of the 8 planets lost here. The planets are ones the
+    audit's search had already found. Inverted light curves with any signal that passes: 22 of 500 stars.
+  - The pass rule first proposed, "no fewer planets kept", was replaced before the confirming run, because
+    the new rules can only remove candidates.
 - [x] Searching a star by its TIC number works again (2026-12-27, found by the owner with the README's own
   example, TIC 307210830). Until then `detect "TIC …"` and `fetch-target` refused every TESS download.
   - **Cause.** The unit check on downloads accepted `BJD - 2457000` but not `BJD - 2457000, days`, which is
@@ -1190,7 +1212,10 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
 
 - Predicting recoveries on faint known-planet hosts from period and radius: 554 audited planets have too
   few comparable stars in the map.
-- Strong false alarms on variable stars, which still pass vetting on 11 of 294 stars at SNR 10 and above.
+- Rejected objects of interest that still look like planets: 69 of 392 pass vetting.
+- Sector 80: 4 of the 6 strong false alarms left in the confirming run of Phase 3 are from it, 100 of the 500
+  stars, with epochs near days 3480 to 3485. A shared disturbance is possible and not checked.
+- Real planets that vetting stops: 57 of the 259 found in that run, 29 of them on the centroid test.
 - Combined multi-sector search in `detect`, which now searches each sector alone.
 - TLS and BLS compared at equal false-alarm rates.
 - Independent visual review of catalog-derived labels, and an independent classifier evaluation. See the
