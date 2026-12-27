@@ -25,8 +25,9 @@ uv run --no-sync transiteye detect --sample --out results/sample
 uv run --no-sync transiteye detect "TIC 307210830" --out results/tic307210830
 ```
 
-Use `--fits path/to/lc.fits` (repeatable) for local TESS files and `--max-sectors N` to limit the
-work. `--sample` uses the packaged light curve of WASP-154 and needs no download. The packaged
+Use `--fits path/to/lc.fits` (repeatable) for local TESS files and `--max-sectors N` to
+download and search only the first N sectors. Each sector is searched once, from its SPOC 2-minute light
+curve if there is one and from the TESS-SPOC full-frame one otherwise. `--sample` uses the packaged light curve of WASP-154 and needs no download. The packaged
 completeness map is used unless you change the search settings; `--completeness` names another. Open `report.html` in the
 output folder. Each signal has one of three results:
 

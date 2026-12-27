@@ -37,7 +37,8 @@ def validate_day_time_axis(curve: LightCurve) -> None:
         text = str(unit).strip().lower()
         if text in ("d", "day", "days"):
             continue
-        match = re.fullmatch(r"bjd\s*-\s*(\d+(?:\.\d+)?)", text)
+        # The archive's own files say "BJD - 2457000, days".
+        match = re.fullmatch(r"bjd\s*-\s*(\d+(?:\.\d+)?)(?:\s*,\s*(?:d|days?))?", text)
         if match is None or abs(float(match.group(1)) - reference) >= 1e-7:
             raise FitsValidationError(f"Unsupported or conflicting TIME unit: {unit}")
 

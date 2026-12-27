@@ -32,7 +32,7 @@ To search another star, use its TIC number. This downloads its light curves from
 transiteye detect "TIC 307210830" --out tic307210830-report
 ```
 
-`--max-sectors 1` limits the work to one light curve. `transiteye-desktop` opens the desktop app, and
+`--max-sectors 1` downloads and searches only the first one. `transiteye-desktop` opens the desktop app, and
 `Ctrl+Shift+D` there analyzes the same sample star. If you don't want the desktop, leave out
 `[desktop]`. Installation is tested on Linux, Windows and macOS (Apple silicon). Batch jobs do not run
 on Windows.
@@ -96,8 +96,8 @@ uv run --no-sync transiteye detect "TIC 307210830" --out results/tic307210830 \
   --max-sectors 1
 ```
 
-`detect` fetches the target's SPOC 2-minute sectors (or takes `--fits` files) and searches each
-sector separately. It writes `report.json` and a self-contained `report.html`. For every signal:
+`detect` fetches one light curve for each sector: the SPOC 2-minute one, or the TESS-SPOC full-frame
+one where there is no other. It also takes `--fits` files. It searches each sector separately. It writes `report.json` and a self-contained `report.html`. For every signal:
 
 1. **Period check.** If every second event is absent, the period is doubled and the signal flagged.
 2. **Vetting.** The tests are odd/even depth and centroid shift (|z| below 3), secondary eclipse (SNR

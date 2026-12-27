@@ -119,6 +119,27 @@ def discover_target(
     return tuple(sorted(discovered.values(), key=lambda item: (item.filename, item.data_uri)))
 
 
+def select_search_products(
+    products: tuple[ArchiveProduct, ...], max_sectors: int | None = None
+) -> tuple[ArchiveProduct, ...]:
+    """Choose one light curve per TESS sector, so that `detect` searches no sector twice.
+
+    The packaged completeness map was measured on SPOC two-minute light curves, so these come
+    first. TESS-SPOC full-frame light curves fill the sectors that have none.
+    """
+
+    def rank(product: ArchiveProduct) -> tuple[int, str]:
+        if product.filename.endswith("_fast-lc.fits"):
+            return 2, product.filename
+        return (0 if product.provider == "SPOC" else 1), product.filename
+
+    best: dict[int | None, ArchiveProduct] = {}
+    for product in sorted(products, key=rank):
+        best.setdefault(product.observation, product)
+    chosen = sorted(best.values(), key=lambda item: item.observation or 0)
+    return tuple(chosen[:max_sectors])
+
+
 def verify_downloaded_product(product: ArchiveProduct, path: Path) -> str:
     """Check archive-file identity and return the file's recorded SHA-256."""
     if product.mission == "Kepler":

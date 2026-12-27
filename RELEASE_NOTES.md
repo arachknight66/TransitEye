@@ -17,6 +17,8 @@
   charts it. In its one confirming test, 29.2 +/- 3.1 finds were predicted and 29 were made.
 - `transiteye detect --sample` searches a packaged TESS light curve of WASP-154, with no download. The
   final completeness map is packaged too and used by default.
+- Fixed: `detect "TIC …"` and `fetch-target` refused every TESS file from the archive because of its time
+  unit. `detect` now also downloads and searches only one light curve per sector.
 - The desktop sample uses the same star and no longer needs the historical classifier.
 - Installation is tested on Linux, Windows and macOS. Batch jobs need Linux or macOS.
 - Added the MIT licence file that `NOTICE` refers to.
