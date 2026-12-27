@@ -22,6 +22,7 @@ import hashlib
 import io
 import json
 import logging
+import re
 import tempfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -30,11 +31,13 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from transiteye.evaluation.impostors import half_of
-from transiteye.io.lookup import TargetReference, discover_target, verify_downloaded_product
-from transiteye.io.mast import AstroqueryMastClient
+from transiteye.io.lookup import ArchiveProduct, verify_downloaded_product
 
 LOGGER = logging.getLogger("impostor_sample")
 TAP = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
+# MAST's public copy of the archive. Its own query service took a minute or more per star.
+BUCKET = "https://stpubdata.s3.amazonaws.com"
+LAST_SECTOR = 110
 QUERY = ("select toi,tid,tfopwg_disp,pl_orbper,pl_tranmid,pl_trandurh,pl_trandep,pl_rade,st_rad "
          "from toi")
 MIN_PERIOD, MAX_PERIOD = 0.3, 13.0  # what a one-sector search covers
@@ -94,6 +97,22 @@ def catalogued(args: argparse.Namespace, manifest: dict, root: Path) -> list[dic
     return stars
 
 
+def first_product(tic: int) -> ArchiveProduct | None:
+    """The star's SPOC two-minute light curve from its lowest sector, if it has one."""
+    name = f"{tic:016d}"
+    folders = "/".join(name[i:i + 4] for i in range(0, 16, 4))
+    for sector in range(1, LAST_SECTOR + 1):
+        query = urlencode({"list-type": 2, "prefix": f"tess/public/tid/s{sector:04d}/{folders}/"})
+        with urlopen(f"{BUCKET}/?{query}", timeout=60) as reply:
+            keys = re.findall(rf"<Key>([^<]*/tess\d+-s{sector:04d}-{name}-\d+-s_lc\.fits)</Key>",
+                              reply.read().decode("utf-8"))
+        if keys:
+            key = min(keys)
+            return ArchiveProduct(f"{BUCKET}/{key}", key.rsplit("/", 1)[1], "TESS", str(tic),
+                                  sector, "SPOC")
+    return None
+
+
 def rejected(args: argparse.Namespace, known: set[int]) -> list[dict]:
     table = args.out / "toi.csv"
     if not table.exists():
@@ -108,8 +127,6 @@ def rejected(args: argparse.Namespace, known: set[int]) -> list[dict]:
               and MIN_PERIOD <= _number(rows[0]["pl_orbper"]) <= MAX_PERIOD]
     chosen.sort(key=lambda r: _order(f"tic-{r['tid']}"))
     LOGGER.info("%d rejected objects of interest qualify", len(chosen))
-    client = AstroqueryMastClient()
-
     def fetch(row: dict) -> dict | None:
         tic = row["tid"]
         note = args.out / "stars" / f"{tic}.json"
@@ -118,14 +135,13 @@ def rejected(args: argparse.Namespace, known: set[int]) -> list[dict]:
         star = None
         for attempt in range(4):
             try:
-                products = [p for p in discover_target(TargetReference.parse(f"TIC {tic}"))
-                            if p.provider == "SPOC" and p.filename.endswith("s_lc.fits")]
-                if products:
-                    product = products[0]
+                product = first_product(tic)
+                if product is not None:
                     target = args.out / "fits" / product.filename
                     with tempfile.TemporaryDirectory(dir=args.out) as scratch:
                         temporary = Path(scratch) / product.filename
-                        client.download(product.data_uri, temporary)
+                        with urlopen(product.data_uri, timeout=120) as reply:
+                            temporary.write_bytes(reply.read())
                         digest = verify_downloaded_product(product, temporary)
                         temporary.replace(target)
                     star = _star("rejected", {
@@ -159,7 +175,7 @@ def main() -> None:
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--binaries", type=int, default=400, help="per half")
-    parser.add_argument("--downloads", type=int, default=4)
+    parser.add_argument("--downloads", type=int, default=16)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     args.audit = args.workspace / "audit_v2_mapv3" / "audit_rows_rescored.jsonl"
