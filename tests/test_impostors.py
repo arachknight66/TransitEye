@@ -10,6 +10,7 @@ import pytest
 from transiteye.data import sample_light_curve_path, settings_differing_from_map
 from transiteye.evaluation.impostors import (
     SETTINGS,
+    compare_rules,
     half_of,
     match_period,
     run_impostors,
@@ -51,6 +52,26 @@ def test_summary_separates_the_arms():
     assert summary["planet"]["stars"] == 1 and summary["failures"] == 1
 
 
+def _compared(arm, old, new, snr=20.0):
+    return {"arm": arm, "failure": None, "matched_rank": None if arm == "inverted" else 0,
+            "candidates": [{"status": new, "previous_status": old, "snr": snr}]}
+
+
+@pytest.mark.parametrize(("alarms_left", "planets_lost", "passed"),
+                         [(5, 5, True), (6, 5, False), (5, 6, False)])
+def test_the_pass_rule(alarms_left, planets_lost, passed):
+    good, bad = "candidate", "insufficient_vetting"
+    rows = ([_compared("inverted", good, good if i < alarms_left else bad) for i in range(10)]
+            + [_compared("inverted", good, good, snr=9.9)] * 3  # weak: not part of the rule
+            + [_compared("planet", good, bad if i < planets_lost else good) for i in range(100)]
+            + [_compared("planet", bad, bad)] * 9)
+    result = compare_rules(rows)
+    assert result["strong_false_alarm_stars"] == {"previous": 10, "present": alarms_left}
+    assert result["planets_kept"] == {"previous": 100, "present": 100 - planets_lost}
+    assert result["passed"] is passed
+    assert compare_rules([])["passed"] is False
+
+
 def test_run_on_the_sample_star(tmp_path):
     path = tmp_path / "wasp154_lc.fits"
     path.write_bytes(gzip.decompress(sample_light_curve_path().read_bytes()))
@@ -61,9 +82,11 @@ def test_run_on_the_sample_star(tmp_path):
     # The epoch above is wrong, so as a planet it does not match; as an impostor it does.
     manifest.write_text(json.dumps({"stars": [
         star, star | {"arm": "rejected", "disposition": "FP"},
-        star | {"arm": "binary", "sha256": "0"}, star | {"half": "confirm"}]}))
+        star | {"arm": "binary", "sha256": "0"}, star | {"half": "confirm"},
+        star | {"arm": "inverted", "period_days": None, "epoch_days": None}]}))
     summary = run_impostors(manifest, tmp_path / "out", save_curves=True)
-    assert summary["stars"] == 3 and summary["failures"] == 1
+    assert summary["stars"] == 4 and summary["failures"] == 1
+    assert summary["inverted"]["stars"] == 1 and summary["inverted"]["found"]["count"] == 0
     assert summary["planet"]["found"]["count"] == 0
     assert summary["rejected"]["candidate"]["count"] == 1
     with np.load(tmp_path / "out" / "curves" / "planet_tic-857186.npz") as arrays:

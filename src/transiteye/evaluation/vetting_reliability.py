@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import tempfile
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -33,7 +34,7 @@ from typing import Any
 
 import numpy as np
 
-from transiteye.domain.models import AnalysisResult, AnalysisSettings, LightCurve
+from transiteye.domain.models import AnalysisResult, AnalysisSettings, Candidate, LightCurve
 from transiteye.evaluation.completeness import (
     Z_95,
     CompletenessConfig,
@@ -46,7 +47,7 @@ from transiteye.evaluation.completeness import (
     wilson_interval,
 )
 from transiteye.evaluation.physical_injection import Host, PlanetInjection, inject_planet
-from transiteye.execution.detect import duplicate_of, vet_candidate
+from transiteye.execution.detect import VettingVerdict, duplicate_of, phase_snr, vet_candidate
 from transiteye.execution.service import analyze_light_curve
 from transiteye.io.fits import read_tess_light_curve
 
@@ -74,6 +75,15 @@ def inverted_light_curve(light_curve: LightCurve, settings: AnalysisSettings) ->
     return replace(light_curve, flux=flux)
 
 
+def previous_status(candidate: Candidate, verdict: VettingVerdict) -> str:
+    """The verdict of the rules of 2026-12-24, to compare old and new rules on the same stars."""
+    density = candidate.stellar_density_z
+    density_ok = None if density is None or not math.isfinite(density) else abs(density) < 3.0
+    old = replace(verdict, stellar_density=density_ok, above_phase_spread=None,
+                  radius=True if verdict.radius is None else verdict.radius)
+    return old.status
+
+
 def _vetted_rows(result: AnalysisResult) -> list[dict[str, Any]]:
     """One row per reported candidate, vetted as ``detect`` vets it; repeats are dropped."""
     rows = []
@@ -89,7 +99,9 @@ def _vetted_rows(result: AnalysisResult) -> list[dict[str, Any]]:
             "odd_even_z": candidate.odd_even_depth_z, "secondary_snr": candidate.secondary_snr,
             "centroid_z": candidate.centroid_shift_z, "density_z": candidate.stellar_density_z,
             "radius_rearth": candidate.companion_radius_rearth,
+            "phase_snr": phase_snr(candidate),
             "status": verdict.status, "failed": list(verdict.failed),
+            "previous_status": previous_status(candidate, verdict),
         })
     return rows
 

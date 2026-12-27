@@ -67,6 +67,31 @@ def test_vetting_thresholds():
     assert vet_candidate(_candidate(red_noise_snr=4.9), 30.0).status == "likely_false_positive"
 
 
+def test_rules_against_variable_stars_and_unknown_radii():
+    # A dip far too long for the star is variability; one that is too short may be an eccentric orbit.
+    assert vet_candidate(_candidate(stellar_density_z=-2.1), 10.0).failed == ("stellar_density",)
+    assert vet_candidate(_candidate(stellar_density_z=2.1), 10.0).status == "candidate"
+    # The spread over the other phases is secondary depth / secondary SNR: here 2,000 ppm.
+    spread = dict(secondary_depth_ppm=4000.0, secondary_snr=2.0)
+    assert vet_candidate(_candidate(depth_ppm=8900.0, **spread), 10.0).status == "insufficient_vetting"
+    assert vet_candidate(_candidate(depth_ppm=9100.0, **spread), 10.0).status == "candidate"
+    # Without the star's radius the companion may be a star.
+    assert vet_candidate(_candidate(), None).status == "insufficient_vetting"
+
+
+def test_previous_status_keeps_the_old_rules():
+    from transiteye.evaluation.vetting_reliability import previous_status
+
+    for updates, radius in ((dict(stellar_density_z=-2.1), 10.0), ({}, None),
+                            (dict(secondary_depth_ppm=4000.0, secondary_snr=2.0, depth_ppm=100.0), 10.0)):
+        candidate = _candidate(**updates)
+        verdict = vet_candidate(candidate, radius)
+        assert verdict.status != "candidate"
+        assert previous_status(candidate, verdict) == "candidate"
+    bad = _candidate(stellar_density_z=-3.5)
+    assert previous_status(bad, vet_candidate(bad, 10.0)) == "likely_false_positive"
+
+
 def test_completeness_lookup():
     summary = {"cells": [{"period_days": [1.0, 4.0], "radius_rearth": [8.0, 16.0],
                           "fraction": 0.9, "wilson68": [0.85, 0.94], "counted": 50}]}

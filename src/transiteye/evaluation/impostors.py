@@ -2,12 +2,16 @@
 
 Inverted light curves stand for noise and variability. They cannot stand for an eclipse, which is a
 real dip with the wrong cause. This module sends light curves of catalogued stars through the same
-search and vetting as ``transiteye detect``, in three arms:
+search and vetting as ``transiteye detect``, in four arms:
 
 * ``binary`` - catalogued eclipsing binaries;
 * ``rejected`` - TESS objects of interest that follow-up rejected. They passed the mission's own
   vetting first, so they are the hardest impostors available;
-* ``planet`` - known planets that the audit's blind search found, which vetting should keep.
+* ``planet`` - known planets that the audit's blind search found, which vetting should keep;
+* ``inverted`` - upside-down light curves of random stars, where every candidate is false.
+
+Each candidate carries the verdict of the present rules and of those of 2026-12-24
+(``previous_status``), so ``compare_rules`` can set them side by side on the same stars.
 
 The catalogue is used only to score what the blind search returned. For the impostor arms a
 candidate belongs to the catalogued signal when its period is a small-integer ratio of the
@@ -23,25 +27,35 @@ import hashlib
 import json
 import logging
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from transiteye.domain.models import AnalysisSettings
 from transiteye.evaluation.completeness import _read_jsonl, match_candidate
-from transiteye.evaluation.vetting_reliability import _fraction, _vetted_rows, save_curve
+from transiteye.evaluation.vetting_reliability import (
+    _fraction,
+    _vetted_rows,
+    inverted_light_curve,
+    save_curve,
+)
 from transiteye.execution.service import analyze_light_curve
 from transiteye.io.fits import read_tess_light_curve
 
 LOGGER = logging.getLogger(__name__)
 SCHEMA_VERSION = "transiteye_impostors.v1"
-ARMS = ("binary", "rejected", "planet")
+ARMS = ("binary", "rejected", "planet", "inverted")
 HALVES = ("design", "confirm")
 PERIOD_RATIOS = (1.0, 0.5, 2.0, 1.0 / 3.0, 3.0, 2.0 / 3.0, 1.5)
 STATUSES = ("candidate", "insufficient_vetting", "likely_false_positive")
 # The search settings of `detect`. Bootstrap intervals are not a vetting input.
 SETTINGS = AnalysisSettings(3, 7.0, 5.0, "cpu", bootstrap_replicates=10)
+# The pass rule for new vetting rules (PLAN, Phase 3), fixed before the confirming run.
+STRONG_SNR = 10.0
+MAX_STRONG_REMAINING = 0.5
+MAX_PLANETS_LOST = 0.05
 
 
 def half_of(source: str, seed: str = "impostors-v1") -> str:
@@ -69,12 +83,18 @@ def analyse_star(star: Mapping[str, Any], curves: str | None) -> dict[str, Any]:
         if hashlib.sha256(path.read_bytes()).hexdigest() != star["sha256"]:
             raise ValueError("sha256 mismatch")
         light_curve = read_tess_light_curve(path)
+        settings = SETTINGS
+        if star["arm"] == "inverted":
+            light_curve = inverted_light_curve(light_curve, settings)
+            settings = replace(settings, reject_positive_outliers_sigma=None)
         with tempfile.TemporaryDirectory() as scratch:
-            result, bundle = analyze_light_curve(light_curve, analysis_settings=SETTINGS,
+            result, bundle = analyze_light_curve(light_curve, analysis_settings=settings,
                                                  output_dir=Path(scratch) / "bundle")
             if curves is not None and result.candidates:
                 save_curve(bundle, Path(curves) / f"{star['arm']}_{star['star_id']}.npz")
         candidates = _vetted_rows(result)
+        if star["arm"] == "inverted":
+            return row | {"candidates": candidates}
         if star["arm"] == "planet":
             rank, ratio = match_candidate(candidates, star["period_days"], star["epoch_days"],
                                           star["duration_hours"])
@@ -112,6 +132,33 @@ def summarise(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return summary
 
 
+def compare_rules(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Present against previous rules on the same stars, and the pass rule of PLAN, Phase 3."""
+    good = [r for r in rows if r["failure"] is None]
+
+    def matched(arm: str) -> Callable[[str], int]:
+        found = [r["candidates"][r["matched_rank"]] for r in good
+                 if r["arm"] == arm and r["matched_rank"] is not None]
+        return lambda key: sum(c[key] == "candidate" for c in found)
+
+    def strong(key: str) -> int:
+        return sum(any(c[key] == "candidate" and (c["snr"] or 0.0) >= STRONG_SNR
+                       for c in r["candidates"]) for r in good if r["arm"] == "inverted")
+
+    counts = {name: {"previous": count("previous_status"), "present": count("status")}
+              for name, count in (("strong_false_alarm_stars", strong),
+                                  ("planets_kept", matched("planet")),
+                                  ("binaries_passing", matched("binary")),
+                                  ("rejected_passing", matched("rejected")))}
+    alarms, planets = counts["strong_false_alarm_stars"], counts["planets_kept"]
+    parts = {
+        "strong_false_alarms_halved": alarms["previous"] > 0
+        and alarms["present"] <= MAX_STRONG_REMAINING * alarms["previous"],
+        "planets_kept": planets["previous"] > 0
+        and planets["previous"] - planets["present"] <= MAX_PLANETS_LOST * planets["previous"]}
+    return {**counts, "parts": parts, "passed": all(parts.values())}
+
+
 def run_impostors(manifest_path: Path, output_dir: Path, *, half: str = "design",
                   workers: int = 1, limit: int | None = None, save_curves: bool = False
                   ) -> dict[str, Any]:
@@ -135,6 +182,7 @@ def run_impostors(manifest_path: Path, output_dir: Path, *, half: str = "design"
             stream.flush()
     rows = sorted(_read_jsonl([checkpoint]), key=lambda r: (r["arm"], r["star_id"]))
     summary = summarise(rows) | {
+        "comparison": compare_rules(rows),
         "half": half, "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest()}
     (output_dir / f"{half}_summary.json").write_text(
         json.dumps(summary, indent=1, sort_keys=True), encoding="utf-8")

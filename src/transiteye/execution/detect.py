@@ -79,9 +79,15 @@ ODD_EVEN_Z_LIMIT = 3.0
 SECONDARY_SNR_LIMIT = 7.1  # same white-noise detection threshold that a primary would need
 CENTROID_Z_LIMIT = 3.0
 DENSITY_Z_LIMIT = 3.0
+# A dip far too long for the star (negative z) is the mark of slow variability, so that side is
+# stricter. Chosen on design stars only (PLAN, Phase 3).
+DENSITY_Z_MINIMUM = -2.0
 # Below this SNR against the star's own correlated noise a dip cannot be told from variability,
 # so the candidate is reported as not fully vetted rather than rejected.
 RED_NOISE_SNR_MINIMUM = 5.0
+# The same for the dip against the spread of box depths at every other phase of its own period. A
+# star that varies at the candidate's period has comparable dips all around the orbit.
+PHASE_SNR_MINIMUM = 4.5
 MAX_PLANET_RADIUS_REARTH = 22.4  # 2 R_Jupiter: larger companions are stellar
 
 
@@ -106,6 +112,7 @@ class VettingVerdict:
     fit_at_bound: bool
     notes: tuple[str, ...]
     above_red_noise: bool | None = None
+    above_phase_spread: bool | None = None
 
     @property
     def failed(self) -> tuple[str, ...]:
@@ -116,11 +123,21 @@ class VettingVerdict:
     def status(self) -> str:
         if self.failed:
             return "likely_false_positive"
-        if any(getattr(self, n) is None for n in ("odd_even", "secondary")):
+        # Without a radius nothing separates a planet from a star that eclipses.
+        if any(getattr(self, n) is None for n in ("odd_even", "secondary", "radius")):
             return "insufficient_vetting"
-        if self.above_red_noise is False:
+        if self.above_red_noise is False or self.above_phase_spread is False:
             return "insufficient_vetting"
         return "candidate"
+
+
+def phase_snr(candidate: Candidate) -> float | None:
+    """Depth over the phase-to-phase spread that the secondary search measured."""
+    depth, snr = candidate.secondary_depth_ppm, candidate.secondary_snr
+    if candidate.depth_ppm is None or not depth or not snr:
+        return None
+    value = candidate.depth_ppm * snr / depth
+    return value if math.isfinite(value) else None
 
 
 def vet_candidate(candidate: Candidate, radius_rearth: float | None) -> VettingVerdict:
@@ -139,6 +156,10 @@ def vet_candidate(candidate: Candidate, radius_rearth: float | None) -> VettingV
     secondary = _limit(candidate.secondary_snr, SECONDARY_SNR_LIMIT, "secondary eclipse SNR")
     centroid = _limit(candidate.centroid_shift_z, CENTROID_Z_LIMIT, "centroid shift z")
     density = _limit(candidate.stellar_density_z, DENSITY_Z_LIMIT, "stellar density z")
+    if density and candidate.stellar_density_z <= DENSITY_Z_MINIMUM:
+        density = False
+        notes[-1] = (f"stellar density z: {candidate.stellar_density_z:+.2f} (minimum "
+                     f"{DENSITY_Z_MINIMUM:g}) -> FAIL: the dip lasts too long for this star")
     radius_ok: bool | None = None
     if radius_rearth is not None and math.isfinite(radius_rearth):
         radius_ok = radius_rearth < MAX_PLANET_RADIUS_REARTH
@@ -155,8 +176,14 @@ def vet_candidate(candidate: Candidate, radius_rearth: float | None) -> VettingV
         above = red >= RED_NOISE_SNR_MINIMUM
         notes.append(f"SNR against correlated noise: {red:.2f} (minimum {RED_NOISE_SNR_MINIMUM:g})"
                      f" -> {'pass' if above else 'too low to tell from variability'}")
+    distinct: bool | None = None
+    spread = phase_snr(candidate)
+    if spread is not None:
+        distinct = spread >= PHASE_SNR_MINIMUM
+        notes.append(f"dip against the other phases: {spread:.2f} (minimum {PHASE_SNR_MINIMUM:g})"
+                     f" -> {'pass' if distinct else 'too low to tell from variability'}")
     return VettingVerdict(odd_even, secondary, centroid, density, radius_ok, at_bound,
-                          tuple(notes), above)
+                          tuple(notes), above, distinct)
 
 
 def completeness_at(summary: Mapping[str, Any] | None, period_days: float | None,
