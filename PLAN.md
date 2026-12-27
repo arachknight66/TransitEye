@@ -248,7 +248,7 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
 
 User request (2026-12-26): make TransitEye a real working project. Five phases were proposed: run
 anywhere; completeness for the star at hand; false alarms and real impostors; many sectors together;
-one product with a first survey. Phases 1 and 2 are approved. The others start when the user says so.
+one product with a first survey. Phases 1 to 3 are approved. The others start when the user says so.
 Classifier work stays frozen.
 
 ### Phase 1 — Make it run anywhere
@@ -303,6 +303,28 @@ including the noisiest third of the v2 injections (481 +/- 10 predicted, 458 fou
   where the map has similar stars. No second rule.
 - **Passed 2026-12-27** (PROGRESS): 494 planets, 29 found, 29.2 +/- 3.1 predicted; noisiest third 1 found,
   0.7 +/- 0.9 predicted. The second part is as weak as feared.
+
+### Phase 3 — Trust a candidate (approved 2026-12-27)
+
+An inverted light curve can stand for noise but not for an eclipse. Measure vetting on real impostors,
+then reduce the strong false alarms on variable stars (SNR 10 and above, 11 of 294 stars of map v3).
+
+1. **Sample** (`scripts/build_impostor_sample.py`, one light curve per star, period 0.3 to 13 d):
+   catalogued eclipsing binaries; TESS objects of interest that follow-up rejected (FP, FA), on stars not
+   used before; and known planets that the audit's blind search found. Each star is fixed in a `design` or a `confirm`
+   half before any of them is vetted. Binaries: design from `train`, confirm from `selection` and
+   `calibration`. Their light curves trained classifiers, which this does not use; no vetting rule has
+   been chosen on them.
+2. **Measure** the rules as they stand on the design half (`transiteye measure-impostors`), and save the
+   light curves the tests see. For the inverted light curves, the stars of maps v2 and v3 are design stars:
+   both have been used to choose or confirm rules.
+3. **Design** new tests on the design stars only. A candidate must be more than one swing of the star's own
+   variation.
+4. **Freeze** the new rules and the pass rule here, then make one confirming run on the confirm half and on
+   the inverted light curves of new random stars. The proposed rule: on the same stars, fewer strong false alarms
+   than the present rules and no fewer planets kept. The share of real impostors that pass is published
+   either way.
+5. **If it fails:** keep the present rules, and mark every candidate on a variable star for checking by eye.
 
 ## Working-product remediation (approved 2026-11-01)
 

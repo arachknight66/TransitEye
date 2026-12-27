@@ -10,7 +10,7 @@
 ## Project snapshot
 
 **Last updated:** 2026-12-27
-**Current work:** "A real working project" (PLAN): Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
+**Current work:** "A real working project" (PLAN): Phase 3 (real impostors, strong false alarms) in progress; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |

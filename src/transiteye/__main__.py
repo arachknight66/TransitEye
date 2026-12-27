@@ -136,7 +136,17 @@ def _measure_vetting(args: argparse.Namespace) -> int:
         limit=args.limit, archive_root=args.archive_root,
         overrides=({"density_diagnostic_min_snr": args.density_min_snr}
                    if args.density_min_snr is not None else None),
+        save_curves=args.save_curves,
     )
+    print(json.dumps(summary, indent=1, sort_keys=True))
+    return 0
+
+
+def _measure_impostors(args: argparse.Namespace) -> int:
+    from transiteye.evaluation.impostors import run_impostors
+
+    summary = run_impostors(args.manifest, args.out, half=args.half, workers=args.workers,
+                            limit=args.limit, save_curves=args.save_curves)
     print(json.dumps(summary, indent=1, sort_keys=True))
     return 0
 
@@ -776,9 +786,26 @@ def build_parser() -> argparse.ArgumentParser:
     vetting.add_argument("--workers", type=int, default=1)
     vetting.add_argument("--limit", type=int, help="run at most this many items per arm")
     vetting.add_argument("--archive-root", type=Path, help="override the FITS archive root")
+    vetting.add_argument("--save-curves", action="store_true",
+                         help="also keep the light curves that the vetting tests see")
     vetting.add_argument("--density-min-snr", type=float,
                          help="lowest SNR at which density and radius are fitted")
     vetting.set_defaults(handler=_measure_vetting)
+    impostors = subparsers.add_parser(
+        "measure-impostors",
+        help="how many eclipsing binaries and rejected candidates pass vetting, and how many "
+             "known planets it keeps",
+    )
+    impostors.add_argument("--manifest", type=Path, required=True,
+                           help="impostor_sample.json from scripts/build_impostor_sample.py")
+    impostors.add_argument("--out", type=Path, required=True)
+    impostors.add_argument("--half", choices=("design", "confirm"), default="design",
+                           help="rules are chosen on `design`; `confirm` is for one final run")
+    impostors.add_argument("--workers", type=int, default=1)
+    impostors.add_argument("--limit", type=int, help="run at most this many stars per arm")
+    impostors.add_argument("--save-curves", action="store_true",
+                           help="also keep the light curves that the vetting tests see")
+    impostors.set_defaults(handler=_measure_impostors)
     parameters = subparsers.add_parser(
         "compare-parameters",
         help="fit a sample of recovered known planets and compare with published values",
