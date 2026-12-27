@@ -321,10 +321,32 @@ then reduce the strong false alarms on variable stars (SNR 10 and above, 11 of 2
 3. **Design** new tests on the design stars only. A candidate must be more than one swing of the star's own
    variation.
 4. **Freeze** the new rules and the pass rule here, then make one confirming run on the confirm half and on
-   the inverted light curves of new random stars. The proposed rule: on the same stars, fewer strong false alarms
-   than the present rules and no fewer planets kept. The share of real impostors that pass is published
-   either way.
+   the inverted light curves of new random stars (`scripts/build_confirm_sample.py`).
 5. **If it fails:** keep the present rules, and mark every candidate on a variable star for checking by eye.
+
+**Design result (design stars only, `scripts/check_vetting_rules.py`).** The rules of 2026-12-24 passed 20 of
+391 binaries and 121 of 413 rejected objects that the search found, kept 195 of 239 planets, and passed a strong
+false alarm on 22 of 592 inverted stars. Three changes, in `transiteye.execution.detect`:
+
+- *Not one swing among many:* the depth over the spread of box depths at every other phase of the same period
+  must be at least 4.5, else "not fully vetted". The 195 planets start at 5.1.
+- *Too long for the star:* density z must be above -2 (it was -3); the upper limit stays at 3.
+- *No stellar radius:* "not fully vetted", because the size test cannot run.
+
+On the design stars these leave strong false alarms on 5 stars, 190 planets, 5 binaries and 76 rejected objects. An idea
+that was dropped: failing every secondary too deep for a planet, which would have lost 17 of the 195 planets.
+
+**Frozen 2026-12-27, before any confirm star is vetted:**
+
+- Stars: `confirm_sample.json`, SHA-256 `417dbae7...`: 261 planets, 400 binaries, 488 rejected objects, and 500 new
+  random stars turned upside down (sectors 20, 37, 49, 63, 80).
+- Each candidate gets both verdicts from the same measurements (`compare_rules`).
+- **Pass:** the stars with a strong false alarm (SNR 10 or above) that passes are at least halved, **and** at
+  most 5% of the planets that the old rules keep are lost. This replaces the rule first proposed here, "no fewer planets
+  kept": the new rules can only remove candidates, and on the design stars they cost 2.6%, so it could hardly pass.
+- Reported without a rule: binaries and rejected objects that pass, by both sets of rules. Most of the gain there comes from
+  the missing radius, not from recognising an eclipse.
+- One run. If it fails, step 5 applies and no third set of rules is tried on these stars.
 
 ## Working-product remediation (approved 2026-11-01)
 
