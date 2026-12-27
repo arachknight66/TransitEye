@@ -10,6 +10,8 @@
 - Vetting is stricter with variable stars and with stars of unknown size (2026-12-27), and was measured on
   real impostors for the first time. In one confirming test, strong false alarms fell from 13 to 6 of 500
   stars at a cost of 8 of 210 planets. Some signals called "candidate" before are now "not fully vetted".
+- `transiteye detect --joint` (experimental): also searches all sectors together, up to periods of 100 days,
+  and lists every period that the gaps leave possible. Its recovery and false alarms are not measured yet.
 - `transiteye measure-impostors`: vetting on catalogued binaries, rejected candidates and known planets.
 - Fits: product exposure instead of a fixed two minutes, and `emcee` posteriors with a
   Gaussian-process noise model.

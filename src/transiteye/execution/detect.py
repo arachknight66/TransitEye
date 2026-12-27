@@ -1,8 +1,8 @@
 """End-to-end detection tool: light curves -> blind search -> vetting -> MCMC -> HTML report.
 
-``detect_target`` is what ``transiteye detect`` runs. Each sector is searched on its own, because
-the combined multi-sector search is not yet integrated into one service (PLAN, TIC/KIC lookup
-extension). Every candidate that survives the search is vetted with the diagnostics the service
+``detect_target`` is what ``transiteye detect`` runs. Each sector is searched on its own. With
+``DetectSettings.joint`` all sectors are also searched together (``detection.multisector``); that is
+an option until its recovery and false alarms are measured (PLAN, Phase 4). Every candidate that survives the search is vetted with the diagnostics the service
 already computes (odd/even depth, secondary eclipse, centroid offset, stellar density), its transit
 posterior is sampled with emcee when its detection SNR clears ``mcmc_snr_threshold``, and its
 period and radius are placed on an injection-recovery completeness map: the packaged map v3, or
@@ -21,7 +21,8 @@ import json
 import logging
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -98,6 +99,7 @@ class DetectSettings:
     mcmc: McmcSettings = field(default_factory=McmcSettings)
     mcmc_snr_threshold: float = 7.0
     completeness_path: Path | None = COMPLETENESS_PATH  # None: report no completeness
+    joint: bool = False  # also search all sectors together
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +115,7 @@ class VettingVerdict:
     notes: tuple[str, ...]
     above_red_noise: bool | None = None
     above_phase_spread: bool | None = None
+    period_ambiguous: bool = False
 
     @property
     def failed(self) -> tuple[str, ...]:
@@ -121,6 +124,10 @@ class VettingVerdict:
 
     @property
     def status(self) -> str:
+        # These two tests hold only for the period they were made at, and another one is possible.
+        period_only = self.period_ambiguous and set(self.failed) <= {"odd_even", "stellar_density"}
+        if self.failed and period_only:
+            return "insufficient_vetting"
         if self.failed:
             return "likely_false_positive"
         # Without a radius nothing separates a planet from a star that eclipses.
@@ -182,8 +189,12 @@ def vet_candidate(candidate: Candidate, radius_rearth: float | None) -> VettingV
         distinct = spread >= PHASE_SNR_MINIMUM
         notes.append(f"dip against the other phases: {spread:.2f} (minimum {PHASE_SNR_MINIMUM:g})"
                      f" -> {'pass' if distinct else 'too low to tell from variability'}")
+    ambiguous = "period_ambiguous" in candidate.flags
+    if ambiguous:
+        notes.append(f"period not unique: {len(candidate.aliases_days)} other periods fit the same "
+                     "dips, and the tests were made at the reported one only")
     return VettingVerdict(odd_even, secondary, centroid, density, radius_ok, at_bound,
-                          tuple(notes), above, distinct)
+                          tuple(notes), above, distinct, ambiguous)
 
 
 def completeness_at(summary: Mapping[str, Any] | None, period_days: float | None,
@@ -565,6 +576,66 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
     return section
 
 
+JOINT_NOTE = (
+    "All sectors searched together. How often this search finds planets, and how often it raises a "
+    "false alarm, has not been measured yet, so no completeness is given here."
+)
+
+
+def joint_inputs(light_curves: Sequence[LightCurve]) -> tuple[list[LightCurve], list[int | None]]:
+    """One curve per sector, all of one cadence, in time order; and the sectors left out.
+
+    Fitted models are averaged over one exposure time, so cadences cannot be mixed. The cadence
+    that covers most sectors is used.
+    """
+    groups: dict[int, dict[int, LightCurve]] = {}
+    for curve in light_curves:
+        time = curve.time_days[np.isfinite(curve.time_days)]
+        if time.size < 200:
+            continue
+        cadence = round(float(np.median(np.diff(time))) * 86400.0 / 10.0)
+        sector = curve.provenance.sector
+        key = sector if sector is not None else -1 - round(float(time.min()))
+        groups.setdefault(cadence, {}).setdefault(key, curve)
+    if not groups:
+        return [], [c.provenance.sector for c in light_curves]
+    chosen = max(groups.values(), key=len)
+    used = sorted(chosen.values(), key=lambda c: float(np.nanmin(c.time_days)))
+    taken = {c.provenance.sector for c in used}
+    left = sorted({c.provenance.sector for c in light_curves} - taken, key=lambda s: s or 0)
+    return used, left
+
+
+def analyse_joint(light_curves: Sequence[LightCurve], *, config: AppConfig | None,
+                  analysis_settings: AnalysisSettings, detect_settings: DetectSettings,
+                  output_dir: Path,
+                  analyse: Callable[..., tuple[AnalysisResult, Path]] = analyze_light_curve,
+                  ) -> dict[str, Any]:
+    """Search all sectors together; returns a report section like that of one sector."""
+    from transiteye.detection.multisector import JointSearchSettings
+    from transiteye.detection.search import JointStage
+    from transiteye.io.fits import stitch_light_curves
+
+    used, left = joint_inputs(light_curves)
+    if len(used) < 2:
+        return {"note": "Not made: it needs two sectors of the same cadence.", "candidates": []}
+    stitched = stitch_light_curves(used)
+    sectors = [c.provenance.sector if c.provenance.sector is not None else i
+               for i, c in enumerate(used)]
+    stage = JointStage(stitched.metadata["sector_start_days"], sectors,
+                       JointSearchSettings(snr_threshold=analysis_settings.snr_threshold))
+    # Bootstrap intervals over years take hours; the posterior gives the errors instead.
+    section = analyse_sector(
+        stitched, config=config, analysis_settings=replace(analysis_settings,
+                                                           bootstrap_replicates=1),
+        detect_settings=detect_settings, output_dir=output_dir, completeness=None, curve=None,
+        analyse=partial(analyse, search_stage=stage))
+    section.update(note=JOINT_NOTE, sectors=sectors, sectors_left_out=left,
+                   lone_dips=[asdict(e) for e in stage.result.lone_events] if stage.result else [])
+    section["sensitivity"] = {"note": JOINT_NOTE}
+    return section
+
+
 def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | None,
                   analysis_settings: AnalysisSettings, detect_settings: DetectSettings,
                   output_dir: Path,
@@ -586,6 +657,12 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
             detect_settings=detect_settings, output_dir=output_dir / name,
             completeness=completeness, curve=curve, analyse=analyse,
         ))
+    joint = None
+    if detect_settings.joint:
+        logger.info("Searching all sectors together.")
+        joint = analyse_joint(light_curves, config=config, analysis_settings=analysis_settings,
+                              detect_settings=detect_settings, output_dir=output_dir / "joint",
+                              analyse=analyse)
     report = {
         "schema_version": REPORT_SCHEMA_VERSION,
         "disclaimer": DISCLAIMER,
@@ -595,9 +672,10 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
         "completeness_config_sha256": completeness.get("config_sha256") if completeness else None,
         "completeness_note": completeness_note,
         "sectors": sections,
+        "joint": joint,
     }
     figures_stripped = json.loads(json.dumps(report, default=str))
-    for section in figures_stripped["sectors"]:
+    for section in [*figures_stripped["sectors"], figures_stripped["joint"] or {"candidates": []}]:
         section.pop("sensitivity_figure_png", None)
         for entry in section["candidates"]:
             entry.pop("figure_png", None)
@@ -657,6 +735,19 @@ def _sensitivity_html(section: Mapping[str, Any]) -> str:
     return "\n".join(out)
 
 
+def _joint_html(section: Mapping[str, Any]) -> str:
+    out = [f"<p class='na'>{html.escape(section['note'])}</p>"]
+    left = [str(s) for s in section["sectors_left_out"] if s is not None]
+    if left:
+        out.append(f"<p>Left out, because the cadence differs or the data are too few: sectors "
+                   f"{', '.join(left)}.</p>")
+    if section["lone_dips"]:
+        dips = ", ".join(f"{d['epoch_days']:.2f} (SNR {d['snr']:.0f})" for d in section["lone_dips"])
+        out.append(f"<p>Dips that do not repeat, set aside before the search went on, at BTJD "
+                   f"{dips}. A planet with a longer period can cause one; so can the instrument.</p>")
+    return "\n".join(out)
+
+
 def render_html(report: Mapping[str, Any]) -> str:
     """A self-contained HTML page (figures inlined as base64 PNG)."""
     out = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
@@ -669,15 +760,22 @@ def render_html(report: Mapping[str, Any]) -> str:
            "img{max-width:100%}section{border-top:2px solid #ddd;margin-top:1.5em}</style></head><body>",
            "<h1>TransitEye detection report</h1>",
            f"<p class='warn'>{html.escape(report['disclaimer'])}</p>"]
-    for section in report["sectors"]:
-        out.append(f"<section><h2>Target {_fmt(section['target_id'])}, sector "
-                   f"{_fmt(section['sector'])}</h2><p>Status: {_fmt(section['status'])}. "
+    joint = report.get("joint")
+    if joint and "status" not in joint:
+        out.append(f"<h2>All sectors together</h2><p class='na'>{html.escape(joint['note'])}</p>")
+        joint = None
+    for section in [*([joint] if joint else []), *report["sectors"]]:
+        where = (f"sectors {', '.join(map(str, section['sectors']))} together"
+                 if section is joint else f"sector {_fmt(section['sector'])}")
+        out.append(f"<section><h2>Target {_fmt(section['target_id'])}, {where}"
+                   f"</h2><p>Status: {_fmt(section['status'])}. "
                    f"Candidates: {len(section['candidates'])}. Catalogue stellar radius: "
                    f"{_fmt(section['stellar_radius_rsun'])} R<sub>☉</sub>.</p>")
         if not section["candidates"]:
-            out.append("<p>No periodic signal cleared the detection threshold. The chart below "
-                       "shows which planets would probably have been found.</p>")
-        out.append(_sensitivity_html(section))
+            out.append("<p>No periodic signal cleared the detection threshold."
+                       + ("" if section is joint else " The chart below shows which planets would "
+                          "probably have been found.") + "</p>")
+        out.append(_joint_html(section) if section is joint else _sensitivity_html(section))
         for entry in section.get("duplicates", ()):
             cand = entry["candidate"]
             out.append(f"<p class='na'>{_fmt(cand['candidate_id'])} repeats "
@@ -697,6 +795,13 @@ def render_html(report: Mapping[str, Any]) -> str:
                 out.append(f"<tr><td>{label}</td><td>{_fmt(cand.get(key), 7)}</td></tr>")
             out.append(f"<tr><td>Flags</td><td>{_fmt(', '.join(cand.get('flags') or []) or None)}"
                        "</td></tr></table>")
+            if "period_ambiguous" in (cand.get("flags") or []):
+                periods = sorted([cand["period_days"], *cand["aliases_days"]])
+                shown = ", ".join(f"{p:.4f}" for p in periods[:12])
+                more = f" and {len(periods) - 12} longer ones" if len(periods) > 12 else ""
+                out.append(f"<p class='warn'>The gaps between the sectors leave {len(periods)} "
+                           f"periods possible: {shown}{more} days. The period above is only one "
+                           "of them.</p>")
             out.append("<h4>Vetting</h4><ul>")
             for note in vet["notes"]:
                 css = "fail" if "FAIL" in note else ("na" if "not computed" in note else "pass")
@@ -755,7 +860,8 @@ def render_html(report: Mapping[str, Any]) -> str:
             elif comp:
                 out.append(f"<p class='na'>{_fmt(comp.get('note'))}</p>")
             else:
-                reason = report.get("completeness_note") or "The companion radius is unknown."
+                reason = (JOINT_NOTE if section is joint else report.get("completeness_note")
+                          or "The companion radius is unknown.")
                 out.append(f"<p class='na'>Not available. {html.escape(reason)}</p>")
         out.append("</section>")
     out.append("</body></html>")

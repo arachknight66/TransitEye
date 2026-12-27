@@ -22,6 +22,7 @@ Two corrections to the naive in-versus-out mean over a whole sector:
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -65,6 +66,56 @@ def _event_shift(
     return shift, white * math.sqrt(1.0 / ti.size + 1.0 / to.size)
 
 
+def _across_sectors(shifts: Mapping[str, Sequence[tuple[float, float]]],
+                    sector: NDArray[np.int64], depth: float) -> CentroidOffset | None:
+    """Combine sector means without assuming a common direction.
+
+    The camera turns between sectors, so the same offset on the sky points elsewhere on the
+    detector and a plain mean over sectors would cancel it. Each sector gives a two-component mean
+    shift; their chi^2 add up. The error scale is common: the scatter of events about their own
+    sector's mean over the white-noise error, at least 1. Only an excess of chi^2 is evidence for
+    a shift, so z is never negative here.
+    """
+    values = np.array([[v for v, _ in shifts[axis]] for axis in ("col", "row")])
+    errors = np.array([[e for _, e in shifts[axis]] for axis in ("col", "row")])
+    if not np.all(errors > 0):
+        return None
+    # A few events fall on pointing jumps. Judge them by the sectors with at least three events.
+    residual = np.full_like(values, np.nan)
+    for label in np.unique(sector):
+        own = sector == label
+        n = np.count_nonzero(own)
+        if n >= 3:
+            residual[:, own] = math.sqrt(n / (n - 1)) * ((values[:, own] - np.median(values[:, own], axis=1, keepdims=True))
+                                                         / errors[:, own])
+    if np.isfinite(residual).any():
+        limit = 6.0 * 1.4826 * float(np.nanmedian(np.abs(residual)))
+        keep = ~np.any(np.abs(residual) > limit, axis=0)
+        values, errors, sector = values[:, keep], errors[:, keep], sector[keep]
+    labels, index = np.unique(sector, return_inverse=True)
+    weight = errors**-2.0
+    total = np.array([np.bincount(index, w, labels.size) for w in weight])
+    mean = np.array([np.bincount(index, w * v, labels.size) for w, v in zip(weight, values,
+                                                                            strict=True)]) / total
+    spare = 2 * (values.shape[1] - labels.size)
+    within = float(np.sum(weight * (values - mean[:, index]) ** 2))
+    inflation = max(1.0, within / spare) if spare > 0 else 1.0
+    k = 2 * labels.size
+    ratio = float(np.sum(total * mean**2)) / inflation / k
+    # The scale is itself estimated, so few events give the heavier tail of the F distribution.
+    tail = stats.f.sf(ratio, k, spare) if spare > 0 else stats.chi2.sf(ratio * k, k)
+    variance = inflation / total
+    importance = 1.0 / variance.sum(axis=0)
+    squared = float(np.average((mean**2 - variance).sum(axis=0), weights=importance))
+    size = math.sqrt(max(squared, 0.0))
+    sigma = math.sqrt(1.0 / float(importance.sum()))
+    scale = (1.0 - depth) / depth
+    axes = [math.sqrt(1.0 / float((1.0 / v).sum())) for v in variance]
+    return CentroidOffset(float("nan"), float("nan"), axes[0], axes[1],
+                          max(float(stats.norm.isf(tail)), 0.0), size * scale, sigma * scale,
+                          int(values.shape[1]))
+
+
 def centroid_source_offset(
     time_days: NDArray[np.float64],
     column: NDArray[np.float64],
@@ -74,8 +125,13 @@ def centroid_source_offset(
     epoch_days: float,
     duration_days: float,
     depth: float,
+    sector_starts: Sequence[float] = (),
 ) -> CentroidOffset | None:
-    """Measure the in-transit centroid shift per event and convert it to a source offset."""
+    """Measure the in-transit centroid shift per event and convert it to a source offset.
+
+    With more than one entry in ``sector_starts`` the shifts are averaged inside each sector only:
+    see ``_across_sectors``.
+    """
     if not (period_days > 0 and duration_days > 0 and 0 < depth < 1):
         return None
     cycle = np.round((time_days - epoch_days) / period_days).astype(np.int64)
@@ -85,6 +141,7 @@ def centroid_source_offset(
     # Baseline: from half a duration after egress out to two durations, both sides.
     out_all = (np.abs(dt) >= 1.5 * half) & (np.abs(dt) <= half + 2.0 * duration_days)
     shifts: dict[str, list[tuple[float, float]]] = {"col": [], "row": []}
+    centres: list[float] = []
     for c in np.unique(cycle[in_all]):
         m_in, m_out = in_all & (cycle == c), out_all & (cycle == c)
         col = _event_shift(time_days, column, m_in, m_out)
@@ -92,9 +149,12 @@ def centroid_source_offset(
         if col is not None and rw is not None:
             shifts["col"].append(col)
             shifts["row"].append(rw)
+            centres.append(float(np.median(time_days[m_in])))
     n = len(shifts["col"])
     if n == 0:
         return None
+    if len(sector_starts) > 1:
+        return _across_sectors(shifts, np.searchsorted(sector_starts, centres, side="right"), depth)
 
     def combine(values: list[tuple[float, float]]) -> tuple[float, float, float]:
         d = np.array([v for v, _ in values])

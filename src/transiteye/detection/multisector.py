@@ -63,6 +63,28 @@ class BinnedSectors:
 
 
 @dataclass(frozen=True, slots=True)
+class Bands:
+    """The same bins from fluxes detrended with different windows, shortest window first.
+
+    ``limits[i]`` is the longest transit in days that version i leaves intact; the last version
+    serves every longer one. A period uses the first version that is safe for its longest transit.
+    """
+
+    limits: tuple[float, ...]
+    data: tuple[BinnedSectors, ...]
+
+    def index(self, longest: Array) -> NDArray[np.int64]:
+        chosen = np.searchsorted(np.asarray(self.limits) + 1e-9, longest)
+        return np.asarray(np.minimum(chosen, len(self.data) - 1), dtype=np.int64)
+
+    def at(self, period: float, settings: JointSearchSettings) -> BinnedSectors:
+        return self.data[int(self.index(longest_duration_days(np.array([period]), settings))[0])]
+
+    def without(self, hit: NDArray[np.bool_]) -> Bands:
+        return Bands(self.limits, tuple(_without(d, hit) for d in self.data))
+
+
+@dataclass(frozen=True, slots=True)
 class LoneEvent:
     epoch_days: float
     duration_days: float
@@ -228,15 +250,17 @@ def longest_duration_days(periods: Array, settings: JointSearchSettings) -> Arra
                      for p in periods])
 
 
-def joint_periodogram(data: BinnedSectors, periods: Array, settings: JointSearchSettings,
+def joint_periodogram(bands: Bands, periods: Array, settings: JointSearchSettings,
                       workers: int | None = None) -> tuple[Array, Array, Array]:
     """SNR, epoch and duration of the best box with at least two observed events, per period."""
     longest = longest_duration_days(periods, settings)
     # Threads share the arrays, and the compiled loop does not hold the interpreter lock.
-    parts = [slice(i, i + 4096) for i in range(0, periods.size, 4096)]
+    chosen = bands.index(longest)
+    parts = [(bands.data[b], np.flatnonzero(chosen == b)[i:i + 4096])
+             for b in range(len(bands.data)) for i in range(0, np.count_nonzero(chosen == b), 4096)]
     with ThreadPoolExecutor(max_workers=workers or os.cpu_count() or 1) as pool:
         done = list(pool.map(lambda part: _fold(
-            data.time_days, data.dip, data.weight, periods[part], longest[part],
+            part[0].time_days, part[0].dip, part[0].weight, periods[part[1]], longest[part[1]],
             settings.min_duration_hours / 24.0, settings.bin_minutes / 1440.0), parts))
     snrs, epochs, durations = (np.concatenate(values) for values in zip(*done, strict=True))
     return snrs, epochs, durations
@@ -254,7 +278,12 @@ def _event_sums(data: BinnedSectors, period: float, epoch: float, duration: floa
             np.bincount(index, weight, cycles.size))
 
 
-def _refined(data: BinnedSectors, period: float, epoch: float, duration: float,
+def box_depth(data: BinnedSectors, period: float, epoch: float, duration: float) -> float:
+    _, dips, weights = _event_sums(data, period, epoch, duration)
+    return float(dips.sum() / weights.sum()) if weights.size else 0.0
+
+
+def refine_signal(data: BinnedSectors, period: float, epoch: float, duration: float,
              settings: JointSearchSettings) -> tuple[float, float, float, float]:
     """Sharpen a grid peak; the epoch moves to the middle of the data, where it is best known."""
     baseline = float(np.ptp(data.time_days))
@@ -284,7 +313,7 @@ def _same_ephemeris(first: float, second: float, duration: float, baseline: floa
     return abs(first - second) * baseline / min(first, second) <= 0.5 * duration
 
 
-def allowed_periods(data: BinnedSectors, best: tuple[float, float, float, float],
+def allowed_periods(bands: Bands, best: tuple[float, float, float, float],
                     periods: Array, snrs: Array, epochs: Array, durations: Array,
                     settings: JointSearchSettings) -> tuple[float, ...]:
     """Every period whose best box explains the data nearly as well as the reported one.
@@ -294,7 +323,7 @@ def allowed_periods(data: BinnedSectors, best: tuple[float, float, float, float]
     of the period that still pass through every observed event.
     """
     snr, period, epoch, duration = best
-    baseline = float(np.ptp(data.time_days))
+    baseline = float(np.ptp(bands.data[0].time_days))
     floor = math.sqrt(max(snr**2 - settings.alias_delta_snr_squared, 0.0))
     found = [period]
     peak = np.r_[True, snrs[1:] >= snrs[:-1]] & np.r_[snrs[:-1] >= snrs[1:], True]
@@ -302,13 +331,14 @@ def allowed_periods(data: BinnedSectors, best: tuple[float, float, float, float]
     for k in sorted(np.flatnonzero(peak & (snrs >= 0.85 * floor)), key=lambda i: -snrs[i]):
         if any(_same_ephemeris(periods[k], p, duration, baseline) for p in found):
             continue
-        value, other, start, length = _refined(data, periods[k], epochs[k], durations[k], settings)
+        data = bands.at(periods[k], settings)
+        value, other, start, length = refine_signal(data, periods[k], epochs[k], durations[k], settings)
         cycles, dips, weights = _event_sums(data, other, start, length)
         if value < floor or cycles.size < 2 or not _same_events(data, best, other, start, length):
             continue
         if not any(_same_ephemeris(other, p, duration, baseline) for p in found):
             found.append(other)
-    cycles, _, _ = _event_sums(data, period, epoch, duration)
+    cycles, _, _ = _event_sums(bands.at(period, settings), period, epoch, duration)
     common = math.gcd(*(int(c - cycles[0]) for c in cycles[1:])) if cycles.size > 1 else 1
     found += [period * common / k for k in range(1, common)
               if period * common / k > settings.max_period_days]
@@ -328,11 +358,12 @@ def _same_events(data: BinnedSectors, best: tuple[float, float, float, float],
     return float(signal[own & other].sum()) >= 0.5 * float(signal[other].sum())
 
 
-def joint_search(data: BinnedSectors, settings: JointSearchSettings | None = None,
+def joint_search(data: BinnedSectors | Bands, settings: JointSearchSettings | None = None,
                  workers: int | None = None) -> JointSearch:
     """Find repeating signals over all sectors, strongest first."""
     settings = settings or JointSearchSettings()
-    baseline = float(np.ptp(data.time_days))
+    bands = data if isinstance(data, Bands) else Bands((math.inf,), (data,))
+    baseline = float(np.ptp(bands.data[0].time_days))
     longest = min(settings.max_period_days, baseline)
     if longest <= settings.min_period_days:
         raise ValueError("The baseline is shorter than the shortest period.")
@@ -342,12 +373,13 @@ def joint_search(data: BinnedSectors, settings: JointSearchSettings | None = Non
     lone: list[LoneEvent] = []
     kept: Array | None = None
     while len(signals) < settings.max_signals:
-        snrs, epochs, durations = joint_periodogram(data, periods, settings, workers)
+        snrs, epochs, durations = joint_periodogram(bands, periods, settings, workers)
         kept = snrs if kept is None else kept
         k = int(np.argmax(snrs))
         if snrs[k] < 0.85 * settings.snr_threshold:
             break
-        best = _refined(data, periods[k], epochs[k], durations[k], settings)
+        data = bands.at(periods[k], settings)
+        best = refine_signal(data, periods[k], epochs[k], durations[k], settings)
         snr, period, epoch, duration = best
         if snr < settings.snr_threshold:
             break
@@ -361,7 +393,7 @@ def joint_search(data: BinnedSectors, settings: JointSearchSettings | None = Non
                 break
             centre = epoch + cycles[strongest] * period
             lone.append(LoneEvent(float(centre), duration, float(single[strongest])))
-            data = _without(data, np.abs(data.time_days - centre) <= 0.75 * duration)
+            bands = bands.without(np.abs(data.time_days - centre) <= 0.75 * duration)
             continue
         offset = (data.time_days - epoch) / period
         hit = np.abs(offset - np.round(offset)) * period <= 0.5 * duration
@@ -369,6 +401,6 @@ def joint_search(data: BinnedSectors, settings: JointSearchSettings | None = Non
             float(period), float(epoch), float(duration), float(dips.sum() / weights.sum()),
             float(snr), remaining, int(cycles.size),
             tuple(int(s) for s in np.unique(data.sector[hit])),
-            allowed_periods(data, best, periods, snrs, epochs, durations, settings)))
-        data = _without(data, np.abs(offset - np.round(offset)) * period <= 0.75 * duration)
+            allowed_periods(bands, best, periods, snrs, epochs, durations, settings)))
+        bands = bands.without(np.abs(offset - np.round(offset)) * period <= 0.75 * duration)
     return JointSearch(tuple(signals), tuple(lone), periods, kept if kept is not None else periods * 0)

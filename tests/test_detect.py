@@ -12,11 +12,14 @@ from transiteye.domain.models import AnalysisSettings, Candidate, LightCurve, Pr
 from transiteye.execution.detect import (
     DISCLAIMER,
     INTERVAL_NOTE,
+    JOINT_NOTE,
     DetectSettings,
     _interval,
+    analyse_joint,
     completeness_at,
     detect_target,
     duplicate_of,
+    joint_inputs,
     load_completeness,
     matched_completeness,
     render_html,
@@ -175,3 +178,60 @@ def test_completeness_uses_stars_of_similar_noise(tmp_path):
     assert matched_completeness(summary, 2.0, 2.0, 1.0, 4000.0)["fraction"] == 0.0
     beyond = matched_completeness(summary, 2.0, 2.0, 1.0, 50000.0)
     assert beyond["fraction"] is None and beyond["counted"] == 0
+
+
+def _sectors(period, depth, starts, epoch=4.0, cadence_minutes=10.0):
+    curves = []
+    for number, start in enumerate(starts, start=1):
+        time = np.arange(start, start + 26.0, cadence_minutes / 1440.0)
+        phase = np.abs((time - epoch + period / 2) % period - period / 2)
+        flux = 1.0 - depth * np.clip((0.09 - phase) / 0.02, 0.0, 1.0)
+        flux += np.random.default_rng(number).normal(0.0, 5e-4, time.size)
+        provenance = Provenance(
+            source_uri="synthetic", source_path=None, checksum_sha256=None,
+            product_type="synthetic", target_id="star", sector=number, time_system="TDB",
+            time_reference="BTJD")
+        curves.append(LightCurve(
+            time_days=time, flux=flux * (1.0 + 0.1 * number),
+            flux_error=np.full(time.size, 5e-4 * (1.0 + 0.1 * number)), quality=None,
+            cadence_number=None, centroid_column=None, centroid_row=None,
+            flux_kind="PDCSAP_FLUX", flux_unit=None, provenance=provenance,
+            metadata={"logg": "4.438", "radius": "1.0", "teff": "5772"}))
+    return curves
+
+
+def test_joint_section_finds_a_planet_with_one_transit_per_sector(tmp_path):
+    report = detect_target(
+        _sectors(21.3, 2.5e-3, (0.0, 27.0, 54.0)), config=None,
+        analysis_settings=AnalysisSettings(1, 7.0, 5.0, "cpu", bootstrap_replicates=1,
+                                           bls_max_period_days=3.0,
+                                           trapezoid_exposure_days=10.0 / 1440.0),
+        detect_settings=DetectSettings(mcmc_snr_threshold=1e9, completeness_path=None, joint=True),
+        output_dir=tmp_path)
+    joint = report["joint"]
+    assert joint["sectors"] == [1, 2, 3]
+    (entry,) = joint["candidates"]
+    assert entry["candidate"]["period_days"] == pytest.approx(21.3, rel=1e-3)
+    assert entry["completeness"] is None
+    page = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "sectors 1, 2, 3 together" in page and JOINT_NOTE in page
+
+
+def test_joint_inputs_take_one_cadence_and_need_two_sectors(tmp_path):
+    slow = _sectors(5.0, 0.0, (0.0, 27.0))
+    fast = _sectors(5.0, 0.0, (0.0,), cadence_minutes=2.0)
+    used, left = joint_inputs([*fast, *slow])
+    assert [c.time_days.size for c in used] == [c.time_days.size for c in slow] and left == []
+    alone = analyse_joint(fast, config=None, analysis_settings=AnalysisSettings(1, 7.0, 5.0, "cpu"),
+                          detect_settings=DetectSettings(), output_dir=tmp_path)
+    assert "two sectors" in alone["note"] and alone["candidates"] == []
+
+
+def test_ambiguous_period_softens_only_period_dependent_failures():
+    ambiguous = {"flags": ("period_ambiguous",), "aliases_days": (7.0, 10.5)}
+    assert vet_candidate(_candidate(stellar_density_z=5.0, **ambiguous),
+                         10.0).status == "insufficient_vetting"
+    assert vet_candidate(_candidate(stellar_density_z=5.0), 10.0).status == "likely_false_positive"
+    assert vet_candidate(_candidate(centroid_shift_z=9.0, **ambiguous),
+                         10.0).status == "likely_false_positive"
+    assert any("not unique" in note for note in vet_candidate(_candidate(**ambiguous), 10.0).notes)

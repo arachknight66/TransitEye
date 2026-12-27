@@ -1212,10 +1212,15 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
 
 - Predicting recoveries on faint known-planet hosts from period and radius: 554 audited planets have too
   few comparable stars in the map.
-- Phase 4, joint search (`detection/multisector.py`, 2026-12-27): written and tested on simulated curves,
-  not yet used by `detect`. First real star, L 98-59: planets b, c and d found at their known periods with
-  sector 2 alone (d had been missed by `detect` there) and with 15 sectors over three years (SNR 45, 104 and
-  51, in 45 s on four cores). One star with known answers; no measurement of recovery or false alarms yet.
+- Phase 4, joint search (`detection/multisector.py`, 2026-12-27): available as
+  `detect --joint`, off by default. First real star, L 98-59: planets b, c and d found at their known periods
+  with sector 2 alone (`detect` misses d there) and with 15 sectors over three years (SNR 45, 104 and 51).
+  With sectors 2, 5 and 8 all three pass vetting together, while the sectors one by one never give d a
+  passing candidate. One star with known answers; no measurement of recovery or false alarms yet.
+- The centroid test across sectors averages inside each sector only. In simulations with six sectors, a
+  plain mean found 15% of real offsets and this one 93%, with 0.7% false alarms (150 trials each).
+- To check: in the test of one sector the centroid z can be below -3 when the shift is unusually small, and
+  the limit on |z| then rejects the candidate. By chance this hits about 0.1% of stars.
 - Rejected objects of interest that still look like planets: 69 of 392 pass vetting.
 - Sector 80: 4 of the 6 strong false alarms left in the confirming run of Phase 3 are from it, 100 of the 500
   stars, with epochs near days 3480 to 3485. A shared disturbance is possible and not checked.

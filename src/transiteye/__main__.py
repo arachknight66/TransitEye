@@ -219,6 +219,7 @@ def _detect(args: argparse.Namespace) -> int:
             mcmc=McmcSettings(max_steps=args.mcmc_max_steps, seed=args.seed),
             mcmc_snr_threshold=args.mcmc_snr_threshold,
             completeness_path=args.completeness or COMPLETENESS_PATH,
+            joint=args.joint,
         ),
         output_dir=args.out,
     )
@@ -232,6 +233,12 @@ def _detect(args: argparse.Namespace) -> int:
              "vetting": entry["vetting"]["status"]}
             for section in report["sectors"] for entry in section["candidates"]
         ],
+        **({"joint_candidates": [
+            {"candidate_id": entry["candidate"]["candidate_id"],
+             "period_days": entry["candidate"]["period_days"],
+             "other_allowed_periods": len(entry["candidate"]["aliases_days"]),
+             "vetting": entry["vetting"]["status"]}
+            for entry in report["joint"]["candidates"]]} if report.get("joint") else {}),
         "note": "candidates are not confirmed planets",
     }, indent=2))
     return 0
@@ -841,6 +848,9 @@ def build_parser() -> argparse.ArgumentParser:
     detect.add_argument("--snr-threshold", type=float, default=7.0)
     detect.add_argument("--exposure-seconds", type=float)
     detect.add_argument("--max-sectors", type=int)
+    detect.add_argument("--joint", action="store_true",
+                        help="also search all sectors together (experimental: its recovery and "
+                        "false alarms are not measured yet)")
     detect.add_argument("--completeness", type=Path,
                         help="completeness.json from your own `transiteye completeness` run "
                              "(default: the packaged map v3)")

@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -87,7 +88,7 @@ def _local_event_depths(
     if shape_x.size < 3 * min_points or white <= 0:
         return None
 
-    def fit(mask: NDArray[np.bool_], offset: NDArray[np.float64], dip: NDArray[np.float64]
+    def fit(mask: NDArray[Any], offset: NDArray[np.float64], dip: NDArray[np.float64]
             ) -> tuple[float, float] | None:
         inside = np.abs(offset) <= 0.5 * duration
         # The line needs data on both sides, otherwise it is degenerate with the depth.
@@ -109,11 +110,15 @@ def _local_event_depths(
         fitted = fit(mask, phase_time[mask], template_dip[mask])
         if fitted is not None:
             events[int(c)] = fitted
-    quiet = np.sort(time_days[good])
+    in_order = np.flatnonzero(good)[np.argsort(time_days[good], kind="stable")]
+    quiet = time_days[in_order]
     ratios = []
     for centre in np.arange(quiet[0] + half, quiet[-1] - half, 0.5 * duration):
-        mask = good & (np.abs(time_days - centre) <= half)
-        if not mask.any() or np.min(np.abs(phase_time[mask])) <= 0.6 * duration:
+        # Only the neighbourhood is looked at: over years most windows fall into gaps.
+        low, high = np.searchsorted(quiet, (centre - 1.01 * half, centre + 1.01 * half))
+        mask = np.sort(in_order[low:high])
+        mask = mask[np.abs(time_days[mask] - centre) <= half]
+        if not mask.size or np.min(np.abs(phase_time[mask])) <= 0.6 * duration:
             continue
         offset = time_days[mask] - centre
         fitted = fit(mask, offset, np.interp(offset, shape_x, shape_y))
