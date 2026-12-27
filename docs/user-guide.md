@@ -34,13 +34,15 @@ output folder. Each signal has one of three results:
 | Result | Meaning |
 |---|---|
 | `candidate` | Passed every test that could be computed. It is not a confirmed planet. |
-| `insufficient_vetting` | The odd/even or secondary-eclipse test could not be computed, or the signal is too weak against the star's own correlated noise (SNR below 5). |
+| `insufficient_vetting` | The odd/even, secondary-eclipse or size test could not be computed, or the signal does not stand out from the star's own variation (SNR below 5 against correlated noise, or below 4.5 against the other phases of its period). |
 | `likely_false_positive` | Failed at least one test. The report names it. |
 
 Before trusting a `candidate`:
 
-- Look at the light curve if the star varies. In tests a false alarm passed on 17 of 294 stars, and
-  every strong one was on a star with a signal of its own.
+- Look at the light curve if the star varies. In tests on 500 upside-down light curves, where every signal
+  is false, a strong one still passed on 6 stars.
+- "Not fully vetted" can mean that the catalogue has no radius for the star. The companion could then be another
+  star, so look the star up before going further.
 - Check the flags. `period_doubled_every_second_event_absent` means the search found half the
   period and the tool corrected it. `single_event_period_unknown` means that only one event is
   left after the correction, so the period is a guess.

@@ -47,13 +47,14 @@ TransitEye decouples morphological shape classification from astrophysical sourc
 | Odd/even depth | $\lvert z\rvert < 3$ | A binary seen at half its period |
 | Secondary eclipse, any phase | SNR $< 7.1$ | A companion that emits light |
 | Centroid shift | $\lvert z\rvert < 3$ | The signal comes from another star |
-| Stellar density | $\lvert z\rvert < 3$ | The transit shape does not fit the catalogued star |
-| Companion radius | $< 22.4\,R_\oplus$ | The companion is a star or brown dwarf |
+| Stellar density | $-2 < z < 3$ | The transit shape does not fit the catalogued star; below $-2$ the dip lasts too long |
+| Companion radius | $< 22.4\,R_\oplus$ | The companion is a star or brown dwarf; without a stellar radius the candidate is not fully vetted |
 | $\text{SNR}_{\text{red}}$ | $\ge 5$ | Too weak against correlated noise; reported as not fully vetted, not as rejected |
+| Depth over the spread of box depths at all other phases | $\ge 4.5$ | One swing among many of a variable star; reported as not fully vetted |
 
 The odd/even test fits every event with its own straight baseline and scales the errors by the scatter of the same fit placed outside transit. If one parity has no event at all, the search folded at half the orbital period, and the candidate is moved to twice its period.
 
-The rules were chosen on one set of stars and confirmed once on another. On the second set they kept 255 of 296 injected planets, and a false alarm passed on 17 of 294 stars. The false alarms come from inverted light curves, which represent variability and systematics but not eclipsing binaries that mimic planets.
+The rules were chosen on 1,751 stars and confirmed once on 1,649 others. There they kept 202 of the 259 known planets that the search found; 2 of 391 catalogued eclipsing binaries passed, and 69 of 392 TESS objects of interest that follow-up had rejected. On 500 inverted light curves of random stars, which represent variability and systematics, a false alarm with SNR 10 or above passed on 6 stars (13 under the earlier rules).
 
 ## 7. Completeness
 The completeness map is $P(\text{recovered} \mid P, R_p)$. Limb-darkened planets are injected into real, randomly drawn light curves before detrending, and the same blind search is run on each. A planet counts as recovered if the period agrees within 1%, directly or at an alias of 1/3, 1/2, 2 or 3, and the epoch falls within half a transit duration of an injected transit. Fractions carry Wilson intervals.

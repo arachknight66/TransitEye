@@ -248,7 +248,7 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
 
 User request (2026-12-26): make TransitEye a real working project. Five phases were proposed: run
 anywhere; completeness for the star at hand; false alarms and real impostors; many sectors together;
-one product with a first survey. Phases 1 and 2 are approved. The others start when the user says so.
+one product with a first survey. Phases 1 to 3 are approved. The others start when the user says so.
 Classifier work stays frozen.
 
 ### Phase 1 — Make it run anywhere
@@ -303,6 +303,52 @@ including the noisiest third of the v2 injections (481 +/- 10 predicted, 458 fou
   where the map has similar stars. No second rule.
 - **Passed 2026-12-27** (PROGRESS): 494 planets, 29 found, 29.2 +/- 3.1 predicted; noisiest third 1 found,
   0.7 +/- 0.9 predicted. The second part is as weak as feared.
+
+### Phase 3 — Trust a candidate (approved 2026-12-27)
+
+An inverted light curve can stand for noise but not for an eclipse. Measure vetting on real impostors,
+then reduce the strong false alarms on variable stars (SNR 10 and above, 11 of 294 stars of map v3).
+
+1. **Sample** (`scripts/build_impostor_sample.py`, one light curve per star, period 0.3 to 13 d):
+   catalogued eclipsing binaries; TESS objects of interest that follow-up rejected (FP, FA), on stars not
+   used before; and known planets that the audit's blind search found. Each star is fixed in a `design` or a `confirm`
+   half before any of them is vetted. Binaries: design from `train`, confirm from `selection` and
+   `calibration`. Their light curves trained classifiers, which this does not use; no vetting rule has
+   been chosen on them.
+2. **Measure** the rules as they stand on the design half (`transiteye measure-impostors`), and save the
+   light curves the tests see. For the inverted light curves, the stars of maps v2 and v3 are design stars:
+   both have been used to choose or confirm rules.
+3. **Design** new tests on the design stars only. A candidate must be more than one swing of the star's own
+   variation.
+4. **Freeze** the new rules and the pass rule here, then make one confirming run on the confirm half and on
+   the inverted light curves of new random stars (`scripts/build_confirm_sample.py`).
+5. **If it fails:** keep the present rules, and mark every candidate on a variable star for checking by eye.
+
+**Design result (design stars only, `scripts/check_vetting_rules.py`).** The rules of 2026-12-24 passed 20 of
+391 binaries and 121 of 413 rejected objects that the search found, kept 195 of 239 planets, and passed a strong
+false alarm on 22 of 592 inverted stars. Three changes, in `transiteye.execution.detect`:
+
+- *Not one swing among many:* the depth over the spread of box depths at every other phase of the same period
+  must be at least 4.5, else "not fully vetted". The 195 planets start at 5.1.
+- *Too long for the star:* density z must be above -2 (it was -3); the upper limit stays at 3.
+- *No stellar radius:* "not fully vetted", because the size test cannot run.
+
+On the design stars these leave strong false alarms on 5 stars, 190 planets, 5 binaries and 76 rejected objects. An idea
+that was dropped: failing every secondary too deep for a planet, which would have lost 17 of the 195 planets.
+
+**Frozen 2026-12-27, before any confirm star is vetted:**
+
+- Stars: `confirm_sample.json`, SHA-256 `417dbae7...`: 261 planets, 400 binaries, 488 rejected objects, and 500 new
+  random stars turned upside down (sectors 20, 37, 49, 63, 80).
+- Each candidate gets both verdicts from the same measurements (`compare_rules`).
+- **Pass:** the stars with a strong false alarm (SNR 10 or above) that passes are at least halved, **and** at
+  most 5% of the planets that the old rules keep are lost. This replaces the rule first proposed here, "no fewer planets
+  kept": the new rules can only remove candidates, and on the design stars they cost 2.6%, so it could hardly pass.
+- Reported without a rule: binaries and rejected objects that pass, by both sets of rules. Most of the gain there comes from
+  the missing radius, not from recognising an eclipse.
+- One run. If it fails, step 5 applies and no third set of rules is tried on these stars.
+- **Passed 2026-12-27** (PROGRESS): strong false alarms on 6 stars instead of 13 (6 was the most allowed), and
+  202 planets kept instead of 210. These stars are now spent.
 
 ## Working-product remediation (approved 2026-11-01)
 

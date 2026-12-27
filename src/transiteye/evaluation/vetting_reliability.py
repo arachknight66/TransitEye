@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import tempfile
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -33,7 +34,7 @@ from typing import Any
 
 import numpy as np
 
-from transiteye.domain.models import AnalysisResult, AnalysisSettings, LightCurve
+from transiteye.domain.models import AnalysisResult, AnalysisSettings, Candidate, LightCurve
 from transiteye.evaluation.completeness import (
     Z_95,
     CompletenessConfig,
@@ -46,7 +47,7 @@ from transiteye.evaluation.completeness import (
     wilson_interval,
 )
 from transiteye.evaluation.physical_injection import Host, PlanetInjection, inject_planet
-from transiteye.execution.detect import duplicate_of, vet_candidate
+from transiteye.execution.detect import VettingVerdict, duplicate_of, phase_snr, vet_candidate
 from transiteye.execution.service import analyze_light_curve
 from transiteye.io.fits import read_tess_light_curve
 
@@ -74,6 +75,15 @@ def inverted_light_curve(light_curve: LightCurve, settings: AnalysisSettings) ->
     return replace(light_curve, flux=flux)
 
 
+def previous_status(candidate: Candidate, verdict: VettingVerdict) -> str:
+    """The verdict of the rules of 2026-12-24, to compare old and new rules on the same stars."""
+    density = candidate.stellar_density_z
+    density_ok = None if density is None or not math.isfinite(density) else abs(density) < 3.0
+    old = replace(verdict, stellar_density=density_ok, above_phase_spread=None,
+                  radius=True if verdict.radius is None else verdict.radius)
+    return old.status
+
+
 def _vetted_rows(result: AnalysisResult) -> list[dict[str, Any]]:
     """One row per reported candidate, vetted as ``detect`` vets it; repeats are dropped."""
     rows = []
@@ -89,26 +99,42 @@ def _vetted_rows(result: AnalysisResult) -> list[dict[str, Any]]:
             "odd_even_z": candidate.odd_even_depth_z, "secondary_snr": candidate.secondary_snr,
             "centroid_z": candidate.centroid_shift_z, "density_z": candidate.stellar_density_z,
             "radius_rearth": candidate.companion_radius_rearth,
+            "phase_snr": phase_snr(candidate),
             "status": verdict.status, "failed": list(verdict.failed),
+            "previous_status": previous_status(candidate, verdict),
         })
     return rows
 
 
-def _analyse(light_curve: LightCurve, settings: AnalysisSettings) -> list[dict[str, Any]]:
+def save_curve(bundle: Path, destination: Path) -> None:
+    """Keep the two light curves that the vetting tests see, for designing rules offline."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with np.load(bundle / "arrays.npz") as arrays:
+        np.savez_compressed(
+            destination, time_days=arrays["time_days"],
+            flux_raw=arrays["flux_raw"].astype(np.float32),
+            flux_detrended=arrays["flux_detrended"].astype(np.float32))
+
+
+def _analyse(light_curve: LightCurve, settings: AnalysisSettings,
+             curve_path: Path | None = None) -> list[dict[str, Any]]:
     with tempfile.TemporaryDirectory() as scratch:
-        result, _ = analyze_light_curve(light_curve, analysis_settings=settings,
-                                        output_dir=Path(scratch) / "bundle")
+        result, bundle = analyze_light_curve(light_curve, analysis_settings=settings,
+                                             output_dir=Path(scratch) / "bundle")
+        if curve_path is not None and result.candidates:
+            save_curve(bundle, curve_path)
     return _vetted_rows(result)
 
 
 def _run_item(payload: tuple[str, dict[str, Any], dict[str, Any] | None, dict[str, Any],
-                             dict[str, Any]]) -> dict[str, Any]:
-    arm, host_dict, trial, config_dict, overrides = payload
+                             dict[str, Any], str | None]) -> dict[str, Any]:
+    arm, host_dict, trial, config_dict, overrides, curves = payload
     config = CompletenessConfig(**config_dict)
     host = SubstrateHost(**host_dict)
     # Bootstrap intervals are not a vetting input; a few replicates keep the run short.
     settings = replace(config.analysis_settings, bootstrap_replicates=10, **overrides)
     key = f"{arm}:{trial['trial_id'] if trial else host.host_id}"
+    curve_path = Path(curves) / f"{key.replace(':', '_')}.npz" if curves else None
     row: dict[str, Any] = {"key": key, "arm": arm, "host_id": host.host_id, "failure": None,
                            "host_has_own_signal": bool(host.own_candidates)}
     try:
@@ -116,13 +142,13 @@ def _run_item(payload: tuple[str, dict[str, Any], dict[str, Any] | None, dict[st
         if trial is None:
             row["candidates"] = _analyse(
                 inverted_light_curve(light_curve, settings),
-                replace(settings, reject_positive_outliers_sigma=None))
+                replace(settings, reject_positive_outliers_sigma=None), curve_path)
             return row
         planet = PlanetInjection(trial["period_days"], trial["epoch_days"],
                                  trial["radius_rearth"], trial["impact_parameter"])
         star = Host(host.radius_rsun, host.density_gcc, config.limb_darkening)
         injected, _, geometry = inject_planet(light_curve, planet, star, host.exposure_days)
-        candidates = _analyse(injected, settings)
+        candidates = _analyse(injected, settings, curve_path)
         rank, ratio = match_candidate(candidates, planet.period_days, planet.epoch_days,
                                       geometry.duration_hours, tolerance=config.period_tolerance,
                                       aliases=config.aliases)
@@ -204,7 +230,8 @@ def sample_recovered(trials: Sequence[Mapping[str, Any]], count: int, seed: int
 def run_vetting_reliability(config_path: Path, run_dir: Path, output_dir: Path, *,
                             injections: int = 300, workers: int = 1, limit: int | None = None,
                             archive_root: Path | None = None,
-                            overrides: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                            overrides: Mapping[str, Any] | None = None,
+                            save_curves: bool = False) -> dict[str, Any]:
     """Vet both arms on the hosts and trials of a finished completeness run (resumable).
 
     ``overrides`` replaces vetting settings of the analysis; the search settings stay those of
@@ -221,8 +248,10 @@ def run_vetting_reliability(config_path: Path, run_dir: Path, output_dir: Path, 
     trials = sample_recovered(_read_jsonl(sorted((run_dir / "trials").glob("*.jsonl"))),
                               injections, config.seed)
     config_dict = _config_dict(config)
-    items = [("null", host, None, config_dict, changed) for host in substrate["hosts"]]
-    items += [("signal", hosts[t["host_id"]], dict(t), config_dict, changed) for t in trials]
+    curves = str(output_dir / "curves") if save_curves else None
+    items = [("null", host, None, config_dict, changed, curves) for host in substrate["hosts"]]
+    items += [("signal", hosts[t["host_id"]], dict(t), config_dict, changed, curves)
+              for t in trials]
     if limit is not None:
         items = items[:limit] + items[len(hosts):][:limit]
     output_dir.mkdir(parents=True, exist_ok=True)

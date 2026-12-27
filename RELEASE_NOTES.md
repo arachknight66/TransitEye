@@ -7,6 +7,10 @@
   inflated SNRs in later searches of the same light curve.
 - Vetting: stellar density, companion radius, odd/even depth with a local baseline, secondary eclipse
   at any phase, centroid offset, half-period correction, and a minimum SNR against correlated noise.
+- Vetting is stricter with variable stars and with stars of unknown size (2026-12-27), and was measured on
+  real impostors for the first time. In one confirming test, strong false alarms fell from 13 to 6 of 500
+  stars at a cost of 8 of 210 planets. Some signals called "candidate" before are now "not fully vetted".
+- `transiteye measure-impostors`: vetting on catalogued binaries, rejected candidates and known planets.
 - Fits: product exposure instead of a fixed two minutes, and `emcee` posteriors with a
   Gaussian-process noise model.
 - Checked: fitted 68% ranges passed all 20 coverage checks, and fits of 41 known planets agree with
