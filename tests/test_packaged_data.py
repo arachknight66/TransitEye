@@ -1,5 +1,6 @@
 """The packaged map and sample star are the frozen ones, and are used only where they apply."""
 
+import gzip
 import hashlib
 import json
 from dataclasses import replace
@@ -31,6 +32,7 @@ from transiteye.execution.detect import (
     star_sensitivity,
 )
 from transiteye.io.fits import read_tess_light_curve
+from transiteye.io.lookup import ArchiveProduct, select_search_products
 from transiteye.preprocessing.detrend import two_pass_detrend
 from transiteye.preprocessing.representation import prepare_light_curve
 
@@ -113,3 +115,46 @@ def test_packaged_recovery_curve_belongs_to_the_map():
     assert SENSITIVITY_NOTE in page.replace("&#x27;", "'") and "<img" in page
     assert "No recovery curve" in _sensitivity_html(
         {"sensitivity": star_sensitivity(*measure_star(None, DETECT_DEFAULTS, None), None)})
+
+
+def test_detect_downloads_only_the_light_curves_it_searches(tmp_path, capsys, monkeypatch):
+    fast, two_minute, hlsp, later = (
+        ArchiveProduct(f"mast:{name}", name, "TESS", "857186", sector, provider)
+        for name, sector, provider in (
+            ("tess1-s0092-0000000000857186-0001-a_fast-lc.fits", 92, "SPOC"),
+            ("tess1-s0092-0000000000857186-0001-s_lc.fits", 92, "SPOC"),
+            ("hlsp_tess-spoc_tess_phot_0000000000857186-s0092_tess_v1_lc.fits", 92, "TESS-SPOC"),
+            ("hlsp_tess-spoc_tess_phot_0000000000857186-s0093_tess_v1_lc.fits", 93, "TESS-SPOC"),
+        ))
+    assert select_search_products((hlsp, fast, two_minute, later)) == (two_minute, later)
+    assert select_search_products((later, hlsp, fast)) == (hlsp, later)
+
+    downloaded, searched = [], []
+
+    class Client:
+        def download(self, uri, destination):
+            downloaded.append(uri)
+            destination.write_bytes(gzip.decompress(sample_light_curve_path().read_bytes()))
+
+    def search(light_curves, **_):
+        searched.extend(light_curves)
+        return {"sectors": []}
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("transiteye.__main__.discover_target",
+                        lambda target: (hlsp, fast, two_minute, later))
+    monkeypatch.setattr("transiteye.__main__.AstroqueryMastClient", Client)
+    monkeypatch.setattr("transiteye.execution.detect.detect_target", search)
+    monkeypatch.setattr("transiteye.io.mast.time.sleep", lambda _: None)
+    out = ["--out", str(tmp_path / "out")]
+    assert main(["detect", "TIC 857186", "--max-sectors", "1", *out]) == 0
+    assert downloaded == [two_minute.data_uri]
+    assert [curve.provenance.sector for curve in searched] == [92]
+    capsys.readouterr()
+
+    # The archive answers with the file of another sector.
+    assert main(["detect", "TIC 857186", *out]) == 1
+    assert "observation mismatch" in capsys.readouterr().err
+    assert main(["detect", "KIC 42", *out]) == 2
+    assert "TIC" in capsys.readouterr().err
+    assert main(["detect", "TIC 857186", "--max-sectors", "0", *out]) == 2

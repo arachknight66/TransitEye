@@ -31,6 +31,7 @@ from transiteye.io.lookup import (
     acquire_frozen_target_manifest,
     acquire_target_products,
     discover_target,
+    select_search_products,
 )
 from transiteye.io.manifest import read_manifest, write_manifest
 from transiteye.io.mast import (
@@ -161,6 +162,9 @@ def _detect(args: argparse.Namespace) -> int:
     if not paths and bool(args.target) == args.sample:
         print("Name one star, such as \"TIC 307210830\", or use --sample.", file=sys.stderr)
         return 2
+    if args.max_sectors is not None and args.max_sectors < 1:
+        print("--max-sectors must be at least 1.", file=sys.stderr)
+        return 2
     if args.sample and paths:
         print("--sample cannot be combined with --fits.", file=sys.stderr)
         return 2
@@ -172,8 +176,12 @@ def _detect(args: argparse.Namespace) -> int:
         except ValueError as error:
             print(error, file=sys.stderr)
             return 2
+        if target.catalog != "TIC":
+            print("`detect` searches TESS light curves only. Name the star by its TIC number.",
+                  file=sys.stderr)
+            return 2
         try:
-            products = discover_target(target)
+            products = select_search_products(discover_target(target), args.max_sectors)
             if not products:
                 print(json.dumps({"target_id": target.canonical_id, "status": "no_products"}))
                 return 1
@@ -186,6 +194,10 @@ def _detect(args: argparse.Namespace) -> int:
             print(f"Could not get light curves from the MAST archive: {error}\nCheck the "
                   "connection and try again, or run `transiteye detect --sample`, which needs "
                   "no download.", file=sys.stderr)
+            return 1
+        except ValueError as error:
+            print(f"The MAST archive sent a light curve that TransitEye cannot use: {error}",
+                  file=sys.stderr)
             return 1
         paths = sorted(Path(p) for p in completed.values() if str(p).endswith("lc.fits"))
     if args.max_sectors is not None:

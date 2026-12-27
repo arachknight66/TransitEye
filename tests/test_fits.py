@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
+from transiteye.data import sample_light_curve_path
 from transiteye.io.fits import (
     FitsValidationError,
     read_tess_light_curve,
@@ -84,10 +85,18 @@ def test_bjd_column_unit_must_match_reference(tmp_path: Path) -> None:
     with fits.open(path, mode="update") as hdul:
         hdul[1].header["TUNIT1"] = "BJD - 2457000"
     validate_day_time_axis(read_tess_light_curve(path))
-    with fits.open(path, mode="update") as hdul:
-        hdul[1].header["TUNIT1"] = "BJD - 2454833"
-    with pytest.raises(FitsValidationError, match="conflicting TIME unit"):
-        validate_day_time_axis(read_tess_light_curve(path))
+    for unit in ("BJD - 2454833", "BJD - 2454833, days", "BJD - 2457000, seconds"):
+        with fits.open(path, mode="update") as hdul:
+            hdul[1].header["TUNIT1"] = unit
+        with pytest.raises(FitsValidationError, match="conflicting TIME unit"):
+            validate_day_time_axis(read_tess_light_curve(path))
+
+
+def test_delivered_file_has_a_valid_time_axis() -> None:
+    # Files from the archive write the unit as "BJD - 2457000, days".
+    curve = read_tess_light_curve(sample_light_curve_path())
+    assert curve.metadata["time_column_unit"] == "BJD - 2457000, days"
+    validate_day_time_axis(curve)
 
 
 def test_tess_reader_rejects_conflicting_telescope(tmp_path: Path) -> None:

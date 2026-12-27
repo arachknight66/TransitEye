@@ -27,6 +27,17 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
 
 ## Completed
 
+- [x] Searching a star by its TIC number works again (2026-12-27, found by the owner with the README's own
+  example, TIC 307210830). Until then `detect "TIC …"` and `fetch-target` refused every TESS download.
+  - **Cause.** The unit check on downloads accepted `BJD - 2457000` but not `BJD - 2457000, days`, which is
+    what the archive writes. All 1,500 files sampled at random from the 21,817 on the owner's laptop have
+    the longer form. The tests had only made-up headers, and `--sample` and `--fits` skip the check.
+  - `--max-sectors` was applied after the download, so 68 files would have been fetched for one search,
+    and each sector would have been searched up to three times (2-minute, 20-second and full-frame files). `detect` now
+    picks one light curve per sector before it downloads: SPOC 2-minute first, TESS-SPOC full-frame next.
+  - A refused file, a KIC number and `--max-sectors 0` now give a short message instead of a traceback.
+  - The packaged real light curve now goes through the download check in the tests. No search, fit or
+    vetting code changed, and no recorded result used this download path.
 - [x] Read a silence (PLAN, Phase 2 of "A real working project", 2026-12-27). `transiteye detect` now
   calculates completeness for the star at hand and charts it by period and radius.
   - **Confirming test passed**, one run under the rule frozen at 4581ae7. The predictions were written and
