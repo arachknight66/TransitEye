@@ -183,8 +183,7 @@ class JointStage(SearchStage):
                 depth_ppm=1e6 * s.depth, observed_event_count=s.events, detection_snr=s.snr,
                 search_significance=None,
                 aliases_days=tuple(p for p in s.allowed_periods if p != s.period_days),
-                flags=((("period_ambiguous",) if len(s.allowed_periods) > 1 else ())
-                       + (("weak_two_event",) if s.events == 2 else ())),
+                flags=("period_ambiguous",) if len(s.allowed_periods) > 1 else (),
             ) for i, s in enumerate(self.result.signals, start=1))
         first = self.result.signals[0] if self.result.signals else None
         periodogram = BlsPeriodogram(

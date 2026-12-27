@@ -1216,7 +1216,14 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
   `detect --joint`, off by default. First real star, L 98-59: planets b, c and d found at their known periods
   with sector 2 alone (`detect` misses d there) and with 15 sectors over three years (SNR 45, 104 and 51).
   With sectors 2, 5 and 8 all three pass vetting together, while the sectors one by one never give d a
-  passing candidate. One star with known answers; no measurement of recovery or false alarms yet.
+  passing candidate. One star with known answers.
+- Design trial of the joint search (2026-12-27, spent stars, before vetting). First version, two events
+  enough: an alarm on 7 of 8 inverted stars at SNR 7, so it was changed (PLAN). Second version, 24 of 48 stars
+  done: an alarm on 3 of 13 inverted stars; the search of single sectors gives one on 10 of 13.
+  On 11 planet stars both searches found the same 3 listed planets, and the joint one also found HD 15337 c
+  (17.18 d), which is not in the list. The other 8 have an expected SNR near 3 in one sector: the joint search
+  found none, and the single one gave Kepler-1008 b at SNR 8.4 with a period 0.6% off, on a star that varies,
+  so perhaps by chance. Too few planets to show a gain; the larger design run comes next.
 - The centroid test across sectors averages inside each sector only. In simulations with six sectors, a
   plain mean found 15% of real offsets and this one 93%, with 0.7% false alarms (150 trials each).
 - To check: in the test of one sector the centroid z can be below -3 when the shift is unusually small, and

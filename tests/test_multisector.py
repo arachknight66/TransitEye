@@ -41,11 +41,12 @@ def test_grid_keeps_outer_events_inside_a_transit():
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_events_in_different_sectors_add_up(seed):
-    # Expected SNR 5.9 from the two events of one sector, and 10.2 from the six of all three.
+    # Expected SNR 5.9 from the two events of one sector, too few for a signal, and about 10
+    # from all three sectors.
     truth = {"period": 11.37, "epoch": 4.0, "depth": 4.5e-4, "seed": seed}
     single = joint_search(_star([0], **truth), SETTINGS)
     joint = joint_search(_star([0, 27, 200], **truth), SETTINGS)
-    assert joint.snr.max() > 1.2 * single.snr.max()
+    assert single.signals == ()
     (signal,) = joint.signals
     assert signal.period_days == pytest.approx(11.37, rel=1e-3)
     assert signal.sectors == (1, 2, 3)
@@ -53,20 +54,33 @@ def test_events_in_different_sectors_add_up(seed):
     assert any(p == pytest.approx(11.37, rel=1e-3) for p in signal.allowed_periods)
 
 
-def test_two_events_across_a_gap_list_every_allowed_period():
-    # Events at days 10 and 110; sectors cover days 0-26 and 100-126.
-    data = _star([0, 100], dips=((10.0, 4e-3), (110.0, 4e-3)))
+def test_events_across_gaps_list_every_allowed_period():
+    # Events at days 10, 110 and 210; sectors of 26 days start at days 0, 100 and 200.
+    data = _star([0, 100, 200], dips=((10.0, 4e-3), (110.0, 4e-3), (210.0, 4e-3)))
     (signal,) = joint_search(data, SETTINGS).signals
     expected = [100 / k for k in (6, 5, 4, 3, 2, 1)]
     assert signal.allowed_periods == pytest.approx(expected, rel=5e-3)
-    assert signal.events == 2
+    assert signal.events == 3
 
 
-def test_lone_dip_is_set_aside_and_does_not_hide_a_planet():
+def test_two_unrelated_dips_are_not_a_signal():
+    data = _star([0, 100], dips=((10.0, 4e-3), (110.0, 4e-3)))
+    assert joint_search(data, SETTINGS).signals == ()
+
+
+def test_one_deep_dip_does_not_hide_a_planet():
     data = _star([0, 27, 200], period=11.37, epoch=4.0, depth=1.2e-3, dips=((208.0, 2e-2),))
     result = joint_search(data, SETTINGS)
-    assert result.lone_events[0].epoch_days == pytest.approx(208.0, abs=0.05)
     assert result.signals[0].period_days == pytest.approx(11.37, rel=1e-3)
+    assert result.signals[0].depth == pytest.approx(1.2e-3, rel=0.2)
+
+
+def test_deep_dip_on_top_of_a_transit_is_set_aside():
+    # The transit at day 208.64 also carries a glitch 15 times deeper.
+    data = _star([0, 27, 200], period=11.37, epoch=4.0, depth=1.2e-3, dips=((208.66, 2e-2),))
+    result = joint_search(data, SETTINGS)
+    assert [e.epoch_days for e in result.lone_events] == pytest.approx([208.66], abs=0.06)
+    assert result.signals[0].depth == pytest.approx(1.2e-3, rel=0.2)
 
 
 def test_white_noise_gives_no_signal():

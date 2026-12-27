@@ -358,8 +358,10 @@ sector come into reach.
 
 1. **Search** (`transiteye.detection.multisector`). Each sector is detrended alone, binned to ten minutes and
    weighted by its own scatter. The period grid is even in f^(1/3) (Ofir 2014), because a drift of T/3
-   over the baseline is as fine as needed at every period. Periods 0.5 to 100 d. A box counts only with two
-   observed events, and a dip that stands alone is set aside and listed.
+   over the baseline is as fine as needed at every period. Periods 0.5 to 100 d. The
+   statistic is the SNR left when the strongest event is dropped, with at least three observed events that
+   agree in depth. Two events are not enough: a first trial paired unrelated dips on most stars. Each
+   sector's noise includes the star's correlated noise over three hours.
 2. **Allowed periods.** Gaps leave several periods possible. The result lists all of them: every other
    peak of the periodogram built on the same dips, and the multiples beyond the searched range. The
    reported period is a convention, and vetting that depends on the period must say so.

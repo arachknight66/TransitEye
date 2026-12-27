@@ -10,8 +10,10 @@ not exist inside one sector and shape this module.
 * Gaps. Most of the baseline is unobserved, so several periods can explain the same events. The
   search therefore returns the whole set of allowed periods; the reported one is a convention.
 
-The statistic is the box depth over its white-noise error with one error per sector, measured on
-ten-minute bins. It is not a significance: correlated noise raises it.
+The statistic is the SNR of the box that remains when the strongest event is dropped. Over years any
+two unrelated dips can be folded on top of each other, so three observed events are the least that
+says "repeats". Each sector has one error, the scatter of ten-minute bins raised by the star's
+correlated noise over three hours.
 """
 
 from __future__ import annotations
@@ -44,9 +46,9 @@ class JointSearchSettings:
     oversample: float = 3.0
     bin_minutes: float = 10.0
     snr_threshold: float = 7.0
-    # The events must still give this SNR once the strongest is dropped; otherwise the strongest is
-    # a lone dip, which is set aside so that it cannot hide a repeating signal.
-    minimum_snr_without_strongest: float = 4.0
+    # An event this many times deeper than the others together, and by five errors, is a lone dip
+    # that fell on a repeating signal by chance. It is set aside so that it cannot distort it.
+    lone_depth_ratio: float = 2.5
     max_lone_events: int = 5
     max_signals: int = 3
     alias_delta_snr_squared: float = 16.0
@@ -114,6 +116,23 @@ class JointSearch:
     snr: Array  # periodogram of the first search
 
 
+def red_noise_factor(length: int, position: NDArray[np.int64], dip: Array, block: int = 18
+                     ) -> float:
+    """Scatter of means over ``block`` bins (3 h) over the white-noise expectation, at least 1.
+
+    Without it a sector of a variable star counts as if its noise averaged down like white noise.
+    """
+    group = position // block
+    count = np.bincount(group, minlength=length // block + 1)
+    full = count >= 0.8 * block
+    if np.count_nonzero(full) < 10:
+        return 1.0
+    means = np.bincount(group, dip, count.size)[full] / count[full]
+    white = 1.4826 * float(np.median(np.abs(np.diff(dip) - np.median(np.diff(dip))))) / math.sqrt(2)
+    spread = 1.4826 * float(np.median(np.abs(means - np.median(means))))
+    return max(1.0, spread * math.sqrt(block) / white) if white > 0 else 1.0
+
+
 def bin_sectors(curves: Sequence[tuple[Array, Array]], sectors: Sequence[int],
                 bin_minutes: float = 10.0) -> BinnedSectors:
     """Bin each sector's (time, detrended flux) and weight it by its own robust bin scatter."""
@@ -130,12 +149,13 @@ def bin_sectors(curves: Sequence[tuple[Array, Array]], sectors: Sequence[int],
         dip = 1.0 - np.bincount(index, flux)[used] / count[used]
         filled = count[used] / np.median(count[used])
         full = dip[filled >= 0.8]
-        sigma = 1.4826 * float(np.median(np.abs(full - np.median(full))))
+        sigma = 1.4826 * float(np.median(np.abs(np.diff(full) - np.median(np.diff(full))))) / 2**0.5
         if not sigma > 0:
             continue
         times.append(np.bincount(index, time)[used] / count[used])
         dips.append(dip - np.median(full))
-        weights.append(np.minimum(filled, 1.0) / sigma**2)
+        weights.append(np.minimum(filled, 1.0) / (sigma * red_noise_factor(index[-1] + 1, np.flatnonzero(
+            used), dip)) ** 2)
         labels.append(np.full(dip.size, sector, dtype=np.int64))
     if not times:
         raise ValueError("No sector holds enough valid cadences for a joint search.")
@@ -159,55 +179,75 @@ def period_grid(baseline_days: float, min_period: float, max_period: float,
 
 @njit(cache=True, nogil=True)
 def _fold(time: Array, dip: Array, weight: Array, periods: Array,  # pragma: no cover - numba
-          longest: Array, shortest: float, bin_days: float,
+          longest: Array, shortest: Array,
           ) -> tuple[Array, Array, Array]:
-    """Best box SNR, epoch and duration at every period, counting only boxes with two events."""
+    """At every period the box with the highest SNR once its strongest event is left out.
+
+    Dropping the strongest event is what tells a repeating dip from one deep glitch folded onto
+    empty phases, and it needs three observed events. The plain SNR of a box is almost never below
+    that value, so only boxes whose plain SNR beats the best so far are taken apart into events.
+    """
     total = weight.sum()
     dip = dip - (weight * dip).sum() / total
     snrs, epochs, widths = np.zeros(periods.size), np.zeros(periods.size), np.zeros(periods.size)
-    most = int(periods.max() / bin_days) + 2
+    most = int((periods / shortest).max() * 3.0) + 2
     s, w = np.zeros(2 * most + 1), np.zeros(2 * most + 1)
-    first, last = np.zeros(most, np.int64), np.zeros(most, np.int64)
+    head, following = np.zeros(most, np.int64), np.zeros(time.size, np.int64)
     origin = time[0]
+    cycles_most = int((time[-1] - origin) / periods.min()) + 3
+    event_s, event_w = np.zeros(cycles_most), np.zeros(cycles_most)
+    cycle_of, touched = np.zeros(time.size, np.int64), np.zeros(cycles_most, np.int64)
     for k in range(periods.size):
         period = periods[k]
-        n = max(int(period / bin_days), 4)
+        n = max(int(3.0 * period / shortest[k]), 4)
         size = period / n
         s[: 2 * n + 1] = 0.0
         w[: 2 * n + 1] = 0.0
-        first[:n] = 1 << 60
-        last[:n] = -1
+        head[:n] = -1
         for i in range(time.size):
             cycles = (time[i] - origin) / period
-            cycle = int(cycles)
-            b = min(int((cycles - cycle) * n), n - 1)
+            cycle_of[i] = int(cycles)
+            b = min(int((cycles - cycle_of[i]) * n), n - 1)
             s[b + 1] += weight[i] * dip[i]
             w[b + 1] += weight[i]
-            first[b] = min(first[b], cycle)
-            last[b] = max(last[b], cycle)
+            following[i] = head[b]
+            head[b] = i
         for b in range(n):
             s[n + b + 1], w[n + b + 1] = s[b + 1], w[b + 1]
         for b in range(2 * n):
             s[b + 1] += s[b]
             w[b + 1] += w[b]
-        best, width = 0.0, max(int(round(shortest / size)), 1)
+        best, width = 0.0, max(int(round(shortest[k] / size)), 1)
         limit = min(max(int(longest[k] / size + 0.5), width), n // 4)
         while width <= limit:
             for b in range(n):
                 inside = w[b + width] - w[b]
                 if inside <= 0.0 or inside >= total:
                     continue
-                value = (s[b + width] - s[b]) / math.sqrt(inside * (1.0 - inside / total))
-                if value <= best:
+                signal = s[b + width] - s[b]
+                if signal <= best * math.sqrt(inside):
                     continue
-                low, high = 1 << 60, -1
+                events = 0
                 for j in range(b, b + width):
                     # Past the end of the phase axis the same event has the next cycle number.
                     wrap = 1 if j >= n else 0
-                    if last[j - wrap * n] >= 0:
-                        low = min(low, first[j - wrap * n] - wrap)
-                        high = max(high, last[j - wrap * n] - wrap)
-                if high > low:
+                    i = head[j - wrap * n]
+                    while i >= 0:
+                        c = cycle_of[i] + 1 - wrap
+                        if event_w[c] == 0.0:
+                            touched[events] = c
+                            events += 1
+                        event_s[c] += weight[i] * dip[i]
+                        event_w[c] += weight[i]
+                        i = following[i]
+                value = np.inf
+                for e in range(events):
+                    c = touched[e]
+                    rest = inside - event_w[c]
+                    if rest > 1e-9 * inside:
+                        value = min(value, (signal - event_s[c]) / math.sqrt(rest))
+                    event_s[c], event_w[c] = 0.0, 0.0
+                if events >= 3 and value > best:
                     best = value
                     epochs[k] = origin + (b + 0.5 * width) * size
                     widths[k] = width * size
@@ -250,10 +290,21 @@ def longest_duration_days(periods: Array, settings: JointSearchSettings) -> Arra
                      for p in periods])
 
 
+def shortest_duration_days(periods: Array, settings: JointSearchSettings) -> Array:
+    """A quarter of the central transit of a dense dwarf: grazing transits are not much shorter.
+
+    Phase bins are a third of it, so long periods need far fewer bins than half an hour would.
+    """
+    central = np.array([circular_transit_duration_days(p, settings.grid_density_gcc)
+                        for p in periods])
+    return np.asarray(np.maximum(settings.min_duration_hours / 24.0, 0.25 * central))
+
+
 def joint_periodogram(bands: Bands, periods: Array, settings: JointSearchSettings,
                       workers: int | None = None) -> tuple[Array, Array, Array]:
-    """SNR, epoch and duration of the best box with at least two observed events, per period."""
+    """SNR without the strongest event, epoch and duration of the best box at every period."""
     longest = longest_duration_days(periods, settings)
+    shortest = shortest_duration_days(periods, settings)
     # Threads share the arrays, and the compiled loop does not hold the interpreter lock.
     chosen = bands.index(longest)
     parts = [(bands.data[b], np.flatnonzero(chosen == b)[i:i + 4096])
@@ -261,7 +312,7 @@ def joint_periodogram(bands: Bands, periods: Array, settings: JointSearchSetting
     with ThreadPoolExecutor(max_workers=workers or os.cpu_count() or 1) as pool:
         done = list(pool.map(lambda part: _fold(
             part[0].time_days, part[0].dip, part[0].weight, periods[part[1]], longest[part[1]],
-            settings.min_duration_hours / 24.0, settings.bin_minutes / 1440.0), parts))
+            shortest[part[1]]), parts))
     snrs, epochs, durations = (np.concatenate(values) for values in zip(*done, strict=True))
     return snrs, epochs, durations
 
@@ -328,13 +379,14 @@ def allowed_periods(bands: Bands, best: tuple[float, float, float, float],
     found = [period]
     peak = np.r_[True, snrs[1:] >= snrs[:-1]] & np.r_[snrs[:-1] >= snrs[1:], True]
     # A grid point can miss the top of its peak, so start lower and judge the refined value.
-    for k in sorted(np.flatnonzero(peak & (snrs >= 0.85 * floor)), key=lambda i: -snrs[i]):
+    for k in sorted(np.flatnonzero(peak & (snrs >= 0.6 * floor)), key=lambda i: -snrs[i]):
         if any(_same_ephemeris(periods[k], p, duration, baseline) for p in found):
             continue
         data = bands.at(periods[k], settings)
         value, other, start, length = refine_signal(data, periods[k], epochs[k], durations[k], settings)
-        cycles, dips, weights = _event_sums(data, other, start, length)
-        if value < floor or cycles.size < 2 or not _same_events(data, best, other, start, length):
+        events = _Events(*_event_sums(data, other, start, length))
+        if value < floor or events.cycles.size < 3 or events.one_is_absent(
+                settings.lone_depth_ratio) or not _same_events(data, best, other, start, length):
             continue
         if not any(_same_ephemeris(other, p, duration, baseline) for p in found):
             found.append(other)
@@ -358,6 +410,74 @@ def _same_events(data: BinnedSectors, best: tuple[float, float, float, float],
     return float(signal[own & other].sum()) >= 0.5 * float(signal[other].sum())
 
 
+@dataclass(frozen=True, slots=True)
+class _Events:
+    cycles: NDArray[np.int64]
+    dips: Array
+    weights: Array
+
+    @property
+    def depth(self) -> float:
+        return float(self.dips.sum() / self.weights.sum())
+
+    @property
+    def rest(self) -> tuple[Array, Array]:
+        """Depth of all other events together, and its weight, for every event."""
+        weight = self.weights.sum() - self.weights
+        return (self.dips.sum() - self.dips) / weight, weight
+
+    @property
+    def remaining(self) -> float:
+        """SNR without the event whose loss hurts most."""
+        if self.cycles.size < 2:
+            return 0.0
+        depth, weight = self.rest
+        return float(np.min(depth * np.sqrt(weight)))
+
+    def odd_one(self, ratio: float) -> int | None:
+        """An event far deeper than the others together, or None."""
+        depth, weight = self.rest
+        own = self.dips / self.weights
+        excess = (own - depth) / np.sqrt(1.0 / self.weights + 1.0 / weight)
+        i = int(np.argmax(excess))
+        return i if excess[i] > 5.0 and own[i] > ratio * depth[i] else None
+
+    def one_is_absent(self, ratio: float) -> bool:
+        """Whether some event shows clearly less than the others: then the period is wrong."""
+        depth, weight = self.rest
+        own = self.dips / self.weights
+        lack = (depth - own) / np.sqrt(1.0 / self.weights + 1.0 / weight)
+        return bool(np.any((lack > 5.0) & (own * ratio < depth)))
+
+
+def _best_peak(bands: Bands, periods: Array, grid: tuple[Array, Array, Array],
+               settings: JointSearchSettings, attempts: int = 30,
+               ) -> tuple[tuple[float, float, float, float], _Events, int | None] | None:
+    """The strongest peak whose events agree; or one with a lone dip on it, and which event."""
+    snrs, epochs, durations = grid
+    baseline = float(np.ptp(bands.data[0].time_days))
+    tried: list[float] = []
+    peak = np.r_[True, snrs[1:] >= snrs[:-1]] & np.r_[snrs[:-1] >= snrs[1:], True]
+    strong = np.flatnonzero(peak & (snrs >= 0.85 * settings.snr_threshold))
+    for k in strong[np.argsort(-snrs[strong], kind="stable")]:
+        if any(_same_ephemeris(periods[k], p, durations[k], baseline) for p in tried):
+            continue
+        if len(tried) == attempts:
+            break
+        tried.append(float(periods[k]))
+        data = bands.at(periods[k], settings)
+        best = refine_signal(data, periods[k], epochs[k], durations[k], settings)
+        events = _Events(*_event_sums(data, *best[1:]))
+        if events.cycles.size < 3 or events.remaining < settings.snr_threshold:
+            continue
+        odd = events.odd_one(settings.lone_depth_ratio)
+        if odd is not None:
+            return best, events, odd
+        if not events.one_is_absent(settings.lone_depth_ratio):
+            return best, events, None
+    return None
+
+
 def joint_search(data: BinnedSectors | Bands, settings: JointSearchSettings | None = None,
                  workers: int | None = None) -> JointSearch:
     """Find repeating signals over all sectors, strongest first."""
@@ -373,34 +493,28 @@ def joint_search(data: BinnedSectors | Bands, settings: JointSearchSettings | No
     lone: list[LoneEvent] = []
     kept: Array | None = None
     while len(signals) < settings.max_signals:
-        snrs, epochs, durations = joint_periodogram(bands, periods, settings, workers)
-        kept = snrs if kept is None else kept
-        k = int(np.argmax(snrs))
-        if snrs[k] < 0.85 * settings.snr_threshold:
+        grid = joint_periodogram(bands, periods, settings, workers)
+        kept = grid[0] if kept is None else kept
+        chosen = _best_peak(bands, periods, grid, settings)
+        if chosen is None:
             break
-        data = bands.at(periods[k], settings)
-        best = refine_signal(data, periods[k], epochs[k], durations[k], settings)
+        best, events, extra = chosen
         snr, period, epoch, duration = best
-        if snr < settings.snr_threshold:
-            break
-        cycles, dips, weights = _event_sums(data, period, epoch, duration)
-        single = dips / np.sqrt(weights)
-        strongest = int(np.argmax(single))
-        rest = np.arange(cycles.size) != strongest
-        remaining = float(dips[rest].sum() / math.sqrt(weights[rest].sum())) if rest.any() else 0.0
-        if remaining < settings.minimum_snr_without_strongest:
+        times = bands.data[0].time_days
+        if extra is not None:
             if len(lone) == settings.max_lone_events:
                 break
-            centre = epoch + cycles[strongest] * period
-            lone.append(LoneEvent(float(centre), duration, float(single[strongest])))
-            bands = bands.without(np.abs(data.time_days - centre) <= 0.75 * duration)
+            centre = float(epoch + events.cycles[extra] * period)
+            lone.append(LoneEvent(centre, duration, float(
+                events.dips[extra] / math.sqrt(events.weights[extra]))))
+            bands = bands.without(np.abs(times - centre) <= 0.75 * duration)
             continue
-        offset = (data.time_days - epoch) / period
-        hit = np.abs(offset - np.round(offset)) * period <= 0.5 * duration
+        offset = (times - epoch) / period
+        distance = np.abs(offset - np.round(offset)) * period
         signals.append(JointSignal(
-            float(period), float(epoch), float(duration), float(dips.sum() / weights.sum()),
-            float(snr), remaining, int(cycles.size),
-            tuple(int(s) for s in np.unique(data.sector[hit])),
-            allowed_periods(bands, best, periods, snrs, epochs, durations, settings)))
-        bands = bands.without(np.abs(offset - np.round(offset)) * period <= 0.75 * duration)
+            float(period), float(epoch), float(duration), events.depth, float(snr),
+            events.remaining, int(events.cycles.size),
+            tuple(int(s) for s in np.unique(bands.data[0].sector[distance <= 0.5 * duration])),
+            allowed_periods(bands, best, periods, *grid, settings)))
+        bands = bands.without(distance <= 0.75 * duration)
     return JointSearch(tuple(signals), tuple(lone), periods, kept if kept is not None else periods * 0)
