@@ -10,7 +10,7 @@
 ## Project snapshot
 
 **Last updated:** 2026-12-27
-**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together) is next; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
+**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together) in progress; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |
@@ -1212,6 +1212,10 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
 
 - Predicting recoveries on faint known-planet hosts from period and radius: 554 audited planets have too
   few comparable stars in the map.
+- Phase 4, joint search (`detection/multisector.py`, 2026-12-27): written and tested on simulated curves,
+  not yet used by `detect`. First real star, L 98-59: planets b, c and d found at their known periods with
+  sector 2 alone (d had been missed by `detect` there) and with 15 sectors over three years (SNR 45, 104 and
+  51, in 45 s on four cores). One star with known answers; no measurement of recovery or false alarms yet.
 - Rejected objects of interest that still look like planets: 69 of 392 pass vetting.
 - Sector 80: 4 of the 6 strong false alarms left in the confirming run of Phase 3 are from it, 100 of the 500
   stars, with epochs near days 3480 to 3485. A shared disturbance is possible and not checked.
