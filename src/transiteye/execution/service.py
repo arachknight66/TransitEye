@@ -39,6 +39,7 @@ from transiteye.diagnostics.eclipse import (
 )
 from transiteye.diagnostics.stellar_density import (
     a_over_rstar,
+    align_sectors,
     catalogue_density_gcc,
     catalogue_ln_density_sigma,
     density_consistency,
@@ -128,10 +129,19 @@ def _with_density_diagnostic(
     if logg is None or radius is None or radius <= 0:
         missing_reasons[f"{key}.stellar_density"] = MissingReason.SOURCE_DATA_MISSING
         return cand
+    time, flux = dual_final.prepared.time_days, dual_final.detrended_flux
+    error = dual_final.prepared.flux_error_normalized
+    starts = light_curve.metadata.get("sector_start_days", ())
     try:
+        if len(starts) > 1:
+            aligned = align_sectors(
+                time, flux, starts, period_days=refined.period_days,
+                epoch_days=refined.epoch_days, duration_days=refined.duration_hours / 24.0,
+                exposure_days=exposure_days)
+            time, flux, error = aligned.time_days, aligned.flux, aligned.flux_err
+            exposure_days = aligned.exposure_days
         profile = profile_density(
-            dual_final.prepared.time_days, dual_final.detrended_flux,
-            dual_final.prepared.flux_error_normalized,
+            time, flux, error,
             period_days=refined.period_days, epoch_days=refined.epoch_days,
             duration_days=refined.duration_hours / 24.0,
             depth=min(0.5, max(1e-6, refined.measured_depth_ppm / 1e6)),

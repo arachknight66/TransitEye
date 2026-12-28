@@ -443,11 +443,15 @@ class _Events:
         return i if excess[i] > 5.0 and own[i] > ratio * depth[i] else None
 
     def one_is_absent(self, ratio: float) -> bool:
-        """Whether some event shows clearly less than the others: then the period is wrong."""
+        """Whether events are missing: then the period is wrong.
+
+        A wrong period leaves a third or more of its events empty. One among many that is spoilt
+        by a glitch or a flare says nothing, so up to a tenth of them may be.
+        """
         depth, weight = self.rest
         own = self.dips / self.weights
         lack = (depth - own) / np.sqrt(1.0 / self.weights + 1.0 / weight)
-        return bool(np.any((lack > 5.0) & (own * ratio < depth)))
+        return float(np.mean((lack > 5.0) & (own * ratio < depth))) > 0.1
 
 
 def _best_peak(bands: Bands, periods: Array, grid: tuple[Array, Array, Array],

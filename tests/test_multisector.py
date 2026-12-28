@@ -6,6 +6,7 @@ import pytest
 from transiteye.detection.bls import circular_transit_duration_days
 from transiteye.detection.multisector import (
     JointSearchSettings,
+    _Events,
     bin_sectors,
     joint_search,
     period_grid,
@@ -98,3 +99,12 @@ def test_noisy_sector_does_not_drown_a_quiet_one():
 def test_empty_input_is_refused():
     with pytest.raises(ValueError, match="No sector"):
         bin_sectors([], [])
+
+
+def test_one_spoilt_event_among_many_does_not_reject_a_period():
+    dips, weights = np.full(28, 300e-6), np.full(28, 1.0 / (50e-6) ** 2)
+    dips[21] = -260e-6
+    spoilt = _Events(np.arange(28), dips * weights, weights)
+    assert not spoilt.one_is_absent(2.5)
+    halved = _Events(np.arange(28), np.where(np.arange(28) % 2, 0.0, 600e-6) * weights, weights)
+    assert halved.one_is_absent(2.5)

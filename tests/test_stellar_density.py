@@ -8,6 +8,7 @@ import pytest
 
 from transiteye.diagnostics.stellar_density import (
     a_over_rstar,
+    align_sectors,
     catalogue_density_gcc,
     catalogue_ln_density_sigma,
     density_consistency,
@@ -120,3 +121,40 @@ def test_service_reports_density_diagnostic(tmp_path):
     assert abs(candidate.stellar_density_z) < 3.0
     assert "stellar_density_inconsistent" not in candidate.flags
     assert candidate.companion_radius_rearth == pytest.approx(10.9, rel=0.1)
+
+
+def _several_sectors(shift_hours, rng, duration_days=0.12):
+    """Six sectors over five years; the transits of each come early or late by its own shift."""
+    starts = np.array([0.0, 27.0, 400.0, 740.0, 1500.0, 1800.0])
+    time = np.concatenate([np.arange(s, s + 26.0, 2.0 / 1440.0) for s in starts])
+    sector = np.searchsorted(starts, time, side="right") - 1
+    params = batman.TransitParams()
+    params.t0, params.per, params.rp, params.inc = 902.0, 7.0, 0.03, 89.9
+    params.a = a_over_rstar(1.41, 7.0)
+    params.ecc, params.w, params.u, params.limb_dark = 0.0, 90.0, [0.35, 0.25], "quadratic"
+    moved = time - np.asarray(shift_hours)[sector] / 24.0
+    model = batman.TransitModel(params, moved, supersample_factor=5, exp_time=2.0 / 1440.0)
+    return time, model.light_curve(params) + rng.normal(0.0, 1e-3, time.size), starts
+
+
+def test_transits_that_come_early_or_late_keep_their_density():
+    shifts = [0.0, 1.2, -1.2, 1.0, -1.0, 0.0]
+    time, flux, starts = _several_sectors(shifts, np.random.default_rng(3))
+    ephemeris = {"period_days": 7.0, "epoch_days": 902.0, "duration_days": 0.17}
+    aligned = align_sectors(time, flux, starts, exposure_days=2.0 / 1440.0, **ephemeris)
+    assert 24.0 * np.array(aligned.shifts_days) == pytest.approx(shifts, abs=0.6)
+    profile = profile_density(aligned.time_days, aligned.flux, aligned.flux_err, depth=1e-3,
+                              limb_darkening=(0.35, 0.25), exposure_days=aligned.exposure_days,
+                              **ephemeris)
+    assert abs(density_consistency(profile, 1.41, 0.25).z_score) < 2.0
+
+
+def test_aligning_does_not_hide_a_dip_that_lasts_too_long():
+    # The same transits, in front of a star ten times denser than the one that made them.
+    time, flux, starts = _several_sectors([0.0] * 6, np.random.default_rng(4))
+    ephemeris = {"period_days": 7.0, "epoch_days": 902.0, "duration_days": 0.17}
+    aligned = align_sectors(time, flux, starts, exposure_days=2.0 / 1440.0, **ephemeris)
+    profile = profile_density(aligned.time_days, aligned.flux, aligned.flux_err, depth=1e-3,
+                              limb_darkening=(0.35, 0.25), exposure_days=aligned.exposure_days,
+                              **ephemeris)
+    assert density_consistency(profile, 14.1, 0.25).z_score < -2.0

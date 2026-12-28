@@ -24,6 +24,7 @@ inversion is kept for unblended, flat-bottomed shapes and for tests.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -150,6 +151,73 @@ def _beta(residuals: np.ndarray, bin_size: int) -> float:
 def a_over_rstar(density_gcc: float, period_days: float) -> float:
     """Kepler's third law for a companion of negligible mass: a/R* = (G rho P^2 / 3 pi)^(1/3)."""
     return (G_CGS * density_gcc * (period_days * SECONDS_PER_DAY) ** 2 / (3.0 * math.pi)) ** (1 / 3)
+
+
+# Timing left after ``align_sectors``, as a share of the duration. Moving a dip of squared SNR Q by x
+# durations costs it about 2 x Q, so at Q = 36 an error of 9 / 72 = 1/8 either way goes unnoticed.
+TIMING_BLUR = 0.25
+
+
+@dataclass(frozen=True, slots=True)
+class AlignedTransit:
+    """All transits of several sectors on top of one another, binned; one event at ``epoch``."""
+
+    time_days: np.ndarray
+    flux: np.ndarray
+    flux_err: np.ndarray
+    exposure_days: float  # exposure, bin width and timing left over, together
+    shifts_days: tuple[float, ...]  # per sector
+
+
+def align_sectors(time_days: np.ndarray, flux: np.ndarray, sector_starts: Sequence[float], *,
+                  period_days: float, epoch_days: float, duration_days: float,
+                  exposure_days: float, bins_per_transit: int = 30) -> AlignedTransit:
+    """Fold several sectors, with a timing offset per sector and per transit, and bin the result.
+
+    Planets pull on one another, and a period is known only so well, so over years they
+    can come an hour early or late. Folded on one period they blur into a longer dip, which reads
+    as a star of low density. First whole sectors are moved, then single transits, and only where
+    that raises the squared SNR of the dip by more than 9; elsewhere the offset is noise and stays
+    zero. What timing is left blurs the dip like a long exposure, and is modelled as one.
+    """
+    time, values = (np.asarray(a, dtype=np.float64) for a in (time_days, flux))
+    phase = (time - epoch_days + 0.5 * period_days) % period_days - 0.5 * period_days
+    reach = max(0.1, 1.5 * duration_days) + 0.5 * duration_days
+    near = np.isfinite(values) & (np.abs(phase) <= min(reach, 0.5 * period_days))
+    noise = _noise_sigma(values)
+    phase, values = phase[near], values[near]
+    offsets = np.linspace(-0.5, 0.5, 41) * duration_days
+
+    def settle(group: np.ndarray) -> float:
+        """Move one group of cadences to where its dip is strongest; returns the offset."""
+        x, y = phase[group], values[group]
+        gains = np.zeros(offsets.size)
+        for i, offset in enumerate(offsets):
+            distance = np.abs(x - offset)
+            inside = distance <= 0.5 * duration_days
+            outside = (distance > 0.75 * duration_days) & (distance <= 1.5 * duration_days)
+            if inside.sum() >= 10 and outside.sum() >= 10:
+                depth = float(y[outside].mean() - y[inside].mean())
+                variance = noise**2 * (1.0 / inside.sum() + 1.0 / outside.sum())
+                gains[i] = max(depth, 0.0) ** 2 / variance
+        best = int(np.argmax(gains))
+        if gains[best] - gains[offsets.size // 2] <= 9.0:
+            return 0.0
+        phase[group] -= offsets[best]
+        return float(offsets[best])
+
+    sector = np.searchsorted(np.asarray(sector_starts), time[near], side="right")
+    shifts = [settle(sector == number) for number in range(1, len(sector_starts) + 1)]
+    cycle = np.floor((time[near] - epoch_days) / period_days + 0.5)
+    for number in np.unique(cycle):
+        settle(cycle == number)
+    width = max(duration_days / bins_per_transit, exposure_days)
+    index = np.floor(phase / width).astype(np.int64)
+    bins, inverse, count = np.unique(index, return_inverse=True, return_counts=True)
+    return AlignedTransit(
+        epoch_days + np.bincount(inverse, phase) / count, np.bincount(inverse, values) / count,
+        noise / np.sqrt(count),
+        math.sqrt(exposure_days**2 + width**2 + (TIMING_BLUR * duration_days) ** 2), tuple(shifts))
 
 
 def profile_density(
