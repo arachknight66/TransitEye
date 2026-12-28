@@ -158,3 +158,19 @@ def test_aligning_does_not_hide_a_dip_that_lasts_too_long():
                               limb_darkening=(0.35, 0.25), exposure_days=aligned.exposure_days,
                               **ephemeris)
     assert density_consistency(profile, 14.1, 0.25).z_score < -2.0
+
+
+def test_a_long_v_shaped_dip_on_a_short_period_is_not_explained_by_timing():
+    # A variable star: dips of 7.2 h every 1.83 d, seen in four sectors.
+    starts = np.array([0.0, 730.0, 1080.0, 1110.0])
+    time = np.concatenate([np.arange(s, s + 26.0, 2.0 / 1440.0) for s in starts])
+    phase = np.abs((time - 1.0 + 0.915) % 1.83 - 0.915)
+    flux = 1.0 - 600e-6 * np.clip(1.0 - phase / 0.15, 0.0, None)
+    flux += np.random.default_rng(5).normal(0.0, 4e-4, time.size)
+    ephemeris = {"period_days": 1.83, "epoch_days": 1.0, "duration_days": 0.3}
+    aligned = align_sectors(time, flux, starts, exposure_days=2.0 / 1440.0, **ephemeris)
+    assert aligned.exposure_days < 0.025
+    profile = profile_density(aligned.time_days, aligned.flux, aligned.flux_err, depth=3.7e-4,
+                              limb_darkening=(0.2, 0.2), exposure_days=aligned.exposure_days,
+                              **ephemeris)
+    assert density_consistency(profile, 0.12, 0.25).z_score < -2.0

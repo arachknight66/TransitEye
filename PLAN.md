@@ -362,11 +362,14 @@ sector come into reach.
    statistic is the SNR left when the strongest event is dropped, with at least three observed events that
    agree in depth. Two events are not enough: a first trial paired unrelated dips on most stars. Each
    sector's noise includes the star's correlated noise over three hours.
+   A period is dropped when more than a tenth of its events are missing; one spoilt event is allowed.
 2. **Allowed periods.** Gaps leave several periods possible. The result lists all of them: every other
    peak of the periodogram built on the same dips, and the multiples beyond the searched range. The
    reported period is a convention, and vetting that depends on the period must say so.
 3. **Vet the joint candidate** with the present tests on all sectors. The centroid test must be made per
    sector and then combined, because the camera's orientation changes and shifts in pixels would cancel.
+   Before the star-density test, sectors and transits that come early or late are lined up where the
+   data show it, and what timing is left is modelled as blur, at most a hundredth of the period.
 4. **Report** one joint section next to the sections of the single sectors, which stay as they are.
 5. **Design** thresholds on spent stars only (maps v1 to v3, audit, Phases 2 and 3), with their inverted
    light curves for false alarms. The joint SNR has its own scale: more periods are tried, and the noise is

@@ -155,7 +155,8 @@ def a_over_rstar(density_gcc: float, period_days: float) -> float:
 
 # Timing left after ``align_sectors``, as a share of the duration. Moving a dip of squared SNR Q by x
 # durations costs it about 2 x Q, so at Q = 36 an error of 9 / 72 = 1/8 either way goes unnoticed.
-TIMING_BLUR = 0.25
+TIMING_BLUR = 0.25  # of the duration
+MAX_TIMING_BLUR = 0.01  # of the period: larger timing variations are rare
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,7 +179,8 @@ def align_sectors(time_days: np.ndarray, flux: np.ndarray, sector_starts: Sequen
     can come an hour early or late. Folded on one period they blur into a longer dip, which reads
     as a star of low density. First whole sectors are moved, then single transits, and only where
     that raises the squared SNR of the dip by more than 9; elsewhere the offset is noise and stays
-    zero. What timing is left blurs the dip like a long exposure, and is modelled as one.
+    zero. What timing is left blurs the dip like a long exposure, and is modelled as one. It is
+    limited to a hundredth of the period, or long V-shaped dips of a fast variable star would pass.
     """
     time, values = (np.asarray(a, dtype=np.float64) for a in (time_days, flux))
     phase = (time - epoch_days + 0.5 * period_days) % period_days - 0.5 * period_days
@@ -212,12 +214,13 @@ def align_sectors(time_days: np.ndarray, flux: np.ndarray, sector_starts: Sequen
     for number in np.unique(cycle):
         settle(cycle == number)
     width = max(duration_days / bins_per_transit, exposure_days)
+    blur = min(TIMING_BLUR * duration_days, MAX_TIMING_BLUR * period_days)
     index = np.floor(phase / width).astype(np.int64)
     bins, inverse, count = np.unique(index, return_inverse=True, return_counts=True)
     return AlignedTransit(
         epoch_days + np.bincount(inverse, phase) / count, np.bincount(inverse, values) / count,
         noise / np.sqrt(count),
-        math.sqrt(exposure_days**2 + width**2 + (TIMING_BLUR * duration_days) ** 2), tuple(shifts))
+        math.sqrt(exposure_days**2 + width**2 + blur**2), tuple(shifts))
 
 
 def profile_density(

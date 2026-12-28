@@ -1230,6 +1230,25 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
   stars, half of it in the star-density fit. TOI-2104 b (5.90 d) passes vetting in the joint search at SNR 10.6
   without its strongest event; one by one, it appears in one of six sectors at SNR 7.0 and fails the density
   test. One star, not a measurement.
+- Design run of the joint search (2026-12-28, code 043a6ec, 200 design stars, 147 planets, 100 inverted stars, no
+  failures). Not a confirmation. After vetting, planets found and inverted stars with an alarm:
+
+  | Search | Planets | Inverted stars |
+  | --- | --- | --- |
+  | One sector at a time, SNR 7 | 54 | 11 |
+  | Joint, SNR 6 | 66 | 3 |
+  | Joint, SNR 6.5 | 63 | 2 |
+  | Joint, SNR 7 | 56 | 0 |
+  | Joint, SNR 7.5 | 53 | 0 |
+
+  The true period is among the allowed ones for 64 of 66, 61 of 63 and 54 of 56 at SNR 6, 6.5 and 7. At SNR 6
+  the joint search finds 24 planets that single sectors miss, and misses 12 that they find.
+- Why those 12 were missed: mostly the star-density test. Transits of planets that pull on one another come up
+  to an hour early or late, so the fold over years is blurred and reads as a star of low density. Kepler-68 b
+  was lost because one spoilt event of 28 ruled out its period. Both are changed (PLAN, steps 1 and 3).
+  A first version modelled the leftover timing as a quarter of the duration and let one inverted star pass at
+  SNR 17.8 (TIC 86831275, V-shaped dips of 7.2 h every 1.83 d), so the blur is now limited to 1% of the
+  period. The table above is from before these changes.
 - The centroid test across sectors averages inside each sector only. In simulations with six sectors, a
   plain mean found 15% of real offsets and this one 93%, with 0.7% false alarms (150 trials each).
 - To check: in the test of one sector the centroid z can be below -3 when the shift is unusually small, and
