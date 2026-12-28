@@ -1249,6 +1249,10 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
   A first version modelled the leftover timing as a quarter of the duration and let one inverted star pass at
   SNR 17.8 (TIC 86831275, V-shaped dips of 7.2 h every 1.83 d), so the blur is now limited to 1% of the
   period. The table above is from before these changes.
+  Repeated on 48 design stars chosen because the changes could matter there (30 inverted, 18 with planets; a
+  49th ran out of time), the others keeping their first result: at SNR 6.5 the joint search finds 68 planets
+  against 54, 21 only it finds and 7 only single sectors find, with alarms on 2 inverted stars against 11, and
+  the true period is listed for 66 of 68. At SNR 6: 71 planets, 4 alarms; at 7: 61 and 0. Threshold chosen: 6.5.
 - The centroid test across sectors averages inside each sector only. In simulations with six sectors, a
   plain mean found 15% of real offsets and this one 93%, with 0.7% false alarms (150 trials each).
 - To check: in the test of one sector the centroid z can be below -3 when the shift is unusually small, and

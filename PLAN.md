@@ -379,10 +379,18 @@ sector come into reach.
    stars, each with two to six sectors. Both searches go through the vetting of `detect`. Stars are
    divided into a design and a confirming half by a hash of the name; the confirming half stays closed.
    Its stars were seen before by the search of one sector and by vetting, but not by the joint search.
-6. **Freeze** the settings, the sample and the pass rule here, then make one confirming run.
-   Proposed rule: more known planets found than by searching the same sectors one by one, at no higher
-   false-alarm rate on inverted light curves; and the true period among the allowed ones for at least 95%
-   of the planets found. Completeness is then measured again by number of sectors.
+6. **Frozen for the confirming run (2026-12-28), before any star of that half was fetched or searched.**
+   - Code: the commit that adds this text. The search and the vetting do not change before the result.
+   - Stars: `scripts/build_multisector_sample.py --half confirm` with its default options and the inputs of
+     the design half. Run: `transiteye measure-joint --half confirm`, once.
+   - Reading: signals that pass vetting; joint SNR at least 6.5, single sectors at least 7.
+   - Pass, all three: (a) the joint search finds more listed planets than single sectors, with a one-sided
+     exact paired test below 0.05; (b) it raises an alarm on no more inverted stars; (c) the true period is
+     among the allowed ones for at least 95% of the planets it finds.
+   - Failed stars are reported and count for neither search. More than 5% failed means no verdict until the
+     cause is known. The other thresholds are reported and decide nothing.
+   After a pass, `detect --joint` takes 6.5 as its threshold (7 now), and completeness is measured by number
+   of sectors.
 7. **If it fails:** keep the search of single sectors, and report signals that repeat between sectors at
    the same period.
 
