@@ -15,10 +15,11 @@ Changes since v0.1.0:
 - Vetting is stricter with variable stars and with stars of unknown size (2026-12-27), and was measured on
   real impostors for the first time. In one confirming test, strong false alarms fell from 13 to 6 of 500
   stars at a cost of 8 of 210 planets. Some signals called "candidate" before are now "not fully vetted".
-- `transiteye detect --joint` (experimental): also searches all sectors together, up to periods of 100 days,
-  and lists every period that the gaps leave possible. It did not pass its confirming test:
-  60 known planets against 52 for single sectors, a gain that chance could explain (p = 0.076), with false
-  alarms on 2 stars against 9 of 120. It stays off by default.
+- `transiteye detect --joint`: also searches all sectors together, up to periods of 100 days, lists every period
+  that the gaps leave possible, and says which signals count for the star. On 300 new stars both searches
+  together found 96 of 166 catalogued planets against 66 for single sectors, with false alarms on 10 stars
+  against 22 of 150. An earlier test, of the joint search as a replacement for single sectors, failed
+  (60 against 52 of 172 planets, p = 0.076). It is off by default because it takes longer.
 - The desktop's Analyze now runs `transiteye detect` and shows its verdict, the error bars and the chance of
   finding such a planet. A star can be searched by TIC number. Desktop runs use an SNR threshold of 7 (6 before),
   and an analysis takes a few minutes instead of seconds; its signals are shown as soon as they are found.

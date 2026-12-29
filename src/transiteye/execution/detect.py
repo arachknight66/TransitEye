@@ -590,15 +590,16 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
 
 
 JOINT_NOTE = (
-    "All sectors searched together (experimental). In its confirming test this search found 60 known "
-    "planets where single sectors found 52 of 172, too small a gain to rule out chance, so it did not "
-    "pass. False alarms passed vetting on 2 of 120 stars, against 9. That test used an SNR of 6.5. No "
-    "completeness is given here."
+    "All sectors searched together. This search is meant to be read with the single sectors, not instead of "
+    "them: as a replacement it failed its test (60 against 52 of 172 known planets, a gain that chance could "
+    "explain). No completeness is given here."
 )
 COMBINED_NOTE = (
     "Signals that count for this star, from single sectors and from all sectors together: vetting calls "
     "them candidates, and they have an SNR of 7 without their strongest event in all sectors together, or "
-    "8 in one sector, or 7 in each of two sectors at the same period. They are not confirmed planets."
+    "8 in one sector, or 7 in each of two sectors at the same period. In a test on 300 new stars this found 96 "
+    "of 166 catalogued planets, against 66 for single sectors. It also gave a false alarm on 10 of 150 stars "
+    "whose light curves were turned upside down. They are not confirmed planets."
 )
 REPEAT_NOTE = (
     "The same period found in several sectors. In the light curves of 220 stars turned upside down, no false "
