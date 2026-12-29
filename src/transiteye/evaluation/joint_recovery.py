@@ -23,7 +23,9 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from scipy.stats import binom
 
+from transiteye.detection.combine import JOINT_FLOOR, combined_signals
 from transiteye.detection.multisector import JointSearchSettings
 from transiteye.detection.search import JointStage
 from transiteye.domain.models import AnalysisSettings, LightCurve
@@ -40,7 +42,6 @@ TOLERANCE = 0.01
 RATIOS = (1.0, 0.5, 2.0, 1 / 3, 3.0, 2 / 3, 1.5)
 # The search settings of `detect`. Bootstrap intervals are not a vetting input.
 SETTINGS = AnalysisSettings(3, 7.0, 5.0, "cpu", bootstrap_replicates=1)
-JOINT_FLOOR = 6.0  # threshold of the joint search in this run
 JOINT_THRESHOLDS = (6.0, 6.5, 7.0, 7.5, 8.0, 9.0, 10.0)
 
 
@@ -134,6 +135,39 @@ def summarise(rows: Sequence[Mapping[str, Any]], joint_threshold: float,
     }
 
 
+def summarise_combined(rows: Sequence[Mapping[str, Any]], single_threshold: float = 7.0
+                       ) -> dict[str, Any]:
+    """The combined verdict against single sectors alone, after vetting, on the same stars."""
+    good = [r for r in rows if r["failure"] is None]
+    planets = [(r, p["period_days"]) for r in good if r["arm"] == "planet" for p in r["planets"]]
+    nulls = [r for r in good if r["arm"] == "inverted"]
+
+    def alone(row: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+        return [c for c in row["single"]
+                if c["status"] == "candidate" and c["snr"] >= single_threshold]
+
+    def both(row: Mapping[str, Any]) -> list[dict[str, Any]]:
+        return combined_signals(row["single"], row["joint"])
+
+    one = [any(matches(c["period_days"], p) for c in alone(r)) for r, p in planets]
+    two = [any(matches(c["period_days"], p) for c in both(r)) for r, p in planets]
+    listed = [found and any(matches(q, p, (1.0,)) for c in both(r)
+                            for q in c.get("allowed_periods", (c["period_days"],)))
+              for (r, p), found in zip(planets, two, strict=True)]
+    gained = sum(b and not a for a, b in zip(one, two, strict=True))
+    lost = sum(a and not b for a, b in zip(one, two, strict=True))
+    return {
+        "planets": len(planets), "found_single": sum(one), "found_combined": sum(two),
+        "only_combined": gained, "only_single": lost,
+        # Chance of at least this many gains if neither were better (exact paired test).
+        "p_one_sided": float(binom.sf(gained - 1, gained + lost, 0.5)) if gained + lost else 1.0,
+        "true_period_listed": sum(listed), "null_stars": len(nulls),
+        "null_stars_with_alarm_single": sum(bool(alone(r)) for r in nulls),
+        "null_stars_with_alarm_combined": sum(bool(both(r)) for r in nulls),
+        "failures": len(rows) - len(good),
+    }
+
+
 def read_rows(path: Path) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
@@ -164,6 +198,7 @@ def run_joint_recovery(manifest_path: Path, output_dir: Path, *, half: str = "de
     summary = {
         "schema_version": SCHEMA_VERSION, "half": half, "stars": len(rows),
         "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        "combined": summarise_combined(rows, SETTINGS.snr_threshold),
         **{name: {f"{t:g}": summarise(rows, t, SETTINGS.snr_threshold, passing_only=only)
                   for t in JOINT_THRESHOLDS}
            for name, only in (("before_vetting", False), ("after_vetting", True))}}

@@ -247,7 +247,8 @@ def _detect(args: argparse.Namespace) -> int:
              "period_days": entry["candidate"]["period_days"],
              "other_allowed_periods": len(entry["candidate"]["aliases_days"]),
              "vetting": entry["vetting"]["status"]}
-            for entry in report["joint"]["candidates"]]} if report.get("joint") else {}),
+            for entry in report["joint"]["candidates"]],
+            "star_signals": report["star_signals"]} if report.get("joint") else {}),
         "note": "candidates are not confirmed planets",
     }, indent=2))
     return 0
