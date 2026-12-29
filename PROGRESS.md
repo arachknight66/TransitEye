@@ -1866,3 +1866,10 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   added.
 - The search leaves out error bars, as the Phase 4 tests did. Stars with a signal that counts get the full report.
 - Not started: the laptop is running the second Phase 4 test.
+
+### Version 1.0.0 prepared (2026-12-29)
+
+- Version number 1.0.0 in the package, the desktop, the lock file and the new `CITATION.cff`; a test keeps them
+  equal. The release notes have a 1.0.0 heading marked "prepared, not released".
+- Not published, not tagged. That needs the owner's yes. Before it: the Phase 4 result in the notes, and new
+  hashes in `RELEASE_MANIFEST.sha256`, which still describes v0.1.0.

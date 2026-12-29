@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
 
+from transiteye import __version__
 from transiteye.__main__ import _settings_from_args, build_parser, main
 from transiteye.config import ensure_workspace, load_config
 from transiteye.datasets.labels import LabelRecord, LabelSource, MorphologyLabel, write_labels
@@ -48,13 +50,22 @@ def test_empty_batch_source_is_not_reported_as_success(tmp_path: Path) -> None:
         main(["run-batch", str(source), "--config", str(config)])
 
 
+def test_every_version_number_agrees() -> None:
+    root = Path(__file__).parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["project"]["version"] == __version__
+    desktop = (root / "desktop" / "transiteye_desktop" / "__init__.py").read_text(encoding="utf-8")
+    assert f'__version__ = "{__version__}"' in desktop
+    assert f"\nversion: {__version__}\n" in (root / "CITATION.cff").read_text(encoding="utf-8")
+
+
 def test_cli_exposes_version(capsys: object) -> None:
     try:
         main(["--version"])
     except SystemExit as error:
         assert error.code == 0
     captured = capsys.readouterr()  # type: ignore[attr-defined]
-    assert "0.1.0" in captured.out
+    assert __version__ in captured.out
 
 
 def test_single_and_batch_cli_share_analysis_options() -> None:
