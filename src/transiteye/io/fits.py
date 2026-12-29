@@ -320,5 +320,8 @@ def stitch_light_curves(light_curves: Sequence[LightCurve]) -> LightCurve:
         metadata={
             **sorted_lcs[0].metadata,
             "stitched_sectors": sectors,
+            # The camera turns between sectors, so centroids are comparable only within one.
+            "sector_start_days": [float(np.nanmin(lc.time_days)) for lc in sorted_lcs
+                                  if np.isfinite(lc.time_days).any()],
         },
     )

@@ -21,8 +21,23 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+import numpy as np
+from numpy.typing import NDArray
+
+from transiteye.detection.bls import BlsPeriodogram
+from transiteye.detection.multisector import (
+    Bands,
+    BinnedSectors,
+    JointSearch,
+    JointSearchSettings,
+    bin_sectors,
+    box_depth,
+    joint_search,
+    refine_signal,
+)
 from transiteye.detection.peaks import DetectionResult, find_candidates, research_candidate
-from transiteye.domain.models import AnalysisSettings
+from transiteye.detection.variability import run_variability_search
+from transiteye.domain.models import AnalysisSettings, Candidate
 from transiteye.preprocessing.detrend import DualLightCurve, two_pass_detrend
 from transiteye.preprocessing.representation import PreparedLightCurve
 
@@ -112,3 +127,101 @@ def characterisation_pass(
             for candidate in detection.candidates
         ))
     return pass2, detection
+
+
+class SearchStage:
+    """How the service finds candidates and measures them again on the masked detrend."""
+
+    def blind(self, prepared: PreparedLightCurve, settings: AnalysisSettings,
+              device: str) -> BlindSearch:
+        return blind_search(prepared, settings, device=device)
+
+    def characterise(self, prepared: PreparedLightCurve, detection: DetectionResult,
+                     settings: AnalysisSettings, device: str,
+                     known_events: Sequence[KnownEvent] = (),
+                     ) -> tuple[DualLightCurve, DetectionResult]:
+        return characterisation_pass(prepared, detection, settings, device=device,
+                                     known_events=known_events)
+
+
+class JointStage(SearchStage):
+    """The joint search over a stitched light curve (``detection.multisector``).
+
+    ``result`` keeps the search with its lone dips for the report.
+    """
+
+    WINDOWS_DAYS = (0.75, 1.0, 1.5)  # each leaves transits of up to a third of it intact
+
+    def __init__(self, sector_starts: Sequence[float], sectors: Sequence[int],
+                 settings: JointSearchSettings | None = None, workers: int | None = None) -> None:
+        self.starts, self.sectors = np.asarray(sector_starts, dtype=np.float64), tuple(sectors)
+        if self.starts.size != len(self.sectors) or np.any(np.diff(self.starts) <= 0):
+            raise ValueError("Need one ascending start time per sector.")
+        self.settings, self.workers = settings or JointSearchSettings(), workers
+        self.result: JointSearch | None = None
+
+    def _binned(self, time: NDArray[np.float64], flux: NDArray[np.float64]) -> BinnedSectors:
+        index = np.searchsorted(self.starts, time, side="right") - 1
+        return bin_sectors([(time[index == i], flux[index == i]) for i in range(self.starts.size)],
+                           self.sectors, self.settings.bin_minutes)
+
+    def blind(self, prepared: PreparedLightCurve, settings: AnalysisSettings,
+              device: str) -> BlindSearch:
+        passes = [two_pass_detrend(prepared, baseline_window_days=window, device=device,
+                                   estimator=settings.detrend_estimator)
+                  for window in self.WINDOWS_DAYS]
+        time = prepared.time_days
+        self.result = joint_search(
+            Bands(tuple(w / 3.0 for w in self.WINDOWS_DAYS),
+                  tuple(self._binned(time, p.detrended_flux) for p in passes)),
+            replace(self.settings, max_signals=settings.max_candidates), self.workers)
+        target = prepared.provenance.target_id or "target"
+        candidates = tuple(
+            Candidate(
+                candidate_id=f"{target}_joint_{i:02d}", period_days=s.period_days,
+                epoch_days=s.epoch_days, duration_hours=24.0 * s.duration_days,
+                depth_ppm=1e6 * s.depth, observed_event_count=s.events, detection_snr=s.snr,
+                search_significance=None,
+                aliases_days=tuple(p for p in s.allowed_periods if p != s.period_days),
+                flags=("period_ambiguous",) if len(s.allowed_periods) > 1 else (),
+            ) for i, s in enumerate(self.result.signals, start=1))
+        first = self.result.signals[0] if self.result.signals else None
+        periodogram = BlsPeriodogram(
+            periods=self.result.periods, powers=self.result.snr,
+            durations=np.zeros_like(self.result.snr), depths=np.zeros_like(self.result.snr),
+            transit_times=np.zeros_like(self.result.snr),
+            best_period=first.period_days if first else float(self.result.periods[0]),
+            best_duration_hours=24.0 * first.duration_days if first else 0.0,
+            best_epoch_days=first.epoch_days if first else float(time[0]),
+            best_depth_ppm=1e6 * first.depth if first else 0.0,
+            best_snr=first.snr if first else float(self.result.snr.max()), sde=0.0)
+        # Rotation is measured in one sector: a periodogram over years is slow and starspots do
+        # not keep their phase that long.
+        index = np.searchsorted(self.starts, time, side="right") - 1
+        longest = index == np.argmax(np.bincount(index))
+        error = prepared.flux_error_normalized
+        variability = run_variability_search(
+            time[longest], prepared.flux_normalized[longest],
+            flux_err=None if error is None else error[longest], device=device)
+        return BlindSearch(passes[0], DetectionResult(candidates, periodogram, variability, ()))
+
+    def characterise(self, prepared: PreparedLightCurve, detection: DetectionResult,
+                     settings: AnalysisSettings, device: str,
+                     known_events: Sequence[KnownEvent] = (),
+                     ) -> tuple[DualLightCurve, DetectionResult]:
+        pass2 = two_pass_detrend(
+            prepared, baseline_window_days=settings.baseline_window_days,
+            candidate_events=candidate_events(detection) + tuple(known_events), device=device,
+            estimator=settings.detrend_estimator)
+        data = self._binned(prepared.time_days, pass2.detrended_flux)
+        measured = []
+        for c in detection.candidates:
+            assert c.period_days and c.epoch_days is not None and c.duration_hours
+            snr, period, epoch, duration = refine_signal(
+                data, c.period_days, c.epoch_days, c.duration_hours / 24.0, self.settings)
+            depth = box_depth(data, period, epoch, duration)
+            measured.append(replace(c, period_days=period, epoch_days=epoch,
+                                    duration_hours=24.0 * duration, depth_ppm=1e6 * depth)
+                            if depth > 0 else
+                            replace(c, flags=(*c.flags, "pass2_research_failed")))
+        return pass2, replace(detection, candidates=tuple(measured))

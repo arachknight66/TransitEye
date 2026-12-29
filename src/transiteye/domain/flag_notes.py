@@ -14,6 +14,7 @@ FLAG_NOTES = {
     "physical_quadrature_unvalidated": "Physical-model exposure integration is not validated.",
     "mcmc_unconverged": "The uncertainty sampling did not converge.",
     "preliminary_detection": "This is a preliminary detection; no full fit was made.",
+    "period_ambiguous": "Gaps between sectors leave several periods possible; all are listed.",
     "weak_two_event": "Two-event period may be ambiguous.",
     "single_or_unconstrained_event": "Too few events were seen to constrain the period.",
     "single_event_period_unknown": "Only one event was seen, so the period is unknown.",

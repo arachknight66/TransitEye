@@ -28,7 +28,7 @@ from transiteye.characterization.uncertainty import (
 )
 from transiteye.classification.models import ModelBundle, feature_pipeline_mismatch
 from transiteye.config import AppConfig, default_config, ensure_workspace
-from transiteye.detection.search import KnownEvent, blind_search, characterisation_pass
+from transiteye.detection.search import KnownEvent, SearchStage
 from transiteye.diagnostics.centroid import TESS_PIXEL_SCALE_ARCSEC, centroid_source_offset
 from transiteye.diagnostics.eclipse import (
     OddEvenResult,
@@ -39,6 +39,7 @@ from transiteye.diagnostics.eclipse import (
 )
 from transiteye.diagnostics.stellar_density import (
     a_over_rstar,
+    align_sectors,
     catalogue_density_gcc,
     catalogue_ln_density_sigma,
     density_consistency,
@@ -128,10 +129,19 @@ def _with_density_diagnostic(
     if logg is None or radius is None or radius <= 0:
         missing_reasons[f"{key}.stellar_density"] = MissingReason.SOURCE_DATA_MISSING
         return cand
+    time, flux = dual_final.prepared.time_days, dual_final.detrended_flux
+    error = dual_final.prepared.flux_error_normalized
+    starts = light_curve.metadata.get("sector_start_days", ())
     try:
+        if len(starts) > 1:
+            aligned = align_sectors(
+                time, flux, starts, period_days=refined.period_days,
+                epoch_days=refined.epoch_days, duration_days=refined.duration_hours / 24.0,
+                exposure_days=exposure_days)
+            time, flux, error = aligned.time_days, aligned.flux, aligned.flux_err
+            exposure_days = aligned.exposure_days
         profile = profile_density(
-            dual_final.prepared.time_days, dual_final.detrended_flux,
-            dual_final.prepared.flux_error_normalized,
+            time, flux, error,
             period_days=refined.period_days, epoch_days=refined.epoch_days,
             duration_days=refined.duration_hours / 24.0,
             depth=min(0.5, max(1e-6, refined.measured_depth_ppm / 1e6)),
@@ -271,6 +281,7 @@ SOURCE_OFFSET_FLAG_PIXELS = 1.0
 
 def _with_centroid_diagnostic(
     cand: Candidate, refined: Any, dual_final: Any, missing_reasons: dict[str, MissingReason],
+    sector_starts: Sequence[float] = (),
 ) -> Candidate:
     """Attach the per-event centroid source offset, or record why it is missing."""
     prepared = dual_final.prepared
@@ -284,6 +295,7 @@ def _with_centroid_diagnostic(
         period_days=refined.period_days, epoch_days=refined.epoch_days,
         duration_days=refined.duration_hours / 24.0,
         depth=min(0.5, max(1e-6, refined.measured_depth_ppm / 1e6)),
+        sector_starts=sector_starts,
     )
     if result is None:
         missing_reasons[key] = MissingReason.INSUFFICIENT_DATA
@@ -317,6 +329,7 @@ def analyze_light_curve(
     execution_device: str | None = None,
     fap_table: Any | None = None,
     known_events: Sequence[KnownEvent] = (),
+    search_stage: SearchStage | None = None,
 ) -> tuple[AnalysisResult, Path]:
     """Execute end-to-end scientific analysis on a delivered light curve.
 
@@ -324,6 +337,7 @@ def analyze_light_curve(
     When supplied, analysis_settings takes precedence over the legacy analysis arguments.
     known_events (epoch, period, duration-hours) are masked from the pass-2 trend only, for
     characterising targets with known ephemerides; they never enter the blind search.
+    search_stage replaces the search of one sector, e.g. by the joint search over several.
     """
     cfg = config or default_config()
     ensure_workspace(cfg)
@@ -417,7 +431,8 @@ def analyze_light_curve(
     _progress("detrending_pass_1", 25)
 
     # 2-3. Pass-1 detrending and the blind BLS and Lomb-Scargle search (shared entry point)
-    search = blind_search(prepared, settings, device=device)
+    stage = search_stage or SearchStage()
+    search = stage.blind(prepared, settings, device)
     dual_p1, detection = search.pass1, search.detection
 
     if not detection.candidates:
@@ -439,9 +454,7 @@ def analyze_light_curve(
 
     # 4. Pass-2 detrending with candidate (and any known catalogue) transits masked from the
     # trend, then a local re-search of each candidate (physical policy only).
-    dual_final, detection = characterisation_pass(
-        prepared, detection, settings, device=device, known_events=known_events,
-    )
+    dual_final, detection = stage.characterise(prepared, detection, settings, device, known_events)
 
     _progress("characterizing_and_uncertainty", 75)
 
@@ -637,7 +650,9 @@ def analyze_light_curve(
                 settings.odd_even_method,
             )
         if settings.centroid_diagnostic:
-            updated_cand = _with_centroid_diagnostic(updated_cand, refined, dual_final, missing_reasons)
+            updated_cand = _with_centroid_diagnostic(
+                updated_cand, refined, dual_final, missing_reasons,
+                light_curve.metadata.get("sector_start_days", ()))
         updated_candidates.append(updated_cand)
 
         # Extract features, vet source, and classify morphology

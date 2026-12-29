@@ -248,7 +248,7 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
 
 User request (2026-12-26): make TransitEye a real working project. Five phases were proposed: run
 anywhere; completeness for the star at hand; false alarms and real impostors; many sectors together;
-one product with a first survey. Phases 1 to 3 are approved. The others start when the user says so.
+one product with a first survey. Phases 1 to 4 are approved. The others start when the user says so.
 Classifier work stays frozen.
 
 ### Phase 1 — Make it run anywhere
@@ -349,6 +349,51 @@ that was dropped: failing every secondary too deep for a planet, which would hav
 - One run. If it fails, step 5 applies and no third set of rules is tried on these stars.
 - **Passed 2026-12-27** (PROGRESS): strong false alarms on 6 stars instead of 13 (6 was the most allowed), and
   202 planets kept instead of 210. These stars are now spent.
+
+### Phase 4 — Search several sectors together (approved 2026-12-27)
+
+`detect` searches each sector alone, so a planet needs its events inside one sector. Events in different
+sectors add up: SNR grows as the square root of the number of events, and orbits longer than half a
+sector come into reach.
+
+1. **Search** (`transiteye.detection.multisector`). Each sector is detrended alone, binned to ten minutes and
+   weighted by its own scatter. The period grid is even in f^(1/3) (Ofir 2014), because a drift of T/3
+   over the baseline is as fine as needed at every period. Periods 0.5 to 100 d. The
+   statistic is the SNR left when the strongest event is dropped, with at least three observed events that
+   agree in depth. Two events are not enough: a first trial paired unrelated dips on most stars. Each
+   sector's noise includes the star's correlated noise over three hours.
+   A period is dropped when more than a tenth of its events are missing; one spoilt event is allowed.
+2. **Allowed periods.** Gaps leave several periods possible. The result lists all of them: every other
+   peak of the periodogram built on the same dips, and the multiples beyond the searched range. The
+   reported period is a convention, and vetting that depends on the period must say so.
+3. **Vet the joint candidate** with the present tests on all sectors. The centroid test must be made per
+   sector and then combined, because the camera's orientation changes and shifts in pixels would cancel.
+   Before the star-density test, sectors and transits that come early or late are lined up where the
+   data show it, and what timing is left is modelled as blur, at most a hundredth of the period.
+4. **Report** one joint section next to the sections of the single sectors, which stay as they are.
+5. **Design** thresholds on spent stars only (maps v1 to v3, audit, Phases 2 and 3), with their inverted
+   light curves for false alarms. The joint SNR has its own scale: more periods are tried, and the noise is
+   measured on bins, so its threshold is set to give the false-alarm rate of the search of one sector.
+   The design run (`scripts/build_multisector_sample.py`, `transiteye measure-joint`) takes up to 120
+   stars per arm: audited hosts with a planet of expected SNR 4 to 12 in one sector, and inverted random
+   stars, each with two to six sectors. Both searches go through the vetting of `detect`. Stars are
+   divided into a design and a confirming half by a hash of the name; the confirming half stays closed.
+   Its stars were seen before by the search of one sector and by vetting, but not by the joint search.
+6. **Frozen for the confirming run (2026-12-28), before any star of that half was fetched or searched.**
+   - Code: the commit that adds this text. The search and the vetting do not change before the result.
+   - Stars: `scripts/build_multisector_sample.py --half confirm` with its default options and the inputs of
+     the design half. Run: `transiteye measure-joint --half confirm`, once.
+   - Reading: signals that pass vetting; joint SNR at least 6.5, single sectors at least 7.
+   - Pass, all three: (a) the joint search finds more listed planets than single sectors, with a one-sided
+     exact paired test below 0.05; (b) it raises an alarm on no more inverted stars; (c) the true period is
+     among the allowed ones for at least 95% of the planets it finds.
+   - Failed stars are reported and count for neither search. More than 5% failed means no verdict until the
+     cause is known. The other thresholds are reported and decide nothing.
+   After a pass, `detect --joint` takes 6.5 as its threshold (7 now), and completeness is measured by number
+   of sectors.
+   **Result (2026-12-29): failed.** (a) 60 against 52 planets, p = 0.076; (b) and (c) met. See PROGRESS.
+7. **If it fails:** (this applies) keep the search of single sectors, and report signals that repeat between sectors at
+   the same period.
 
 ## Working-product remediation (approved 2026-11-01)
 

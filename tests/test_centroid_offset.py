@@ -84,3 +84,27 @@ def test_service_flags_offset_source(tmp_path):
     assert candidate.period_days == pytest.approx(PERIOD, rel=1e-3)
     assert candidate.centroid_source_offset_arcsec == pytest.approx(84, rel=0.2)
     assert "transit_source_offset" in candidate.flags
+
+
+def _turning_camera(seed, shift):
+    """Six sectors; the same shift on the sky points in a new detector direction in each."""
+    rng = np.random.default_rng(seed)
+    time, column, row, starts = [], [], [], []
+    for start in np.arange(6) * 27.0:
+        t = np.arange(start, start + 26.0, 2.0 / 1440.0)
+        inside = np.abs((t - 1.0 + 2.5) % 5.0 - 2.5) < 0.06
+        angle = rng.uniform(0, 2 * np.pi)
+        column.append(rng.normal(0, 2e-3, t.size) + shift * math.cos(angle) * inside)
+        row.append(rng.normal(0, 2e-3, t.size) + shift * math.sin(angle) * inside)
+        time.append(t)
+        starts.append(float(start))
+    return centroid_source_offset(
+        np.concatenate(time), np.concatenate(column), np.concatenate(row), period_days=5.0,
+        epoch_days=1.0, duration_days=0.12, depth=1e-3, sector_starts=starts)
+
+
+def test_offset_survives_the_turn_of_the_camera_between_sectors():
+    shifted = [_turning_camera(s, 4e-4) for s in range(12)]
+    assert all(r.shift_z > 3 for r in shifted)
+    assert np.median([r.source_offset_pixels for r in shifted]) == pytest.approx(0.4, rel=0.15)
+    assert not any(_turning_camera(s, 0.0).shift_z > 3 for s in range(12))

@@ -9,8 +9,8 @@
 
 ## Project snapshot
 
-**Last updated:** 2026-12-27
-**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together) is next; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
+**Last updated:** 2026-12-29
+**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search **did not pass** its confirming test 2026-12-29 and stays experimental; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |
@@ -1212,6 +1212,71 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
 
 - Predicting recoveries on faint known-planet hosts from period and radius: 554 audited planets have too
   few comparable stars in the map.
+- Phase 4, joint search (`detection/multisector.py`, 2026-12-27): available as
+  `detect --joint`, off by default. First real star, L 98-59: planets b, c and d found at their known periods
+  with sector 2 alone (`detect` misses d there) and with 15 sectors over three years (SNR 45, 104 and 51).
+  With sectors 2, 5 and 8 all three pass vetting together, while the sectors one by one never give d a
+  passing candidate. One star with known answers.
+- Design trial of the joint search (2026-12-27, spent stars, before vetting). First version, two events
+  enough: an alarm on 7 of 8 inverted stars at SNR 7, so it was changed (PLAN). Second version, 24 of 48 stars
+  done: an alarm on 3 of 13 inverted stars; the search of single sectors gives one on 10 of 13.
+  On 11 planet stars both searches found the same 3 listed planets, and the joint one also found HD 15337 c
+  (17.18 d), which is not in the list. The other 8 have an expected SNR near 3 in one sector: the joint search
+  found none, and the single one gave Kepler-1008 b at SNR 8.4 with a period 0.6% off, on a star that varies,
+  so perhaps by chance. Too few planets to show a gain; the larger design run comes next.
+- Prepared the larger design run (2026-12-28): `scripts/build_multisector_sample.py` freezes the stars and
+  `transiteye measure-joint` runs both searches with the vetting of `detect`, resumable. Tried on six design
+  stars: four finished within ten minutes, and the joint part alone took 6 and 8 minutes on two very variable
+  stars, half of it in the star-density fit. TOI-2104 b (5.90 d) passes vetting in the joint search at SNR 10.6
+  without its strongest event; one by one, it appears in one of six sectors at SNR 7.0 and fails the density
+  test. One star, not a measurement.
+- Design run of the joint search (2026-12-28, code 043a6ec, 200 design stars, 147 planets, 100 inverted stars, no
+  failures). Not a confirmation. After vetting, planets found and inverted stars with an alarm:
+
+  | Search | Planets | Inverted stars |
+  | --- | --- | --- |
+  | One sector at a time, SNR 7 | 54 | 11 |
+  | Joint, SNR 6 | 66 | 3 |
+  | Joint, SNR 6.5 | 63 | 2 |
+  | Joint, SNR 7 | 56 | 0 |
+  | Joint, SNR 7.5 | 53 | 0 |
+
+  The true period is among the allowed ones for 64 of 66, 61 of 63 and 54 of 56 at SNR 6, 6.5 and 7. At SNR 6
+  the joint search finds 24 planets that single sectors miss, and misses 12 that they find.
+- Why those 12 were missed: mostly the star-density test. Transits of planets that pull on one another come up
+  to an hour early or late, so the fold over years is blurred and reads as a star of low density. Kepler-68 b
+  was lost because one spoilt event of 28 ruled out its period. Both are changed (PLAN, steps 1 and 3).
+  A first version modelled the leftover timing as a quarter of the duration and let one inverted star pass at
+  SNR 17.8 (TIC 86831275, V-shaped dips of 7.2 h every 1.83 d), so the blur is now limited to 1% of the
+  period. The table above is from before these changes.
+  Repeated on 48 design stars chosen because the changes could matter there (30 inverted, 18 with planets; a
+  49th ran out of time), the others keeping their first result: at SNR 6.5 the joint search finds 68 planets
+  against 54, 21 only it finds and 7 only single sectors find, with alarms on 2 inverted stars against 11, and
+  the true period is listed for 66 of 68. At SNR 6: 71 planets, 4 alarms; at 7: 61 and 0. Threshold chosen: 6.5.
+- **Confirming run of the joint search: FAILED** (2026-12-29, code 02118e8, one run, 227 stars not used in the
+  design half, 172 planets, 120 inverted stars, no failures). Rule frozen in PLAN, step 6; two of three parts met:
+
+  | Part | Result | Met |
+  | --- | --- | --- |
+  | (a) more planets, paired test below 0.05 | 60 against 52; 16 only joint, 8 only single; p = 0.076 | no |
+  | (b) alarms on no more inverted stars | 2 against 9 of 120 | yes |
+  | (c) true period listed for at least 95% | 60 of 60 | yes |
+
+  The limit of 0.05 in (a) was added when the rule was frozen; the proposal before it asked only for more
+  planets, which this meets. The frozen rule counts. The design half had shown 68 against 54, partly
+  because the settings were chosen on it. Other thresholds, which decide nothing: SNR 6: 61 planets, 3 alarms;
+  7: 56 and 0. Before vetting the joint search finds no more planets than single sectors (70 against 69 at 6.5).
+  Files: sample 7fe442c9…, rows 7da1cc67…, summary dbc54604…. All stars of both halves are now spent.
+- Looked at afterwards, so not evidence: three of the eight planets that only single sectors "found" were matched
+  at a half or a third of their period at SNR 8.0 to 8.5 (Kepler-92 b, Kepler-20 f, TOI-1246 e), perhaps by
+  chance. Both searches together find 68 of 172 planets, with alarms on 10 of 120 stars.
+- `detect` now lists signals found at the same period in several sectors, the fallback of PLAN step 7. On the
+  stars of both halves, no inverted star of 220 has a repeated signal that passes vetting in two sectors, and
+  58 of 319 planets have one. Also counted afterwards.
+- The centroid test across sectors averages inside each sector only. In simulations with six sectors, a
+  plain mean found 15% of real offsets and this one 93%, with 0.7% false alarms (150 trials each).
+- To check: in the test of one sector the centroid z can be below -3 when the shift is unusually small, and
+  the limit on |z| then rejects the candidate. By chance this hits about 0.1% of stars.
 - Rejected objects of interest that still look like planets: 69 of 392 pass vetting.
 - Sector 80: 4 of the 6 strong false alarms left in the confirming run of Phase 3 are from it, 100 of the 500
   stars, with epochs near days 3480 to 3485. A shared disturbance is possible and not checked.
