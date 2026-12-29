@@ -351,7 +351,7 @@ TransitEye/
 ```
 
 Python is constrained to 3.11, Hatchling builds the package (`uv build`), and `uv` manages the
-locked environment. The package exposes version `0.1.0`, a Qt-free CLI (`transiteye`), and a
+locked environment. The package exposes version `1.0.0`, a Qt-free CLI (`transiteye`), and a
 separate desktop entry point (`transiteye-desktop`).
 
 ## Target technology stack

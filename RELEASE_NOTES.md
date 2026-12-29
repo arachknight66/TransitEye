@@ -1,4 +1,9 @@
-# Changes on `main` since v0.1.0 (2026-12-26, not a tagged release)
+# TransitEye 1.0.0 (prepared, not released)
+
+TransitEye searches a TESS light curve for transiting planets, checks each signal, and says which planets it could
+have found around that star. It does not confirm planets.
+
+Changes since v0.1.0:
 
 - `transiteye detect`: search, vetting, transit fit and HTML report for one star.
 - `transiteye completeness`: measured recovery by period and radius, with `compare-completeness`,

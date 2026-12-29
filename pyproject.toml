@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "transiteye"
-version = "0.1.0"
+version = "1.0.0"
 description = "Reproducible analysis of noisy TESS astronomical light curves."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"

@@ -5,4 +5,4 @@ monitoring batch sector runs, and vetting transit candidates without containing
 any scientific or astrophysical computation.
 """
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"

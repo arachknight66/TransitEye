@@ -440,6 +440,29 @@ sector come into reach.
    counts as a result are written here before the first star is opened. The result is a table of candidates,
    each looked at by eye, and of the planets that can be ruled out. No candidate is called a planet.
 
+**The survey, fixed 2026-12-29 before any of its light curves is searched** (`scripts/survey.py`):
+
+- Stars: 500 stars of 0.1 to 0.6 solar radii and 2,500 to 4,300 K, no fainter than TESS magnitude 12.5, with
+  at least 80% of the light in the aperture their own and two-minute data from three sectors or more. A small
+  star makes a small planet's dip deep. The first 500 that qualify, in the random order of seed `survey-v1`.
+  Values come from the header of each star's last file.
+- Left out: every star in the TESS table of objects of interest of 2026-12-27 (SHA-256 `8c3e237f…`), every host
+  in the archive table of confirmed planets, and every star of the audit, the impostor test and both Phase 4
+  tests. The list and its SHA-256 are recorded in PROGRESS before the search starts.
+- Search: `transiteye detect --joint` with its defaults, on up to six sectors spread over all that exist, once.
+- What counts: if the second Phase 4 test passes, the "signals that count for this star" of the report. If it
+  fails, only signals of a single sector with an SNR of 7 or more that vetting calls candidates; signals of all
+  sectors together are then listed apart and labelled experimental.
+- Each signal that counts is looked at by eye by the user, and checked against current lists of candidates and
+  eclipsing binaries, the star's rotation, neighbours in the aperture, and other stars' dips at the same time.
+  It ends as "worth following up", "explained" with the reason, or "undecided". None is called a planet.
+- Expected false alarms are quoted beside the count, from the inverted stars of the second Phase 4 test. Those
+  are ordinary stars. Small stars flare more, so the true number may differ.
+- For each star, the table gives the smallest planet its best single sector would have shown nine times in ten,
+  at 1, 3 and 10 days, if it transits. Several sectors can only do better, so this is a cautious limit.
+- No rate of planets is derived: leaving out stars with known candidates makes the sample poorer in planets.
+- Failed stars are listed. No setting is changed afterwards, and no star is searched again with other settings.
+
 **Gate:** the desktop and the command line give the same answer on the same file; the survey is complete,
 with every failed star listed.
 
