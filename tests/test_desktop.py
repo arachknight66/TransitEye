@@ -11,7 +11,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from astropy.io import fits
-from PyQt6.QtCore import QRectF, Qt, QTimer
+from PyQt6.QtCore import QProcess, QRectF, Qt, QTimer
 from PyQt6.QtWidgets import QApplication, QTextBrowser
 from transiteye_desktop.bridge import BackendProcessBridge
 from transiteye_desktop.bundle_loader import LoadedBundle, load_result_bundle
@@ -590,7 +590,6 @@ def test_desktop_batch_keeps_failure_visible_on_retry(qtbot, tmp_path: Path, mon
 
 
 def test_bridge_single_and_batch_send_same_search_arguments(qtbot) -> None:
-    from PyQt6.QtCore import QProcess
 
     class FakeProcess:
         def __init__(self) -> None:
@@ -614,6 +613,103 @@ def test_bridge_single_and_batch_send_same_search_arguments(qtbot) -> None:
     for option in ("--snr-threshold", "--max-candidates", "--bls-min-period-days", "--bls-max-period-days",
                    "--model-dir", "--model-calibrator-sha256"):
         assert single[single.index(option) + 1] == batch[batch.index(option) + 1]
+
+
+def test_analyze_runs_the_same_tool_as_the_command_line(qtbot) -> None:
+    class FakeProcess:
+        arguments: list[str] = []
+
+        def state(self):
+            return QProcess.ProcessState.NotRunning
+
+        def start(self, program: str, arguments: list[str]) -> None:
+            self.arguments = arguments
+
+    bridge = BackendProcessBridge()
+    bridge._process = process = FakeProcess()
+    bridge.analyze_fits("target.fits")
+    assert process.arguments[2:5] == ["detect", "--fits", "target.fits"]
+    bridge.analyze_fits(None, tic=307210830)
+    assert process.arguments[2:5] == ["detect", "TIC 307210830", "--joint"]
+    with pytest.raises(ValueError, match="either"):
+        bridge.analyze_fits(None)
+
+
+def _write_report(folder: Path, status: str = "candidate", **entry) -> Path:
+    """A report over two sectors, whose first bundle has the candidate of the canonical bundle."""
+    bundles = [_create_canonical_bundle(folder / name) for name in ("sector_001", "sector_002")]
+    section = {
+        "candidates": [{
+            "candidate": {"candidate_id": load_result_bundle(bundles[0]).candidates[0].candidate_id}, "completeness_this_star": 0.87,
+            "vetting": {"status": status, "failed": ["odd_even"] if status != "candidate" else [],
+                        "notes": []},
+            "mcmc": {"summary": {"period": [3.0, 3.08, 3.2, 3.32, 3.4]}, "hpd": {}},
+            "mcmc_withheld": None} | entry],
+        "sensitivity": {"smallest_radius_rearth": {
+            "period_days": [1.0, 3.0], "found_nine_times_in_ten": [1.94, None]}}}
+    # The report was written elsewhere: bundles are found by name beside it.
+    (folder / "report.json").write_text(json.dumps({
+        "sectors": [section | {"sector": n, "bundle_path": f"/elsewhere/{b.name}"}
+                    for n, b in enumerate(bundles, start=1)],
+        "joint": None, "star_signals": [{"period_days": 3.2, "reasons": ["strong in one sector"]}]}))
+    return bundles[0]
+
+
+def test_result_shows_the_verdict_and_error_bars_of_the_report(qtbot, tmp_path: Path) -> None:
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    window.display_bundle_from_path(_write_report(tmp_path))
+    card = window.vetting_card
+    assert "Planet candidate" in card.lbl_verdict.text() and "87%" in card.lbl_found_chance.text()
+    assert card.fit_rows["period"].text() == "3.20 (−0.12 / +0.12)"
+    assert window.candidate_table.table.item(0, 2).text() == "Candidate"
+    summary = window.lbl_search_summary.text()
+    assert "1.9 Earth radii at 1 d" in summary and "strong in one sector" in summary
+    assert window.action_open_report.isEnabled()
+    assert [window.combo_section.itemText(i) for i in range(2)] == ["Sector 1", "Sector 2"]
+    window._on_section_chosen(1)
+    assert window._current_bundle.bundle_path.name == "sector_002"
+    assert window.combo_section.currentIndex() == 1
+
+
+def test_failed_checks_and_withheld_error_bars_are_named(qtbot, tmp_path: Path) -> None:
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    window.display_bundle_from_path(_write_report(
+        tmp_path, "likely_false_positive", mcmc_withheld="the chain did not converge"))
+    card = window.vetting_card
+    assert "Probably not a planet" in card.lbl_verdict.text()
+    assert "odd and even events differ" in card.lbl_verdict.text()
+    assert "did not converge" in card.lbl_fit_note.text() and card.fit_rows["period"].text() == "—"
+
+
+def test_result_without_a_report_claims_no_verdict(qtbot, tmp_path: Path) -> None:
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    bundle = _create_canonical_bundle(tmp_path / "one")
+    window.display_bundle_from_path(bundle)
+    assert "No verdict" in window.vetting_card.lbl_verdict.text()
+    assert not window.action_open_report.isEnabled()
+    window._clear_result("")
+    window._on_preview_ready(str(bundle))
+    assert "Being worked out" in window.vetting_card.lbl_verdict.text()
+
+
+def test_star_search_takes_a_tic_number(qtbot, monkeypatch) -> None:
+    window = TransitEyeMainWindow()
+    qtbot.addWidget(window)
+    calls, warnings = [], []
+    monkeypatch.setattr(window._bridge, "analyze_fits", lambda *args, **kwargs: calls.append((args, kwargs)))
+    monkeypatch.setattr("transiteye_desktop.main_window.QMessageBox.warning",
+                        lambda *args: warnings.append(args))
+    monkeypatch.setattr("transiteye_desktop.main_window.QInputDialog.getText",
+                        lambda *args: (" tic 307210830 ", True))
+    window._on_search_star()
+    assert calls[0][0] == (None,) and calls[0][1]["tic"] == 307210830
+    monkeypatch.setattr("transiteye_desktop.main_window.QInputDialog.getText",
+                        lambda *args: ("Kepler-10", True))
+    window._on_search_star()
+    assert len(calls) == 1 and warnings
 
 
 def test_missing_session_bundle_is_reported(qtbot, tmp_path: Path) -> None:
@@ -736,14 +832,13 @@ def test_end_to_end_backend_bundle_loads_in_desktop_ui(qtbot, tmp_path: Path) ->
     assert window._current_bundle.candidates[0].trapezoid_model_curve is not None
     assert window._current_bundle.candidates[0].search_significance is None
     assert window._current_bundle.candidates[0].calibrated_confidence is None
-    assert window.candidate_table.table.item(0, 9).text() == "—"
-    assert window.candidate_table.table.item(0, 11).text() == "—"
+    assert window.candidate_table.table.item(0, 10).text() == "—"
+    assert window.candidate_table.table.item(0, 12).text() == "—"
     assert "unverified assumption" in window.vetting_card.lbl_exposure.text()
     assert "68%" in window.vetting_card.lbl_period_ci.text()
 
 
 def test_backend_bridge_multiline_json_parsing(qtbot: pytest.QtBot) -> None:
-    from PyQt6.QtCore import QProcess
 
     bridge = BackendProcessBridge()
     completed_bundles: list[tuple[str, dict]] = []
@@ -765,7 +860,6 @@ def test_backend_bridge_multiline_json_parsing(qtbot: pytest.QtBot) -> None:
 
 
 def test_backend_bridge_exit_code_zero_error_message(qtbot: pytest.QtBot) -> None:
-    from PyQt6.QtCore import QProcess
 
     bridge = BackendProcessBridge()
     failed_msgs: list[str] = []
@@ -873,10 +967,10 @@ def test_empty_columns_are_hidden_and_gaps_are_not_joined(qtbot, tmp_path: Path)
     bundle = _create_canonical_bundle(tmp_path / "bundle")
     window.display_bundle_from_path(bundle)
     table = window.candidate_table.table
-    assert not table.isColumnHidden(9)
+    assert not table.isColumnHidden(10)
     _set_candidate_columns(bundle, search_significance=None)
     window.display_bundle_from_path(bundle)
-    assert table.isColumnHidden(9) and not table.isColumnHidden(10)
+    assert table.isColumnHidden(10) and not table.isColumnHidden(11)
     assert _connections(np.array([1.0, 1.1, 3.0, 3.1])).tolist() == [1, 0, 1, 0]
 
 

@@ -11,6 +11,18 @@ from PyQt6.QtWidgets import QGridLayout, QLabel, QVBoxLayout, QWidget
 
 from transiteye_desktop import theme
 from transiteye_desktop.bundle_loader import LoadedBundle, LoadedCandidate
+from transiteye_desktop.report_loader import (
+    LoadedReport,
+    error_bar,
+    fit_note,
+    found_chance,
+    verdict_text,
+)
+
+FITTED = {
+    "period": "Period (days)", "t0": "Mid-transit (BJD − 2457000)", "k": "Planet / star radius",
+    "b": "Impact parameter", "rho_star": "Star density (g/cm³)", "radius_rearth": "Radius (Earth radii)",
+}
 
 
 def _finite(value: Any) -> float | None:
@@ -31,10 +43,19 @@ class VettingCard(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.report_pending = False  # the verdict is still being worked out
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
+        layout.addWidget(theme.label("Verdict", "heading"))
+        self.lbl_verdict = theme.label("", wrap=True)
+        self.lbl_verdict.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(self.lbl_verdict)
+        self.lbl_found_chance = theme.label("", "muted", wrap=True)
+        layout.addWidget(self.lbl_found_chance)
+
+        layout.addSpacing(8)
         layout.addWidget(theme.label("Checks", "heading"))
         self.lbl_badge = theme.label("Not assessed", wrap=True)
         layout.addWidget(self.lbl_badge)
@@ -71,6 +92,14 @@ class VettingCard(QWidget):
             measured, "Depth, measured / undiluted",
             "The undiluted depth corrects for light from neighbouring stars in the aperture.")
         self.lbl_exposure = self._row(measured, "Exposure used in fit")
+
+        layout.addSpacing(8)
+        layout.addWidget(theme.label("Error bars of the transit fit", "heading"))
+        self.lbl_fit_note = theme.label("", "muted", wrap=True)
+        layout.addWidget(self.lbl_fit_note)
+        fitted = self._grid(layout)
+        self.fit_rows = {name: self._row(fitted, text, "Median and the range that holds 68%.")
+                         for name, text in FITTED.items()}
 
         # Pixel images are shown only when the result has a target pixel file.
         self.tpf_glw = theme.new_canvas()
@@ -153,11 +182,27 @@ class VettingCard(QWidget):
             parts.append(f"{float(ci95['lower']):{fmt}} to {float(ci95['upper']):{fmt}} (95%)")
         return "\n".join(parts) if parts else "—"
 
-    def set_data(self, bundle: LoadedBundle, candidate: LoadedCandidate | None) -> None:
-        """Update vetting card from candidate and bundle TPF arrays."""
+    def _set_report(self, entry: dict[str, Any] | None) -> None:
+        """Show what the full report says about the signal."""
+        text, tone = verdict_text(entry)
+        if entry is None and self.report_pending:
+            text = "Being worked out. The error bars take longest."
+        self.lbl_verdict.setText(text)
+        theme.set_property(self.lbl_verdict, "tone", tone)
+        chance = found_chance(entry)
+        self.lbl_found_chance.setText(f"Chance that this search finds such a planet: {chance}." if chance else "")
+        self.lbl_found_chance.setVisible(chance is not None)
+        self.lbl_fit_note.setText(fit_note(entry) or "Median and 68% range.")
+        for name, label in self.fit_rows.items():
+            label.setText(error_bar(entry, name) or "—")
+
+    def set_data(self, bundle: LoadedBundle, candidate: LoadedCandidate | None,
+                 report: LoadedReport | None = None) -> None:
+        """Update vetting card from the candidate, the bundle's pixel arrays and the report."""
         if candidate is None:
             self.clear()
             return
+        self._set_report(report.entry(candidate.candidate_id) if report else None)
 
         self.lbl_exposure.setText(self._exposure_text(bundle.metadata))
 
@@ -262,6 +307,7 @@ class VettingCard(QWidget):
 
     def clear(self) -> None:
         """Reset vetting card to blank state."""
+        self._set_report(None)
         self.lbl_badge.setText("Not assessed")
         theme.set_property(self.lbl_badge, "tone", "neutral")
         for value in (

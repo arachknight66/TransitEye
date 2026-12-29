@@ -66,8 +66,7 @@ Supply `--catalog TIC` or `--catalog KIC` for an unqualified number. The fetch c
 its discovered products in a manifest and verifies FITS target identity before accepting each
 download. A failed download or mismatched file stops the fetch; rerun the same command after
 correcting the archive problem. This workflow fetches data for review; `detect` fetches and
-analyses TESS data in one step. Kepler analysis, combined multi-sector analysis, and the desktop
-lookup interface are not available yet.
+analyses TESS data in one step. Kepler analysis is not available yet.
 `inspect-target-set` checks that every product is present and reports its archive URI, checksum,
 provider, cadence estimate, and BJD-TDB coverage, together with cadence, overlap-winner,
 selected/excluded, and per-reason counts. Cadence width is a sampling proxy where no exposure is
@@ -131,19 +130,28 @@ uv run transiteye-desktop
 1. **Target tab**, read from top to bottom:
    - Light curve: measured flux with its slow trend, and the detrended flux with the predicted events of
      the selected signal. Both plots pan and zoom together. Lines break where there are no observations.
-   - Signals found: one row per signal. Columns that no signal fills are hidden.
+   - Signals found: one row per signal with its verdict, and the smallest planets that the search would find
+     nine times in ten around this star. Columns that no signal fills are hidden.
    - Folded signal: observations, binned medians, the trapezoid and physical fits, and the residuals.
    - Period search: Box Least-Squares for repeating dips and Lomb-Scargle for smooth variability. Click a
      period to preview its fold; no new fit is made.
    - Before you trust this signal: the recorded warnings in plain words, and the possible aliases.
+   - Verdict: planet candidate, probably not a planet, or not fully checked, with the reason, and the chance
+     that the search finds such a planet around this star.
    - Checks: odd against even events, deepest secondary dip, transit density, companion radius, centroid,
      dilution, and the target pixel images when a pixel file was added. A value that is missing shows the
-     recorded reason. The desktop displays these measurements and does not judge them itself.
+     recorded reason.
+   - Error bars of the transit fit: median and 68% range, or the reason why they are withheld.
+
+   Analyze runs `transiteye detect`, so the desktop and the command line give the same answer. The signals
+   appear first; the verdict and error bars follow after a few minutes. A result made by a batch or by
+   `analyze-fits` has no verdict. **Analysis > Search a star by TIC number** (`Ctrl+T`) downloads and searches
+   every sector of a star, then all together; the list beside the star's name switches between sectors.
    - Shape classifier: class probabilities and abstention, when the experimental model was selected.
 2. **Batch tab**:
    - Choose a folder, manifest or FITS file and start a batch. Pause, cancel, retry or resume a saved job.
    - Double-click a completed target, or press Enter on it, to open its result in the Target tab.
-3. **File menu**: open light curves, pixel files, saved results and sessions; export the vetting sheet
+3. **File menu**: open the full report in the browser (`Ctrl+Shift+R`); open light curves, pixel files, saved results and sessions; export the vetting sheet
    (`Ctrl+E`) or the result files.
 
 ## 4. GPU Acceleration Configuration

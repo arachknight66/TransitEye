@@ -1,6 +1,6 @@
 """Supervised QProcess bridge between desktop UI and headless scientific backend.
 
-Executes `python -m transiteye analyze-fits` or `run-batch` with JSONL streaming,
+Executes `python -m transiteye detect` or `run-batch` with JSONL streaming,
 parsing events and forwarding them as Qt signals across the process boundary.
 Zero scientific logic resides here.
 """
@@ -15,6 +15,8 @@ from typing import Any
 
 from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtSignal
 
+SNR_THRESHOLD = 7.0  # that of `transiteye detect`, so that every way in gives the same signals
+
 
 class BackendProcessBridge(QObject):
     """Supervises backend CLI invocations via non-blocking QProcess."""
@@ -25,6 +27,7 @@ class BackendProcessBridge(QObject):
     batch_snapshot = pyqtSignal(dict)
     export_completed = pyqtSignal(str)
     export_failed = pyqtSignal(str)
+    preview_ready = pyqtSignal(str)  # bundle_path, while its error bars are still being measured
     analysis_completed = pyqtSignal(str, dict)  # (bundle_path, summary_dict)
     analysis_failed = pyqtSignal(str)  # error message
     process_state_changed = pyqtSignal(bool)  # is_running
@@ -52,18 +55,21 @@ class BackendProcessBridge(QObject):
 
     def analyze_fits(
         self,
-        fits_path: Path | str,
+        fits_path: Path | str | None,
         device: str = "cpu",
         tpf_path: Path | str | None = None,
         max_candidates: int = 3,
-        snr_threshold: float = 6.0,
+        snr_threshold: float = SNR_THRESHOLD,
         output_dir: Path | str | None = None,
         min_period_days: float = 0.3,
         max_period_days: float | None = None,
         model_dir: Path | str | None = None,
         model_calibrator_sha256: str | None = None,
+        tic: int | None = None,
     ) -> None:
-        """Launch headless analysis of a single FITS file."""
+        """Run the full report on one light curve, or on every sector of a star by TIC number."""
+        if (fits_path is None) == (tic is None):
+            raise ValueError("Give either a light curve or a TIC number.")
         if self.is_running:
             raise RuntimeError("Another backend process is already running.")
 
@@ -77,8 +83,8 @@ class BackendProcessBridge(QObject):
         args = [
             "-m",
             "transiteye",
-            "analyze-fits",
-            str(fits_path),
+            "detect",
+            *(["--fits", str(fits_path)] if tic is None else [f"TIC {tic}", "--joint"]),
             "--device",
             device,
             "--max-candidates",
@@ -94,7 +100,7 @@ class BackendProcessBridge(QObject):
         if tpf_path:
             args.extend(["--tpf", str(tpf_path)])
         if output_dir:
-            args.extend(["--output-dir", str(output_dir)])
+            args.extend(["--out", str(output_dir)])
         if model_dir:
             args.extend(["--model-dir", str(model_dir)])
         if model_calibrator_sha256:
@@ -138,7 +144,7 @@ class BackendProcessBridge(QObject):
             "--max-candidates",
             str(max_candidates),
             "--snr-threshold",
-            "6.0",
+            str(SNR_THRESHOLD),
             "--bls-min-period-days",
             str(min_period_days),
             "--progress-jsonl",
@@ -276,6 +282,8 @@ class BackendProcessBridge(QObject):
                 frac = 0.0
             stage = str(msg.get("stage", ""))
             self.progress_changed.emit(stage, frac)
+            if msg.get("preview_bundle"):
+                self.preview_ready.emit(str(msg["preview_bundle"]))
         elif "task_id" in msg or ("job_id" in msg and "target_id" in msg):
             self.batch_progress.emit(msg)
         elif "bundle_path" in msg:

@@ -1208,6 +1208,11 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
   source-local EB label validity. Do not reuse the previously opened v1 test sources; the new EB
   holdout remains sealed.
 
+- [~] A real working project, Phase 5 (PLAN, approved 2026-12-29). Step 1 done: the desktop runs `detect` and shows its
+  report. On the packaged star WASP-154 it shows the verdict, period and radius that the command line gives
+  (2 minutes). Tests cover verdicts, withheld error bars, moved reports, results without a report, and the TIC
+  search with the archive replaced; no star was fetched through the desktop itself. Steps 2 and 3 are open.
+
 ## Backlog
 
 - Predicting recoveries on faint known-planet hosts from period and radius: 554 audited planets have too

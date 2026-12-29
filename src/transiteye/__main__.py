@@ -7,8 +7,11 @@ import json
 import sys
 import uuid
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from urllib.error import URLError
 
 import numpy as np
@@ -172,6 +175,28 @@ def _compare_parameters(args: argparse.Namespace) -> int:
     return 0
 
 
+def _detect_analysis(args: argparse.Namespace) -> Callable[..., Any]:
+    """The analysis of one light curve with the options that only the desktop and experts use."""
+
+    def progress(data: dict[str, object]) -> None:
+        if args.progress_jsonl:
+            print(json.dumps(data, sort_keys=True), flush=True)
+
+    model = ModelBundle.load(
+        args.model_dir, expected_calibrator_sha256=args.model_calibrator_sha256,
+        require_verified_calibrator=True) if args.model_dir else None
+
+    def analyse(light_curve: Any, **options: Any) -> tuple[Any, Path]:
+        result, path = analyze_light_curve(light_curve, tpf_path=args.tpf, model_bundle=model,
+                                           progress_callback=progress, **options)
+        # The signals can be looked at while their error bars are measured.
+        progress({"stage": "Measuring error bars and checks. This can take a few minutes",
+                  "preview_bundle": str(path)})
+        return result, path
+
+    return analyse
+
+
 def _detect(args: argparse.Namespace) -> int:
     from transiteye.characterization.mcmc import McmcSettings
     from transiteye.execution.detect import DetectSettings, detect_target
@@ -183,6 +208,9 @@ def _detect(args: argparse.Namespace) -> int:
         return 2
     if args.max_sectors is not None and args.max_sectors < 1:
         print("--max-sectors must be at least 1.", file=sys.stderr)
+        return 2
+    if args.tpf and len(paths) != 1:
+        print("--tpf needs exactly one --fits, of the same star and sector.", file=sys.stderr)
         return 2
     if args.sample and paths:
         print("--sample cannot be combined with --fits.", file=sys.stderr)
@@ -203,6 +231,8 @@ def _detect(args: argparse.Namespace) -> int:
             products = select_search_products(discover_target(target), args.max_sectors)
             if not products:
                 print(json.dumps({"target_id": target.canonical_id, "status": "no_products"}))
+                print(f"The MAST archive has no TESS light curve of {target.canonical_id} that "
+                      "TransitEye can search.", file=sys.stderr)
                 return 1
             ensure_workspace(config)
             _, completed = acquire_target_products(
@@ -222,6 +252,11 @@ def _detect(args: argparse.Namespace) -> int:
     if args.max_sectors is not None:
         paths = paths[: args.max_sectors]
     light_curves = [read_tess_light_curve(path, flux_preference=args.flux) for path in paths]
+    if args.out is None:
+        ensure_workspace(config)
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+        args.out = (config.workspace.results_directory
+                    / f"report_{light_curves[0].provenance.target_id}_{stamp}")
     report = detect_target(
         light_curves, config=config, analysis_settings=_settings_from_args(args),
         detect_settings=DetectSettings(
@@ -231,8 +266,10 @@ def _detect(args: argparse.Namespace) -> int:
             joint=args.joint,
         ),
         output_dir=args.out,
+        analyse=_detect_analysis(args),
     )
     print(json.dumps({
+        **({"bundle_path": report["sectors"][0]["bundle_path"]} if report["sectors"] else {}),
         "report_html": str(args.out / "report.html"),
         "report_json": str(args.out / "report.json"),
         "sectors": len(report["sectors"]),
@@ -250,7 +287,7 @@ def _detect(args: argparse.Namespace) -> int:
             for entry in report["joint"]["candidates"]],
             "star_signals": report["star_signals"]} if report.get("joint") else {}),
         "note": "candidates are not confirmed planets",
-    }, indent=2))
+    }, indent=None if args.progress_jsonl else 2))
     return 0
 
 
@@ -863,7 +900,14 @@ def build_parser() -> argparse.ArgumentParser:
     detect.add_argument("--catalog", choices=("TIC", "KIC"), default="TIC")
     detect.add_argument("--fits", type=Path, action="append",
                         help="local light-curve FITS instead of fetching from MAST (repeatable)")
-    detect.add_argument("--out", type=Path, required=True)
+    detect.add_argument("--out", type=Path,
+                        help="report folder (default: a new one in the workspace's results)")
+    detect.add_argument("--tpf", type=Path, help="target pixel file that goes with one --fits")
+    detect.add_argument("--model-dir", type=Path, help="explicit trusted classifier bundle")
+    detect.add_argument("--model-calibrator-sha256",
+                        help="trusted calibrator checksum for legacy model bundles")
+    detect.add_argument("--progress-jsonl", action="store_true",
+                        help="print progress and the result as one JSON object per line")
     detect.add_argument("--config", type=Path)
     detect.add_argument("--flux", default="PDCSAP_FLUX")
     detect.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"])

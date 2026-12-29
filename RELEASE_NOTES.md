@@ -14,6 +14,9 @@
   and lists every period that the gaps leave possible. It did not pass its confirming test:
   60 known planets against 52 for single sectors, a gain that chance could explain (p = 0.076), with false
   alarms on 2 stars against 9 of 120. It stays off by default.
+- The desktop's Analyze now runs `transiteye detect` and shows its verdict, the error bars and the chance of
+  finding such a planet. A star can be searched by TIC number. Desktop runs use an SNR threshold of 7 (6 before),
+  and an analysis takes a few minutes instead of seconds; its signals are shown as soon as they are found.
 - `detect` lists signals found at the same period in several sectors.
 - `transiteye measure-impostors`: vetting on catalogued binaries, rejected candidates and known planets.
 - Fits: product exposure instead of a fixed two minutes, and `emcee` posteriors with a

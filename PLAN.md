@@ -248,7 +248,7 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
 
 User request (2026-12-26): make TransitEye a real working project. Five phases were proposed: run
 anywhere; completeness for the star at hand; false alarms and real impostors; many sectors together;
-one product with a first survey. Phases 1 to 4 are approved. The others start when the user says so.
+one product with a first survey. All five are approved, Phase 5 since 2026-12-29.
 Classifier work stays frozen.
 
 ### Phase 1 — Make it run anywhere
@@ -428,6 +428,20 @@ sector come into reach.
      If it fails too, no third attempt is made on this design.
    - After a pass, `detect --joint` is no longer called experimental. Completeness by number of sectors is not
      measured by this run.
+
+### Phase 5 — One product and a first survey (approved 2026-12-29)
+
+1. **One answer.** Analyze in the desktop runs `transiteye detect` and shows its report: the verdict with its
+   reasons, error bars, the chance of finding such a planet, and what else could have been found. A star can be
+   searched by TIC number. Batch jobs use the same threshold but give no verdict yet.
+2. **Version 1.0.** Changelog, version number, citation file, and a built package checked on a clean machine.
+   Nothing is published without the user's explicit yes.
+3. **One survey** of a fixed list of stars with no known planets or candidates. The list, the settings and what
+   counts as a result are written here before the first star is opened. The result is a table of candidates,
+   each looked at by eye, and of the planets that can be ruled out. No candidate is called a planet.
+
+**Gate:** the desktop and the command line give the same answer on the same file; the survey is complete,
+with every failed star listed.
 
 ## Working-product remediation (approved 2026-11-01)
 

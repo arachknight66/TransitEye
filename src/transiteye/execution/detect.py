@@ -457,6 +457,17 @@ def usable_posterior(row: Mapping[str, Any]) -> bool:
     return bool(row["converged"]) and not {MISFIT_FLAG, GRAZING_FLAG} & set(row["flags"])
 
 
+def withheld_reason(row: Mapping[str, Any]) -> str | None:
+    """Why the fitted values of a posterior are not shown, or None when they are."""
+    if usable_posterior(row):
+        return None
+    if MISFIT_FLAG in row["flags"]:
+        return "the transit model does not describe this light curve"
+    if GRAZING_FLAG in row["flags"]:
+        return "the transit may be grazing, which leaves its radius unconstrained"
+    return "the chain did not converge"
+
+
 def candidate_posterior(arrays: Mapping[str, NDArray[Any]], candidate: Candidate,
                         exposure_days: float, settings: McmcSettings,
                         radius_rsun: float | None) -> McmcResult:
@@ -547,6 +558,7 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
                 mcmc = candidate_posterior(arrays, candidate, exposure, detect_settings.mcmc,
                                            radius_rsun)
                 entry["mcmc"] = _mcmc_row(mcmc)
+                entry["mcmc_withheld"] = withheld_reason(entry["mcmc"])
                 if usable_posterior(entry["mcmc"]) and "radius_rearth" in mcmc.summary:
                     radius = mcmc.summary["radius_rearth"][2]
             except Exception as exc:  # reported, never hidden
@@ -931,11 +943,7 @@ def render_html(report: Mapping[str, Any]) -> str:
                     out.append("</table>")
                     out.append(f"<p class='na'>{html.escape(INTERVAL_NOTE)}</p>")
                 else:
-                    reason = ("the transit model does not describe this light curve"
-                              if MISFIT_FLAG in mcmc["flags"]
-                              else "the transit may be grazing, which leaves its radius unconstrained"
-                              if GRAZING_FLAG in mcmc["flags"] else "the chain did not converge")
-                    out.append(f"<p class='na'>Parameters withheld: {reason}. The raw values are "
+                    out.append(f"<p class='na'>Parameters withheld: {withheld_reason(mcmc)}. The raw values are "
                                "in report.json.</p>")
             else:
                 out.append(f"<p class='na'>{_fmt(entry.get('mcmc_error'))}</p>")

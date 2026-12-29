@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 
 from transiteye_desktop import theme
 from transiteye_desktop.bundle_loader import LoadedCandidate
+from transiteye_desktop.report_loader import SHORT_VERDICTS, LoadedReport
 
 CLASS_NAMES = {
     "transit_like": "Transit-like",
@@ -33,6 +34,11 @@ SOURCE_COLORS = {
     "blend_suspected": theme.BAD,
     "unresolved": theme.CAUTION,
 }
+VERDICT_COLORS = {
+    "candidate": theme.GOOD,
+    "likely_false_positive": theme.BAD,
+    "insufficient_vetting": theme.CAUTION,
+}
 
 
 def _number(value: float | None, spec: str) -> str:
@@ -47,6 +53,7 @@ class CandidateTableWidget(QWidget):
     HEADERS = [
         "Rank",
         "Signal",
+        "Verdict",
         "Period (days)",
         "Mid-event (BJD − 2457000)",
         "Depth (ppm)",
@@ -59,13 +66,14 @@ class CandidateTableWidget(QWidget):
         "Class confidence",
         "Source position",
     ]
-    OPTIONAL_COLUMNS = (5, 9, 10, 11)
+    OPTIONAL_COLUMNS = (2, 6, 10, 11, 12)
     TOOLTIPS = {
-        5: "Depth after correcting for light from neighbouring stars in the aperture.",
-        8: "Detection signal-to-noise against independent noise, then against correlated noise.",
-        9: "Search-wide significance. Empty unless a calibration was supplied for the run.",
-        10: "Only filled when the experimental shape classifier was used.",
-        12: "Whether the dip comes from the target star, as judged by the analysis.",
+        2: "The verdict of the full report. The reasons are under Checks.",
+        6: "Depth after correcting for light from neighbouring stars in the aperture.",
+        9: "Detection signal-to-noise against independent noise, then against correlated noise.",
+        10: "Search-wide significance. Empty unless a calibration was supplied for the run.",
+        11: "Only filled when the experimental shape classifier was used.",
+        13: "Whether the dip comes from the target star, as judged by the analysis.",
     }
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -93,8 +101,9 @@ class CandidateTableWidget(QWidget):
         layout.addWidget(self.table)
         self._candidates: list[LoadedCandidate] = []
 
-    def set_candidates(self, candidates: list[LoadedCandidate]) -> None:
-        """Populate table with detected candidates."""
+    def set_candidates(self, candidates: list[LoadedCandidate],
+                       report: LoadedReport | None = None) -> None:
+        """Populate table with detected candidates, and the report's verdict where there is one."""
         self._candidates = candidates
         self.table.setRowCount(len(candidates))
 
@@ -104,9 +113,12 @@ class CandidateTableWidget(QWidget):
                 shape = CLASS_NAMES.get(c.predicted_class, c.predicted_class)
                 if c.abstained:
                     shape += " (uncertain)"
+            entry = report.entry(c.candidate_id) if report else None
+            status = (entry or {}).get("vetting", {}).get("status")
             texts = [
                 str(row + 1),
                 f"{c.candidate_id} (fit failed)" if "fit_failed" in c.flags else c.candidate_id,
+                "Repeat" if entry and entry.get("duplicate_of") else SHORT_VERDICTS.get(status, "—"),
                 f"{c.period_days:.4f}",
                 f"{c.epoch_days:.4f}",
                 f"{c.depth_ppm:.1f}",
@@ -121,12 +133,13 @@ class CandidateTableWidget(QWidget):
             ]
             for col, text in enumerate(texts):
                 item = QTableWidgetItem(text)
-                side = Qt.AlignmentFlag.AlignRight if 2 <= col <= 9 or col == 11 else Qt.AlignmentFlag.AlignLeft
+                side = Qt.AlignmentFlag.AlignRight if 3 <= col <= 10 or col == 12 else Qt.AlignmentFlag.AlignLeft
                 item.setTextAlignment(side | Qt.AlignmentFlag.AlignVCenter)
                 self.table.setItem(row, col, item)
                 self.table.horizontalHeaderItem(col).setTextAlignment(
                     side | Qt.AlignmentFlag.AlignVCenter)
-            self.table.item(row, 12).setForeground(
+            self.table.item(row, 2).setForeground(QColor(VERDICT_COLORS.get(status, theme.MUTED)))
+            self.table.item(row, 13).setForeground(
                 QColor(SOURCE_COLORS.get(c.source_assessment, theme.MUTED)))
 
         # Columns that no signal fills would only push the measured ones out of view.
