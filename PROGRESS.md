@@ -1878,7 +1878,15 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - The search leaves out error bars, as the Phase 4 tests did. Stars with a signal that counts get the full report.
 - The first dry run took more than nine minutes on stars with several signals, because each signal was refitted
   200 times for its error estimates. The search pass now makes one refit, as the Phase 4 tests did.
-- Not started: the laptop is running the second Phase 4 test.
+- The list is fixed (2026-12-30, code 4c02326), before any of its light curves is searched: 500 stars, the first that
+  qualify among 14,295 looked at of 174,376. `survey_list.json` has SHA-256
+  `573411f46dfdd484cb0b85267d3450c20958702e70ba66583607d1945c089544`. Median radius 0.435 solar radii, TESS
+  magnitude 11.68, four sectors; 2,213 files. Known planet hosts are the 4,578 with a TIC number in the archive
+  table of 2026-12-27 (`d1e35c52…`). Another 299 hosts have none and could not be left out, so a known planet
+  may turn up; 280 of them are microlensing hosts.
+- The second Phase 4 test passed, so by the rule in PLAN the signals that count are those of both searches
+  combined. At its rate of false alarms (10 of 150 stars, 95% range 3.7 to 11.8%), about 33 of 500 stars, 18 to
+  59, would show a signal by chance alone.
 
 ### Version 1.0.0 prepared (2026-12-29)
 
