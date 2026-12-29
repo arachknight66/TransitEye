@@ -391,7 +391,8 @@ sector come into reach.
      cause is known. The other thresholds are reported and decide nothing.
    After a pass, `detect --joint` takes 6.5 as its threshold (7 now), and completeness is measured by number
    of sectors.
-7. **If it fails:** keep the search of single sectors, and report signals that repeat between sectors at
+   **Result (2026-12-29): failed.** (a) 60 against 52 planets, p = 0.076; (b) and (c) met. See PROGRESS.
+7. **If it fails:** (this applies) keep the search of single sectors, and report signals that repeat between sectors at
    the same period.
 
 ## Working-product remediation (approved 2026-11-01)

@@ -15,6 +15,7 @@ from transiteye.execution.detect import (
     JOINT_NOTE,
     DetectSettings,
     _interval,
+    _repeats_html,
     analyse_joint,
     completeness_at,
     detect_target,
@@ -23,6 +24,7 @@ from transiteye.execution.detect import (
     load_completeness,
     matched_completeness,
     render_html,
+    repeated_signals,
     usable_posterior,
     vet_candidate,
 )
@@ -235,3 +237,20 @@ def test_ambiguous_period_softens_only_period_dependent_failures():
     assert vet_candidate(_candidate(centroid_shift_z=9.0, **ambiguous),
                          10.0).status == "likely_false_positive"
     assert any("not unique" in note for note in vet_candidate(_candidate(**ambiguous), 10.0).notes)
+
+
+def test_signals_that_repeat_between_sectors_are_listed():
+    def section(sector, *signals):
+        return {"sector": sector, "candidates": [
+            {"candidate": {"period_days": p, "detection_snr": snr}, "vetting": {"status": status}}
+            for p, snr, status in signals]}
+
+    repeats = repeated_signals([
+        section(2, (3.690, 12.0, "candidate"), (7.45, 9.0, "likely_false_positive")),
+        section(5, (3.693, 15.0, "candidate"), (5.10, 8.0, "candidate")),
+        section(8, (3.691, 8.0, "insufficient_vetting"), (3.692, 7.5, "candidate"))])
+    assert [r["period_days"] for r in repeats] == [3.693]
+    assert repeats[0]["sectors"] == [2, 5, 8]
+    assert repeats[0]["sectors_as_candidate"] == [2, 5, 8]
+    assert "3.693" in _repeats_html(repeats) and _repeats_html([]) == ""
+    assert repeated_signals([section(2, (3.69, 12.0, "candidate"), (3.69, 8.0, "candidate"))]) == []

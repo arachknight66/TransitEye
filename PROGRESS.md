@@ -9,8 +9,8 @@
 
 ## Project snapshot
 
-**Last updated:** 2026-12-27
-**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together) in progress; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
+**Last updated:** 2026-12-29
+**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search **did not pass** its confirming test 2026-12-29 and stays experimental; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |
@@ -1253,6 +1253,26 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
   49th ran out of time), the others keeping their first result: at SNR 6.5 the joint search finds 68 planets
   against 54, 21 only it finds and 7 only single sectors find, with alarms on 2 inverted stars against 11, and
   the true period is listed for 66 of 68. At SNR 6: 71 planets, 4 alarms; at 7: 61 and 0. Threshold chosen: 6.5.
+- **Confirming run of the joint search: FAILED** (2026-12-29, code 02118e8, one run, 227 stars not used in the
+  design half, 172 planets, 120 inverted stars, no failures). Rule frozen in PLAN, step 6; two of three parts met:
+
+  | Part | Result | Met |
+  | --- | --- | --- |
+  | (a) more planets, paired test below 0.05 | 60 against 52; 16 only joint, 8 only single; p = 0.076 | no |
+  | (b) alarms on no more inverted stars | 2 against 9 of 120 | yes |
+  | (c) true period listed for at least 95% | 60 of 60 | yes |
+
+  The limit of 0.05 in (a) was added when the rule was frozen; the proposal before it asked only for more
+  planets, which this meets. The frozen rule counts. The design half had shown 68 against 54, partly
+  because the settings were chosen on it. Other thresholds, which decide nothing: SNR 6: 61 planets, 3 alarms;
+  7: 56 and 0. Before vetting the joint search finds no more planets than single sectors (70 against 69 at 6.5).
+  Files: sample 7fe442c9…, rows 7da1cc67…, summary dbc54604…. All stars of both halves are now spent.
+- Looked at afterwards, so not evidence: three of the eight planets that only single sectors "found" were matched
+  at a half or a third of their period at SNR 8.0 to 8.5 (Kepler-92 b, Kepler-20 f, TOI-1246 e), perhaps by
+  chance. Both searches together find 68 of 172 planets, with alarms on 10 of 120 stars.
+- `detect` now lists signals found at the same period in several sectors, the fallback of PLAN step 7. On the
+  stars of both halves, no inverted star of 220 has a repeated signal that passes vetting in two sectors, and
+  58 of 319 planets have one. Also counted afterwards.
 - The centroid test across sectors averages inside each sector only. In simulations with six sectors, a
   plain mean found 15% of real offsets and this one 93%, with 0.7% false alarms (150 trials each).
 - To check: in the test of one sector the centroid z can be below -3 when the shift is unusually small, and

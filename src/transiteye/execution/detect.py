@@ -577,9 +577,40 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
 
 
 JOINT_NOTE = (
-    "All sectors searched together. How often this search finds planets, and how often it raises a "
-    "false alarm, has not been measured yet, so no completeness is given here."
+    "All sectors searched together (experimental). In its confirming test this search found 60 known "
+    "planets where single sectors found 52 of 172, too small a gain to rule out chance, so it did not "
+    "pass. False alarms passed vetting on 2 of 120 stars, against 9. That test used an SNR of 6.5. No "
+    "completeness is given here."
 )
+REPEAT_NOTE = (
+    "The same period found in several sectors. In the light curves of 220 stars turned upside down, no false "
+    "alarm was called a candidate at the same period in two sectors, against 58 of 319 known planets. This "
+    "was counted after the fact. Steady variation of the star or an eclipsing binary repeats too."
+)
+
+
+def repeated_signals(sections: Sequence[Mapping[str, Any]], tolerance: float = 0.01
+                     ) -> list[dict[str, Any]]:
+    """Signals found at the same period in two sectors or more, strongest first."""
+    found = [{"sector": section["sector"], "period_days": entry["candidate"]["period_days"],
+              "snr": entry["candidate"]["detection_snr"] or 0.0, "status": entry["vetting"]["status"]}
+             for section in sections for entry in section["candidates"]
+             if entry["candidate"]["period_days"]]
+    found.sort(key=lambda signal: -signal["snr"])
+    groups: list[list[dict[str, Any]]] = []
+    for signal in found:
+        for group in groups:
+            if abs(signal["period_days"] / group[0]["period_days"] - 1.0) <= tolerance:
+                group.append(signal)
+                break
+        else:
+            groups.append([signal])
+    return [{"period_days": group[0]["period_days"],
+             "sectors": sorted({s["sector"] for s in group}, key=lambda n: (n is None, n)),
+             "sectors_as_candidate": sorted({s["sector"] for s in group if s["status"] == "candidate"},
+                                            key=lambda n: (n is None, n)),
+             "signals": group}
+            for group in groups if len({s["sector"] for s in group}) > 1]
 
 
 def joint_inputs(light_curves: Sequence[LightCurve]) -> tuple[list[LightCurve], list[int | None]]:
@@ -672,6 +703,7 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
         "completeness_config_sha256": completeness.get("config_sha256") if completeness else None,
         "completeness_note": completeness_note,
         "sectors": sections,
+        "repeated_signals": repeated_signals(sections),
         "joint": joint,
     }
     figures_stripped = json.loads(json.dumps(report, default=str))
@@ -748,6 +780,17 @@ def _joint_html(section: Mapping[str, Any]) -> str:
     return "\n".join(out)
 
 
+def _repeats_html(repeats: Sequence[Mapping[str, Any]]) -> str:
+    if not repeats:
+        return ""
+    rows = "".join(
+        f"<tr><td>{_fmt(r['period_days'], 7)}</td><td>{', '.join(map(_fmt, r['sectors']))}</td>"
+        f"<td>{', '.join(map(_fmt, r['sectors_as_candidate'])) or 'none'}</td></tr>" for r in repeats)
+    return ("<section><h2>Signals that repeat between sectors</h2><table><tr><th>Period [d]</th>"
+            "<th>Found in sectors</th><th>Passed vetting in sectors</th></tr>"
+            f"{rows}</table><p class='na'>{html.escape(REPEAT_NOTE)}</p></section>")
+
+
 def render_html(report: Mapping[str, Any]) -> str:
     """A self-contained HTML page (figures inlined as base64 PNG)."""
     out = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
@@ -760,6 +803,7 @@ def render_html(report: Mapping[str, Any]) -> str:
            "img{max-width:100%}section{border-top:2px solid #ddd;margin-top:1.5em}</style></head><body>",
            "<h1>TransitEye detection report</h1>",
            f"<p class='warn'>{html.escape(report['disclaimer'])}</p>"]
+    out.append(_repeats_html(report.get("repeated_signals", ())))
     joint = report.get("joint")
     if joint and "status" not in joint:
         out.append(f"<h2>All sectors together</h2><p class='na'>{html.escape(joint['note'])}</p>")

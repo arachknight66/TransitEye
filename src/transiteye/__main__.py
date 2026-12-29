@@ -871,8 +871,8 @@ def build_parser() -> argparse.ArgumentParser:
     detect.add_argument("--exposure-seconds", type=float)
     detect.add_argument("--max-sectors", type=int)
     detect.add_argument("--joint", action="store_true",
-                        help="also search all sectors together (experimental: its recovery and "
-                        "false alarms are not measured yet)")
+                        help="also search all sectors together (experimental: it did not pass its "
+                        "confirming test, see PROGRESS.md)")
     detect.add_argument("--completeness", type=Path,
                         help="completeness.json from your own `transiteye completeness` run "
                              "(default: the packaged map v3)")
