@@ -1855,3 +1855,14 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - The release script no longer checks the report's page count, so CI and Docker no longer install
   `poppler-utils`. `RELEASE_NOTES.md` no longer lists the passed coverage and parameter tests as unmet.
 - No search, fit, vetting, schema, label or partition changed.
+
+### First survey prepared (2026-12-29)
+
+- The star choice, settings and result rules of the first survey are fixed in PLAN (Phase 5) before any of its
+  light curves is searched. `scripts/survey.py list` freezes 500 small stars; `run` searches them with
+  `transiteye detect --joint` and can be resumed.
+- Dry runs used only stars spent in earlier tests. A trial of the star choice read headers, not brightness:
+  with 200 stars it had to look at 5,432. It let in one hot star of 31,000 K, so a temperature range was
+  added.
+- The search leaves out error bars, as the Phase 4 tests did. Stars with a signal that counts get the full report.
+- Not started: the laptop is running the second Phase 4 test.
