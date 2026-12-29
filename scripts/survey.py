@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -43,6 +44,7 @@ RADIUS_RSUN = (0.1, 0.6)  # small stars: a small planet leaves a deep dip
 TEFF_K = (2500.0, 4300.0)  # leaves out white dwarfs and hot subdwarfs
 FAINTEST_TMAG = 12.5
 MIN_CROWDSAP = 0.8  # at least this share of the light is the star's own
+SEARCH_ONLY = ["--mcmc-snr-threshold", "1e9", "--bootstrap-replicates", "1"]
 USED_STAR = r'"(?:star_id|source_group_id|host_id|tic_id)": "(?:tic-|TIC )?(\d+)"'
 HEADER_KEYS = ("OBJECT", "RADIUS", "TEFF", "LOGG", "TESSMAG", "CROWDSAP", "CDPP2_0")
 
@@ -145,8 +147,9 @@ def survey_star(star: dict[str, Any], out: Path) -> dict[str, Any]:
         with tempfile.TemporaryDirectory() as scratch:
             files = [_fetch(star["star_id"], file, Path(scratch)) for file in star["files"]]
             # The search as Phase 4 tested it, without error bars, which take most of the time.
-            report = _detect(files, Path(scratch) / "search", ["--mcmc-snr-threshold", "1e9"])
-            row |= signals(report)
+            begin = time.monotonic()
+            report = _detect(files, Path(scratch) / "search", SEARCH_ONLY)
+            row |= signals(report) | {"search_seconds": round(time.monotonic() - begin)}
             if row["star_signals"]:  # the full report for the eye
                 _detect(files, out / "reports" / star["star_id"], [])
     except Exception as error:  # failures of many types; recorded and counted
@@ -175,7 +178,7 @@ def _detect(files: list[Path], folder: Path, options: list[str]) -> dict[str, An
 
 def signals(report: dict[str, Any]) -> dict[str, Any]:
     """What a report says about the star: every signal, those that count, and the star's limits."""
-    sections = [*report["sectors"], {"sector": "all", **(report["joint"] or {"candidates": []})}]
+    sections = [*report["sectors"], {**(report["joint"] or {"candidates": []}), "sector": "all"}]
     return {
         "star_signals": report["star_signals"],
         "signals": [{"sector": section["sector"], "period_days": entry["candidate"]["period_days"],

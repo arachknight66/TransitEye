@@ -78,3 +78,10 @@ def test_a_star_that_cannot_be_fetched_is_a_failure_not_a_silence(survey, monkey
     row = survey.survey_star({"star_id": "1", "star": {}, "files": [{"sector": 1, "key": "k"}]}, tmp_path)
     assert "no such file" in row["failure"]
     assert "signals" not in row
+
+
+def test_signals_of_all_sectors_together_are_told_apart(survey):
+    entry = {"candidate": {"period_days": 5.0, "detection_snr": 9.0}, "vetting": {"status": "candidate"}}
+    row = survey.signals({"star_signals": [], "sectors": [{"sector": 3, "candidates": [entry]}],
+                          "joint": {"sector": None, "candidates": [entry | {"joint_snr": 7.5}]}})
+    assert [(s["sector"], s["joint_snr"]) for s in row["signals"]] == [(3, None), ("all", 7.5)]
