@@ -10,7 +10,7 @@
 ## Project snapshot
 
 **Last updated:** 2026-12-29
-**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search **did not pass** its confirming test 2026-12-29 and stays experimental, a second attempt that combines both searches is frozen (PLAN, step 9); Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
+**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search alone **did not pass** its confirming test 2026-12-29; both searches combined **passed** a second one on new stars 2026-12-30; the first survey (Phase 5) comes next; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |
@@ -1279,7 +1279,18 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
   replaced the search of single sectors. Using both, with a stricter limit for weak signals of one sector, gives
   131 planets against 106 on the 427 spent stars (29 gained, 4 lost) and alarms on 11 inverted stars against 20.
   `detect --joint` reports this combined verdict. The rule was chosen on these stars; the confirming run on new
-  stars is frozen and not yet made.
+  stars is frozen (made 2026-12-30, next entry).
+- **Second confirming run (2026-12-30, code f798854, one run, 300 new stars, 0 failures): passed, all three parts.**
+  (a) Both searches combined find 96 of 166 catalogued planets, single sectors 66; 30 are gained and none lost
+  (one-sided exact p = 9.3e-10). (b) Alarms on 10 of 150 inverted stars against 22. (c) The true period is
+  reported or allowed for 96 of 96. A separate count from the rows gives the same numbers.
+  This is the second test of a search over several sectors. The first, of the joint search as a replacement for
+  single sectors, failed: 60 against 52 of 172 planets, p = 0.076. The two ask different questions and are always
+  quoted together. Many of these planets are TESS candidates that are not confirmed. The TESS team often used
+  several sectors to find them, which may favour this search.
+  An alarm on 10 of 150 stars (6.7%, 95% range 3.7 to 11.8%) still means that a signal from many stars is often false.
+  Heat stopped one or two of the three workers for part of the night; no star was lost or searched twice.
+  Files: sample 254bdeb9…, rows 6d3617c2…, summary 8cf97bc3…. These stars are now spent.
 - `detect` now lists signals found at the same period in several sectors, the fallback of PLAN step 7. On the
   stars of both halves, no inverted star of 220 has a repeated signal that passes vetting in two sectors, and
   58 of 319 planets have one. Also counted afterwards.

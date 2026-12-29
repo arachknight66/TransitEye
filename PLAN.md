@@ -428,6 +428,9 @@ sector come into reach.
      If it fails too, no third attempt is made on this design.
    - After a pass, `detect --joint` is no longer called experimental. Completeness by number of sectors is not
      measured by this run.
+   **Result (2026-12-30): passed, all three parts.** (a) 96 against 66 of 166 catalogued planets, p = 9e-10;
+   (b) alarms on 10 against 22 of 150 inverted stars; (c) 96 of 96. No star failed. The first test, of the joint
+   search alone, failed: 60 against 52 of 172 planets, p = 0.076. See PROGRESS.
 
 ### Phase 5 — One product and a first survey (approved 2026-12-29)
 
