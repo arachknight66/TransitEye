@@ -450,6 +450,8 @@ sector come into reach.
   in the archive table of confirmed planets, and every star of the audit, the impostor test and both Phase 4
   tests. The list and its SHA-256 are recorded in PROGRESS before the search starts.
 - Search: `transiteye detect --joint` with its defaults, on up to six sectors spread over all that exist, once.
+  As in the Phase 4 tests, the search pass leaves out error estimates (one bootstrap refit, no posterior). They
+  do not decide what is found. A star with a signal that counts then gets the full report.
 - What counts: if the second Phase 4 test passes, the "signals that count for this star" of the report. If it
   fails, only signals of a single sector with an SNR of 7 or more that vetting calls candidates; signals of all
   sectors together are then listed apart and labelled experimental.

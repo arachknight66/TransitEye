@@ -1865,6 +1865,8 @@ Change record (search policy; approved in the 2026-12-10 product plan):
   with 200 stars it had to look at 5,432. It let in one hot star of 31,000 K, so a temperature range was
   added.
 - The search leaves out error bars, as the Phase 4 tests did. Stars with a signal that counts get the full report.
+- The first dry run took more than nine minutes on stars with several signals, because each signal was refitted
+  200 times for its error estimates. The search pass now makes one refit, as the Phase 4 tests did.
 - Not started: the laptop is running the second Phase 4 test.
 
 ### Version 1.0.0 prepared (2026-12-29)
