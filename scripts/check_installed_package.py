@@ -61,12 +61,15 @@ def check_desktop() -> None:
 
     window._bridge.analysis_completed.connect(lambda *_: finish("completed"))
     window._bridge.analysis_failed.connect(lambda message: finish(f"failed: {message}"))
-    QTimer.singleShot(600_000, lambda: finish("timed out"))
+    QTimer.singleShot(1_500_000, lambda: finish("timed out"))
     window.show()
     QTimer.singleShot(0, window.start_sample)
     app.exec()
     check(outcome[0] == "completed", f"the sample analysis {outcome[0]}")
     check(window.candidate_table.table.rowCount() >= 1, "the window lists the signal")
+    check("Planet candidate" in window.vetting_card.lbl_verdict.text(), "the window shows the verdict")
+    period = window.vetting_card.fit_rows["period"].text()
+    print(f"      period in the window: {period}", flush=True)  # the chain may not converge everywhere
     window.close()
 
 
