@@ -32,8 +32,8 @@ To search another star, use its TIC number. This downloads its light curves from
 transiteye detect "TIC 307210830" --out tic307210830-report
 ```
 
-`--max-sectors 1` downloads and searches only the first one. `transiteye-desktop` opens the desktop app, and
-`Ctrl+Shift+D` there analyzes the same sample star. If you don't want the desktop, leave out
+`--max-sectors 1` downloads and searches only the first one. `transiteye-desktop` opens the desktop app, which
+runs the same tool: `Ctrl+Shift+D` analyzes the sample star, and `Ctrl+T` searches a star by its TIC number. If you don't want the desktop, leave out
 `[desktop]`. Installation is tested on Linux, Windows and macOS (Apple silicon). Batch jobs do not run
 on Windows.
 
@@ -190,7 +190,7 @@ with `--bls-duration-policy global` and is still used by frozen evaluation proto
 no-candidate result cannot rule out signals outside the search limits.
 The desktop's “Search periods” controls let you choose a different range before analysis; these
 settings are saved with a desktop session and used by new desktop batch jobs. Desktop single-target
-and batch runs use the backend's default SNR threshold of 6.0. A longer search may contain too few
+and batch runs use the SNR threshold of `detect`, 7.0. A longer search may contain too few
 events to distinguish the true period from aliases, and does not by itself confirm a planet.
 
 Source vetting is a preliminary assessment, not confirmation of where a signal originates. New
@@ -308,10 +308,11 @@ Launch the interactive desktop application:
 uv run --no-sync transiteye-desktop
 ```
 
-![The desktop's Target tab, showing a simulated star](docs/images/desktop-target-tab.png)
+![The desktop's Target tab, showing the packaged light curve of WASP-154](docs/images/desktop-target-tab.png)
 
 The **Target** tab shows the light curve, the signals found, and for the selected signal its folded
-shape, the period search, the recorded warnings and the vetting checks. The **Batch** tab runs many
+shape, the period search, the recorded warnings, the verdict with its checks, and the fitted values with
+their error bars. They come from the same report as `transiteye detect`, which **File > Open full report** opens. The **Batch** tab runs many
 light curves. **Help > Graph guide** (`F1`) explains the light curves, periodograms, folded profile and
 residuals, including the difference between previewing a period and fitting a candidate.
 

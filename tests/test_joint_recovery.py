@@ -4,7 +4,12 @@ import json
 from concurrent.futures import Future
 
 from transiteye.evaluation import joint_recovery
-from transiteye.evaluation.joint_recovery import matches, run_joint_recovery, summarise
+from transiteye.evaluation.joint_recovery import (
+    matches,
+    run_joint_recovery,
+    summarise,
+    summarise_combined,
+)
 
 
 def _row(arm, single=(), joint=(), planets=(), failure=None):
@@ -38,6 +43,25 @@ def test_vetted_summary_counts_only_passing_signals():
     row["single"][0]["status"], row["joint"][0]["status"] = "likely_false_positive", "candidate"
     summary = summarise([row], joint_threshold=7.0, passing_only=True)
     assert (summary["found_single"], summary["found_joint"]) == (0, 1)
+
+
+def test_combined_summary_pairs_planets_and_counts_alarms():
+    rows = [
+        _row("planet", joint=[(8.0, 7.5, [4.0, 8.0])], planets=[4.0]),  # gained, true period listed
+        _row("planet", single=[(3.0, 7.5)], planets=[3.0]),  # lost: weak, in one sector only
+        _row("planet", single=[(5.0, 9.0)], planets=[10.0]),  # both; the true period is not listed
+        _row("inverted", single=[(3.0, 7.5)]),
+        _row("inverted", joint=[(3.0, 7.5, [3.0])]),
+    ]
+    for row in rows:
+        for signal in row["single"] + row["joint"]:
+            signal |= {"status": "candidate", "sector": 1}
+    summary = summarise_combined(rows)
+    assert (summary["found_single"], summary["found_combined"]) == (2, 2)
+    assert (summary["only_combined"], summary["only_single"], summary["p_one_sided"]) == (1, 1, 0.75)
+    assert summary["true_period_listed"] == 1
+    assert summary["null_stars_with_alarm_single"] == 1
+    assert summary["null_stars_with_alarm_combined"] == 1
 
 
 def test_run_resumes_and_keeps_to_one_half(tmp_path, monkeypatch):

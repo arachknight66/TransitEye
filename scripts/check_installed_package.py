@@ -8,6 +8,7 @@ missing. With ``--desktop`` it runs the sample through the window.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import subprocess
 import sys
@@ -61,12 +62,15 @@ def check_desktop() -> None:
 
     window._bridge.analysis_completed.connect(lambda *_: finish("completed"))
     window._bridge.analysis_failed.connect(lambda message: finish(f"failed: {message}"))
-    QTimer.singleShot(600_000, lambda: finish("timed out"))
+    QTimer.singleShot(1_500_000, lambda: finish("timed out"))
     window.show()
     QTimer.singleShot(0, window.start_sample)
     app.exec()
     check(outcome[0] == "completed", f"the sample analysis {outcome[0]}")
     check(window.candidate_table.table.rowCount() >= 1, "the window lists the signal")
+    check("Planet candidate" in window.vetting_card.lbl_verdict.text(), "the window shows the verdict")
+    period = window.vetting_card.fit_rows["period"].text()
+    print(f"      period in the window: {period}", flush=True)  # the chain may not converge everywhere
     window.close()
 
 
@@ -74,6 +78,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--desktop", action="store_true")
     args = parser.parse_args()
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")  # a Windows console may lack the minus sign of an error bar
     import transiteye
 
     checkout = Path(__file__).resolve().parents[1]

@@ -10,7 +10,7 @@
 ## Project snapshot
 
 **Last updated:** 2026-12-29
-**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search **did not pass** its confirming test 2026-12-29 and stays experimental; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
+**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search **did not pass** its confirming test 2026-12-29 and stays experimental, a second attempt that combines both searches is frozen (PLAN, step 9); Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |
@@ -1208,6 +1208,11 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
   source-local EB label validity. Do not reuse the previously opened v1 test sources; the new EB
   holdout remains sealed.
 
+- [~] A real working project, Phase 5 (PLAN, approved 2026-12-29). Step 1 done: the desktop runs `detect` and shows its
+  report. On the packaged star WASP-154 it shows the verdict, period and radius that the command line gives
+  (2 minutes). Tests cover verdicts, withheld error bars, moved reports, results without a report, and the TIC
+  search with the archive replaced; no star was fetched through the desktop itself. Steps 2 and 3 are open.
+
 ## Backlog
 
 - Predicting recoveries on faint known-planet hosts from period and radius: 554 audited planets have too
@@ -1270,6 +1275,11 @@ The real MAST cohort's test split and the 631-source holdout are spent; the EB h
 - Looked at afterwards, so not evidence: three of the eight planets that only single sectors "found" were matched
   at a half or a third of their period at SNR 8.0 to 8.5 (Kepler-92 b, Kepler-20 f, TOI-1246 e), perhaps by
   chance. Both searches together find 68 of 172 planets, with alarms on 10 of 120 stars.
+- Second attempt (2026-12-29, requested by the user; PLAN, steps 8 and 9). The joint search lost planets because it
+  replaced the search of single sectors. Using both, with a stricter limit for weak signals of one sector, gives
+  131 planets against 106 on the 427 spent stars (29 gained, 4 lost) and alarms on 11 inverted stars against 20.
+  `detect --joint` reports this combined verdict. The rule was chosen on these stars; the confirming run on new
+  stars is frozen and not yet made.
 - `detect` now lists signals found at the same period in several sectors, the fallback of PLAN step 7. On the
   stars of both halves, no inverted star of 220 has a repeated signal that passes vetting in two sectors, and
   58 of 319 planets have one. Also counted afterwards.

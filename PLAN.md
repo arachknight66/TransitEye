@@ -248,7 +248,7 @@ Goal: one command from a TIC to a vetted, characterised, inspectable candidate r
 
 User request (2026-12-26): make TransitEye a real working project. Five phases were proposed: run
 anywhere; completeness for the star at hand; false alarms and real impostors; many sectors together;
-one product with a first survey. Phases 1 to 4 are approved. The others start when the user says so.
+one product with a first survey. All five are approved, Phase 5 since 2026-12-29.
 Classifier work stays frozen.
 
 ### Phase 1 — Make it run anywhere
@@ -394,6 +394,54 @@ sector come into reach.
    **Result (2026-12-29): failed.** (a) 60 against 52 planets, p = 0.076; (b) and (c) met. See PROGRESS.
 7. **If it fails:** (this applies) keep the search of single sectors, and report signals that repeat between sectors at
    the same period.
+8. **Second attempt, with a different question (requested by the user 2026-12-29).** The first test asked the
+   joint search to replace the search of single sectors. On all 427 stars searched so far, now spent, it finds
+   planets that single sectors miss, and misses some that they find. So both are used
+   (`transiteye.detection.combine`). A signal that passes vetting counts when it has
+   - an SNR of at least 7 without its strongest event, in all sectors together; or
+   - an SNR of at least 8 in one sector; or
+   - an SNR of at least 7 in each of two sectors, at the same period within 1%.
+
+   On the spent stars this gives 131 planets of 319 against 106 for single sectors at SNR 7 (29 gained, 4
+   lost), and alarms on 11 of 220 inverted stars against 20. The rule was chosen on these stars, so the
+   numbers are optimistic. A joint threshold of 6.5 gives 140 planets and 14 alarms; 7 was kept for its fewer
+   alarms and because it is the threshold of the rest of the tool.
+9. **Frozen for the second confirming run (2026-12-29), before any of its stars was fetched or searched.**
+   - Code: the commit that adds this text. Search, vetting and combination do not change before the result.
+   - Stars: `scripts/build_multisector_sample.py --toi --half confirm --stars 150`, at most six sectors each,
+     with both samples of the first test given as used. The planet arm is stars with TESS planets or planet
+     candidates (dispositions PC, CP and KP only) outside the audit, one of them with an expected SNR of 4 to
+     12 in one sector. The stars of the audit in that range are used up. Many of these candidates are not
+     confirmed, so this measures whether catalogued signals are found again; the TESS team often used several
+     sectors to find them, which may favour a search of several sectors. The inverted arm is random stars of
+     the vetting runs never used by the joint search and without catalogued candidates. Every star of the
+     sample is searched before any result is read.
+   - Run: `transiteye measure-joint --half confirm`, once. The block `combined` of its summary is the result.
+   - Pass, all three: (a) the combined verdict finds more catalogued planets than single sectors at SNR 7,
+     with a one-sided exact paired test below 0.05; (b) it raises an alarm on no more inverted stars; (c) the
+     true period is the reported one or among the allowed ones for at least 90% of the planets it finds. The
+     first test asked for 95% of the joint search alone. Single sectors list one period only, and the spent
+     stars give 125 of 131 (95%), so 95% would fail by chance about half the time.
+   - Failed stars are reported and count for neither side. More than 5% failed means no verdict until the
+     cause is known.
+   - This is the second confirming test of a search over several sectors. Both results are quoted together.
+     If it fails too, no third attempt is made on this design.
+   - After a pass, `detect --joint` is no longer called experimental. Completeness by number of sectors is not
+     measured by this run.
+
+### Phase 5 — One product and a first survey (approved 2026-12-29)
+
+1. **One answer.** Analyze in the desktop runs `transiteye detect` and shows its report: the verdict with its
+   reasons, error bars, the chance of finding such a planet, and what else could have been found. A star can be
+   searched by TIC number. Batch jobs use the same threshold but give no verdict yet.
+2. **Version 1.0.** Changelog, version number, citation file, and a built package checked on a clean machine.
+   Nothing is published without the user's explicit yes.
+3. **One survey** of a fixed list of stars with no known planets or candidates. The list, the settings and what
+   counts as a result are written here before the first star is opened. The result is a table of candidates,
+   each looked at by eye, and of the planets that can be ruled out. No candidate is called a planet.
+
+**Gate:** the desktop and the command line give the same answer on the same file; the survey is complete,
+with every failed star listed.
 
 ## Working-product remediation (approved 2026-11-01)
 

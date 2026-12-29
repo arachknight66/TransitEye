@@ -38,6 +38,7 @@ from transiteye.characterization.mcmc import (
 )
 from transiteye.config import AppConfig
 from transiteye.data import COMPLETENESS_PATH, settings_differing_from_map
+from transiteye.detection.combine import JOINT_FLOOR, JOINT_SNR, TOLERANCE, combined_signals
 from transiteye.domain.models import (
     AnalysisResult,
     AnalysisSettings,
@@ -456,6 +457,17 @@ def usable_posterior(row: Mapping[str, Any]) -> bool:
     return bool(row["converged"]) and not {MISFIT_FLAG, GRAZING_FLAG} & set(row["flags"])
 
 
+def withheld_reason(row: Mapping[str, Any]) -> str | None:
+    """Why the fitted values of a posterior are not shown, or None when they are."""
+    if usable_posterior(row):
+        return None
+    if MISFIT_FLAG in row["flags"]:
+        return "the transit model does not describe this light curve"
+    if GRAZING_FLAG in row["flags"]:
+        return "the transit may be grazing, which leaves its radius unconstrained"
+    return "the chain did not converge"
+
+
 def candidate_posterior(arrays: Mapping[str, NDArray[Any]], candidate: Candidate,
                         exposure_days: float, settings: McmcSettings,
                         radius_rsun: float | None) -> McmcResult:
@@ -546,6 +558,7 @@ def analyse_sector(light_curve: LightCurve, *, config: AppConfig | None,
                 mcmc = candidate_posterior(arrays, candidate, exposure, detect_settings.mcmc,
                                            radius_rsun)
                 entry["mcmc"] = _mcmc_row(mcmc)
+                entry["mcmc_withheld"] = withheld_reason(entry["mcmc"])
                 if usable_posterior(entry["mcmc"]) and "radius_rearth" in mcmc.summary:
                     radius = mcmc.summary["radius_rearth"][2]
             except Exception as exc:  # reported, never hidden
@@ -581,6 +594,11 @@ JOINT_NOTE = (
     "planets where single sectors found 52 of 172, too small a gain to rule out chance, so it did not "
     "pass. False alarms passed vetting on 2 of 120 stars, against 9. That test used an SNR of 6.5. No "
     "completeness is given here."
+)
+COMBINED_NOTE = (
+    "Signals that count for this star, from single sectors and from all sectors together: vetting calls "
+    "them candidates, and they have an SNR of 7 without their strongest event in all sectors together, or "
+    "8 in one sector, or 7 in each of two sectors at the same period. They are not confirmed planets."
 )
 REPEAT_NOTE = (
     "The same period found in several sectors. In the light curves of 220 stars turned upside down, no false "
@@ -637,6 +655,32 @@ def joint_inputs(light_curves: Sequence[LightCurve]) -> tuple[list[LightCurve], 
     return used, left
 
 
+def star_signals(sections: Sequence[Mapping[str, Any]], joint: Mapping[str, Any]
+                 ) -> list[dict[str, Any]]:
+    """What counts for the star after both searches, one row per period, strongest first."""
+    def signals(section: Mapping[str, Any]) -> list[dict[str, Any]]:
+        return [{"period_days": entry["candidate"]["period_days"], "sector": section.get("sector"),
+                 "snr": entry.get("joint_snr", entry["candidate"]["detection_snr"]) or 0.0,
+                 "status": entry["vetting"]["status"]}
+                for entry in section["candidates"] if entry["candidate"]["period_days"]]
+
+    counted = combined_signals([s for section in sections for s in signals(section)],
+                               [s | {"sector": None} for s in signals(joint)])
+    counted.sort(key=lambda s: -s["snr"])
+    groups: list[list[dict[str, Any]]] = []
+    for signal in counted:
+        for group in groups:
+            if abs(signal["period_days"] / group[0]["period_days"] - 1.0) <= TOLERANCE:
+                group.append(signal)
+                break
+        else:
+            groups.append([signal])
+    return [{"period_days": group[0]["period_days"], "snr": group[0]["snr"],
+             "reasons": list(dict.fromkeys(s["reason"] for s in group)),
+             "sectors": sorted({s["sector"] for s in group if s["sector"] is not None})}
+            for group in groups]
+
+
 def analyse_joint(light_curves: Sequence[LightCurve], *, config: AppConfig | None,
                   analysis_settings: AnalysisSettings, detect_settings: DetectSettings,
                   output_dir: Path,
@@ -654,7 +698,7 @@ def analyse_joint(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
     sectors = [c.provenance.sector if c.provenance.sector is not None else i
                for i, c in enumerate(used)]
     stage = JointStage(stitched.metadata["sector_start_days"], sectors,
-                       JointSearchSettings(snr_threshold=analysis_settings.snr_threshold))
+                       JointSearchSettings(snr_threshold=JOINT_FLOOR))
     # Bootstrap intervals over years take hours; the posterior gives the errors instead.
     section = analyse_sector(
         stitched, config=config, analysis_settings=replace(analysis_settings,
@@ -664,6 +708,15 @@ def analyse_joint(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
     section.update(note=JOINT_NOTE, sectors=sectors, sectors_left_out=left,
                    lone_dips=[asdict(e) for e in stage.result.lone_events] if stage.result else [])
     section["sensitivity"] = {"note": JOINT_NOTE}
+    for entry in section["candidates"] if stage.result else []:
+        period = entry["candidate"]["period_days"]
+        entry["joint_snr"] = min(stage.result.signals, key=lambda s: abs(s.period_days / period - 1.0)
+                                 ).snr_without_strongest
+    # The search runs a little deeper than the verdict, as it did when the rule was chosen.
+    weak = [e for e in section["candidates"] if e.get("joint_snr", JOINT_SNR) < JOINT_SNR]
+    section["candidates"] = [e for e in section["candidates"] if e not in weak]
+    section["weaker_signals"] = [{"period_days": e["candidate"]["period_days"],
+                                  "snr": e["joint_snr"]} for e in weak]
     return section
 
 
@@ -705,6 +758,7 @@ def detect_target(light_curves: Sequence[LightCurve], *, config: AppConfig | Non
         "sectors": sections,
         "repeated_signals": repeated_signals(sections),
         "joint": joint,
+        "star_signals": star_signals(sections, joint) if joint else None,
     }
     figures_stripped = json.loads(json.dumps(report, default=str))
     for section in [*figures_stripped["sectors"], figures_stripped["joint"] or {"candidates": []}]:
@@ -773,6 +827,10 @@ def _joint_html(section: Mapping[str, Any]) -> str:
     if left:
         out.append(f"<p>Left out, because the cadence differs or the data are too few: sectors "
                    f"{', '.join(left)}.</p>")
+    if section.get("weaker_signals"):
+        weak = ", ".join(f"{w['period_days']:.5g} d (SNR {w['snr']:.1f})"
+                         for w in section["weaker_signals"])
+        out.append(f"<p>Weaker signals, which do not count: {weak}.</p>")
     if section["lone_dips"]:
         dips = ", ".join(f"{d['epoch_days']:.2f} (SNR {d['snr']:.0f})" for d in section["lone_dips"])
         out.append(f"<p>Dips that do not repeat, set aside before the search went on, at BTJD "
@@ -791,6 +849,18 @@ def _repeats_html(repeats: Sequence[Mapping[str, Any]]) -> str:
             f"{rows}</table><p class='na'>{html.escape(REPEAT_NOTE)}</p></section>")
 
 
+def _star_html(signals: Sequence[Mapping[str, Any]]) -> str:
+    rows = "".join(
+        f"<tr><td>{_fmt(s['period_days'], 7)}</td><td>{_fmt(s['snr'], 3)}</td>"
+        f"<td>{html.escape(', '.join(s['reasons']))}</td>"
+        f"<td>{', '.join(map(_fmt, s['sectors'])) or 'none'}</td></tr>" for s in signals)
+    table = ("<table><tr><th>Period [d]</th><th>Largest SNR</th><th>Why it counts</th>"
+             f"<th>Counts in single sectors</th></tr>{rows}</table>" if signals
+             else "<p>No signal counts.</p>")
+    return ("<section><h2>All sectors: what counts</h2>"
+            f"{table}<p class='na'>{html.escape(COMBINED_NOTE)}</p></section>")
+
+
 def render_html(report: Mapping[str, Any]) -> str:
     """A self-contained HTML page (figures inlined as base64 PNG)."""
     out = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
@@ -803,6 +873,8 @@ def render_html(report: Mapping[str, Any]) -> str:
            "img{max-width:100%}section{border-top:2px solid #ddd;margin-top:1.5em}</style></head><body>",
            "<h1>TransitEye detection report</h1>",
            f"<p class='warn'>{html.escape(report['disclaimer'])}</p>"]
+    if report.get("star_signals") is not None:
+        out.append(_star_html(report["star_signals"]))
     out.append(_repeats_html(report.get("repeated_signals", ())))
     joint = report.get("joint")
     if joint and "status" not in joint:
@@ -871,11 +943,7 @@ def render_html(report: Mapping[str, Any]) -> str:
                     out.append("</table>")
                     out.append(f"<p class='na'>{html.escape(INTERVAL_NOTE)}</p>")
                 else:
-                    reason = ("the transit model does not describe this light curve"
-                              if MISFIT_FLAG in mcmc["flags"]
-                              else "the transit may be grazing, which leaves its radius unconstrained"
-                              if GRAZING_FLAG in mcmc["flags"] else "the chain did not converge")
-                    out.append(f"<p class='na'>Parameters withheld: {reason}. The raw values are "
+                    out.append(f"<p class='na'>Parameters withheld: {withheld_reason(mcmc)}. The raw values are "
                                "in report.json.</p>")
             else:
                 out.append(f"<p class='na'>{_fmt(entry.get('mcmc_error'))}</p>")

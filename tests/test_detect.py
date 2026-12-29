@@ -25,6 +25,7 @@ from transiteye.execution.detect import (
     matched_completeness,
     render_html,
     repeated_signals,
+    star_signals,
     usable_posterior,
     vet_candidate,
 )
@@ -215,8 +216,24 @@ def test_joint_section_finds_a_planet_with_one_transit_per_sector(tmp_path):
     (entry,) = joint["candidates"]
     assert entry["candidate"]["period_days"] == pytest.approx(21.3, rel=1e-3)
     assert entry["completeness"] is None
+    signal = report["star_signals"][0]  # one sector alone may add a wrong period for the same dip
+    assert signal["period_days"] == pytest.approx(21.3, rel=1e-3)
+    assert signal["reasons"] == ["all sectors together"] and signal["snr"] == entry["joint_snr"]
     page = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert "All sectors: what counts" in page
     assert "sectors 1, 2, 3 together" in page and JOINT_NOTE in page
+
+
+def test_star_signals_group_periods_and_give_reasons():
+    def section(sector, period, snr, **extra):
+        return {"sector": sector, "candidates": [
+            {"candidate": {"period_days": period, "detection_snr": snr},
+             "vetting": {"status": "candidate"}, **extra}]}
+
+    signals = star_signals([section(1, 3.0, 7.4), section(2, 3.001, 7.2), section(3, 5.0, 7.5)],
+                           section(None, 3.0005, 30.0, joint_snr=12.0))
+    assert signals == [{"period_days": 3.0005, "snr": 12.0, "sectors": [1, 2],
+                        "reasons": ["all sectors together", "repeats between sectors"]}]
 
 
 def test_joint_inputs_take_one_cadence_and_need_two_sectors(tmp_path):

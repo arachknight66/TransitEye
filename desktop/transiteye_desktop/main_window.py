@@ -9,10 +9,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QPointF, QSize, Qt
+from PyQt6.QtCore import QPointF, QSize, Qt, QUrl
 from PyQt6.QtGui import (
     QAction,
     QColor,
+    QDesktopServices,
     QGuiApplication,
     QKeySequence,
     QLinearGradient,
@@ -27,6 +28,7 @@ from PyQt6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMenu,
@@ -47,6 +49,12 @@ from transiteye.domain.flag_notes import describe_flags
 from transiteye_desktop import theme
 from transiteye_desktop.bridge import BackendProcessBridge
 from transiteye_desktop.bundle_loader import LoadedBundle, load_result_bundle
+from transiteye_desktop.report_loader import (
+    LoadedReport,
+    load_report,
+    smallest_planets,
+    star_summary,
+)
 from transiteye_desktop.sample import resolve_sample
 from transiteye_desktop.widgets.batch_panel import BatchPanel
 from transiteye_desktop.widgets.candidate_table_widget import CandidateTableWidget
@@ -120,6 +128,8 @@ class TransitEyeMainWindow(QMainWindow):
         self._current_bundle: LoadedBundle | None = None
         self._current_fits: Path | None = None
         self._current_tpf: Path | None = None
+        self._report: LoadedReport | None = None
+        self._searching_tic: int | None = None
         self._selected_candidate_index: int = 0
         self._is_running = False
         self._signals_shown = True
@@ -184,6 +194,7 @@ class TransitEyeMainWindow(QMainWindow):
         self.action_open_session = add(file_menu, "Open session…", self._on_open_session_dialog)
         self.action_save_session = add(file_menu, "Save session…", self._on_save_session_dialog, "Ctrl+S")
         file_menu.addSeparator()
+        self.action_open_report = add(file_menu, "Open full report", self._on_open_report, "Ctrl+Shift+R")
         self.action_export_sheet = add(
             file_menu, "Export vetting sheet…", self._on_export_vetting_sheet_dialog, "Ctrl+E")
         self.action_export_bundle = add(file_menu, "Export result files…", self._on_export_bundle)
@@ -192,6 +203,7 @@ class TransitEyeMainWindow(QMainWindow):
 
         analysis_menu = menu_bar.addMenu("&Analysis")
         self.action_analyze = add(analysis_menu, "Analyze", self._on_analyze_clicked, "Ctrl+R")
+        self.action_star = add(analysis_menu, "Search a star by TIC number…", self._on_search_star, "Ctrl+T")
         self.action_cancel = add(analysis_menu, "Cancel analysis", self._bridge.cancel)
         self.action_cancel.setEnabled(False)
         analysis_menu.addSeparator()
@@ -216,6 +228,13 @@ class TransitEyeMainWindow(QMainWindow):
         names.addWidget(self.lbl_target)
         names.addWidget(self.lbl_input)
         layout.addLayout(names, stretch=1)
+
+        self.combo_section = QComboBox()
+        self.combo_section.setAccessibleName("Sector shown")
+        self.combo_section.setToolTip("The report holds one result for each sector of this star.")
+        self.combo_section.activated.connect(self._on_section_chosen)
+        layout.addWidget(self.combo_section)
+        layout.addSpacing(10)
 
         self.spin_min_period = QDoubleSpinBox()
         self.spin_min_period.setRange(0.1, 500.0)
@@ -294,7 +313,9 @@ class TransitEyeMainWindow(QMainWindow):
         self.btn_load_bundle.clicked.connect(self._on_load_bundle_dialog)
         self.btn_sample = QPushButton("Analyze the sample star")
         self.btn_sample.clicked.connect(lambda: self.start_sample())
-        for button in (self.btn_open_fits, self.btn_load_bundle, self.btn_sample):
+        self.btn_star = QPushButton("Search a star by TIC number…")
+        self.btn_star.clicked.connect(self._on_search_star)
+        for button in (self.btn_open_fits, self.btn_star, self.btn_load_bundle, self.btn_sample):
             buttons.addWidget(button)
         buttons.addStretch()
         column.addWidget(self.start_buttons)
@@ -384,6 +405,13 @@ class TransitEyeMainWindow(QMainWindow):
                 f"TIC {bundle.target_id}" + (f", sector {sector}" if sector is not None else ""))
             if not parts:
                 parts.append(f"Saved result: {bundle.bundle_path.name}")
+        elif self._searching_tic is not None and self._is_running:
+            self.lbl_target.setText(f"Searching TIC {self._searching_tic}")
+            self.lbl_start_title.setText("Searching every sector of this star")
+            self.lbl_start_text.setText(
+                "The light curves are downloaded from the MAST archive, searched one by one, and then all "
+                "together. A star with many sectors can take an hour or more. The current step is shown at "
+                "the bottom of the window.")
         elif self._current_fits and self._is_running and not self._bridge.batch_job_id:
             self.lbl_target.setText("Analyzing")
             self.lbl_start_title.setText("Searching for transits")
@@ -414,6 +442,10 @@ class TransitEyeMainWindow(QMainWindow):
         self.btn_cancel.setVisible(running)
         self.start_buttons.setVisible(not running or bool(self._bridge.batch_job_id))
         has_result = self._current_bundle is not None
+        self.action_star.setEnabled(not running)
+        self.action_open_report.setEnabled(self._report is not None)
+        sections = self._report.sections if self._report else []
+        self.combo_section.setVisible(len(sections) > 1)
         self.action_export_sheet.setEnabled(has_result)
         self.action_export_bundle.setEnabled(has_result)
 
@@ -429,6 +461,7 @@ class TransitEyeMainWindow(QMainWindow):
             lambda error: QMessageBox.warning(self, "Export Failed", error)
         )
         self._bridge.analysis_completed.connect(self._on_analysis_completed)
+        self._bridge.preview_ready.connect(self._on_preview_ready)
         self._bridge.analysis_failed.connect(self._on_analysis_failed)
         self._bridge.process_state_changed.connect(self._on_process_state_changed)
 
@@ -545,6 +578,7 @@ class TransitEyeMainWindow(QMainWindow):
 
     def _clear_result(self, message: str) -> None:
         self._current_bundle = None
+        self._report = None
         self._selected_candidate_index = 0
         self.lc_widget.clear()
         self.periodogram_widget.clear()
@@ -596,6 +630,54 @@ class TransitEyeMainWindow(QMainWindow):
             max_period_days=maximum,
             **model_options,
         )
+
+    def _on_search_star(self) -> None:
+        """Ask for a TIC number and search all of the star's sectors."""
+        text, accepted = QInputDialog.getText(
+            self, "Search a star", "TIC number, for example 307210830. Needs an internet connection.")
+        if not accepted:
+            return
+        digits = text.upper().replace("TIC", "").strip()
+        if not digits.isdecimal():
+            QMessageBox.warning(self, "Not a TIC Number", f"“{text}” is not a TIC number.")
+            return
+        self.search_star(int(digits))
+
+    def search_star(self, tic: int) -> None:
+        """Search every sector of one star, and all sectors together."""
+        if self._bridge.is_running:
+            self.lbl_status.setText("Another analysis is already running.")
+            return
+        minimum = self.spin_min_period.value()
+        maximum = self.spin_max_period.value() or None
+        if maximum is not None and maximum <= minimum:
+            QMessageBox.warning(self, "Invalid Search Range", "The maximum period must exceed the minimum period.")
+            return
+        options = self._model_options()
+        if options is None:
+            return
+        self._current_fits = self._current_tpf = None
+        self._searching_tic = tic
+        self.lbl_sample.setVisible(False)
+        self._clear_result(f"Searching TIC {tic}.")
+        self._bridge.analyze_fits(None, tic=tic, device=self.combo_device.currentText(),
+                                  min_period_days=minimum, max_period_days=maximum, **options)
+
+    def _on_section_chosen(self, index: int) -> None:
+        if self._report and index != self._report.index:
+            self.display_bundle_from_path(self._report.sections[index][1])
+
+    def _on_open_report(self) -> None:
+        """Show the report page in the default browser."""
+        if self._report and not QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._report.html_path))):
+            QMessageBox.information(self, "Full Report", f"The report is saved at:\n{self._report.html_path}")
+
+    def _on_preview_ready(self, bundle_path: str) -> None:
+        """Show the signals of the first light curve while their error bars are measured."""
+        if self._current_bundle is None:
+            self.vetting_card.report_pending = True
+            self.display_bundle_from_path(bundle_path)
+            self.lbl_status.setText("Measuring error bars and checks. This can take a few minutes.")
 
     def _model_options(self) -> dict[str, Any] | None:
         if not self.check_historical_model.isChecked():
@@ -673,6 +755,9 @@ class TransitEyeMainWindow(QMainWindow):
         self.btn_sample.setEnabled(not is_running)
         self.action_cancel.setEnabled(is_running)
         self._is_running = is_running
+        if not is_running:
+            self._searching_tic = None
+            self.vetting_card.report_pending = False
         self._show_input()
         self.batch_panel.btn_start.setEnabled(not is_running)
         if not is_running:
@@ -707,6 +792,11 @@ class TransitEyeMainWindow(QMainWindow):
             return
 
         self._current_bundle = bundle
+        self._report = report = load_report(bundle.bundle_path)
+        self.combo_section.clear()
+        if report:
+            self.combo_section.addItems([name for name, _ in report.sections])
+            self.combo_section.setCurrentIndex(report.index)
         self._drop_unrelated_input(bundle)
         self.classification_card.set_model_note(bundle.metadata.get("model_id"))
         self.tabs.setCurrentIndex(0)  # switch to Inspector
@@ -714,7 +804,7 @@ class TransitEyeMainWindow(QMainWindow):
         # Populate plots and tables
         self.lc_widget.set_bundle(bundle)
         self.periodogram_widget.set_bundle(bundle)
-        self.candidate_table.set_candidates(bundle.candidates)
+        self.candidate_table.set_candidates(bundle.candidates, report)
         if len(bundle.bls_periods):
             period_range = f"{min(bundle.bls_periods):.2f}–{max(bundle.bls_periods):.2f} days"
             if bundle.status == "no_significant_signal":
@@ -727,11 +817,16 @@ class TransitEyeMainWindow(QMainWindow):
         else:
             self.lbl_search_summary.setText(f"Search status: {bundle.status.replace('_', ' ')}.")
 
+        if report:
+            self.lbl_search_summary.setText(" ".join(part for part in (
+                self.lbl_search_summary.text(), smallest_planets(report.section),
+                star_summary(report)) if part))
+
         # Without a signal there is nothing to fold or check, so the period search takes the space.
         for widget in (self.folded_widget, self.evidence_scroll, self.candidate_table):
             widget.setVisible(bool(bundle.candidates))
         self.signals_panel.setMinimumHeight(136 if bundle.candidates else 40)
-        self.signals_panel.setMaximumHeight(QWIDGETSIZE_MAX if bundle.candidates else 40)
+        self.signals_panel.setMaximumHeight(QWIDGETSIZE_MAX if bundle.candidates else 64)
         if self._signals_shown != bool(bundle.candidates):
             # Only a change between the two layouts resets the heights the user may have dragged.
             self._signals_shown = bool(bundle.candidates)
@@ -789,7 +884,7 @@ class TransitEyeMainWindow(QMainWindow):
         )
         self.periodogram_widget.set_peak_period(cand.period_days)
         self.classification_card.set_candidate(cand)
-        self.vetting_card.set_data(self._current_bundle, cand)
+        self.vetting_card.set_data(self._current_bundle, cand, self._report)
 
         if len(self._current_bundle.times) > 0:
             self.lc_widget.highlight_candidate_transits(
