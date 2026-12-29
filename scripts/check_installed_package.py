@@ -8,6 +8,7 @@ missing. With ``--desktop`` it runs the sample through the window.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import subprocess
 import sys
@@ -77,6 +78,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--desktop", action="store_true")
     args = parser.parse_args()
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")  # a Windows console may lack the minus sign of an error bar
     import transiteye
 
     checkout = Path(__file__).resolve().parents[1]
