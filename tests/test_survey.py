@@ -85,3 +85,33 @@ def test_signals_of_all_sectors_together_are_told_apart(survey):
     row = survey.signals({"star_signals": [], "sectors": [{"sector": 3, "candidates": [entry]}],
                           "joint": {"sector": None, "candidates": [entry | {"joint_snr": 7.5}]}})
     assert [(s["sector"], s["joint_snr"]) for s in row["signals"]] == [(3, None), ("all", 7.5)]
+
+
+def test_full_reports_wait_for_the_whole_list(survey, monkeypatch, tmp_path):
+    stars = [{"star_id": t, "files": []} for t in ("1", "2", "3")]
+    (tmp_path / "survey_list.json").write_text(json.dumps({"stars": stars}), encoding="utf-8")
+    rows = [{"star_id": "1", "star_signals": [{}]}, {"star_id": "2", "star_signals": []}]
+    path = tmp_path / "survey_rows.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    made = []
+    monkeypatch.setattr(survey, "report_star", lambda star, out: made.append(star["star_id"]))
+    with pytest.raises(SystemExit):
+        survey.reports(SimpleNamespace(out=tmp_path, workers=1))
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps({"star_id": "3", "failure": "OSError"}) + "\n")
+    survey.reports(SimpleNamespace(out=tmp_path, workers=1))
+    assert made == ["1"]
+
+
+def test_a_star_with_a_signal_keeps_its_figures(survey, monkeypatch, tmp_path):
+    def detect(files, folder, options):
+        folder.mkdir(parents=True)
+        for name in ("report.json", "report.html"):
+            (folder / name).write_text("{}", encoding="utf-8")
+        return {"star_signals": [{"period_days": 3.0}], "sectors": [], "joint": None}
+
+    monkeypatch.setattr(survey, "_fetch", lambda *_: Path("x"))
+    monkeypatch.setattr(survey, "_detect", detect)
+    row = survey.survey_star({"star_id": "1", "star": {}, "files": [{}]}, tmp_path)
+    assert row["failure"] is None and (tmp_path / "searches" / "1" / "report.html").exists()
+    assert not (tmp_path / "reports").exists()

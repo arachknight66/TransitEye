@@ -1887,6 +1887,9 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - The second Phase 4 test passed, so by the rule in PLAN the signals that count are those of both searches
   combined. At its rate of false alarms (10 of 150 stars, 95% range 3.7 to 11.8%), about 33 of 500 stars, 18 to
   59, would show a signal by chance alone.
+- Order changed while it runs (2026-12-30, after 82 stars, before any signal was read): the full reports with error
+  bars, which take most of the time, are now made after all 500 stars are searched. The search, its settings and
+  what counts are unchanged, and finished stars are kept.
 
 ### Version 1.0.0 prepared (2026-12-29)
 

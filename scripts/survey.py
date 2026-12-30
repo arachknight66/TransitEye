@@ -6,11 +6,12 @@ brightness measurement is opened. Stars with an object of interest, known
 planet hosts and stars used in earlier tests are left out.
 
 ``run`` searches every star as ``transiteye detect --joint`` does, on at most six sectors spread over all
-that exist, and writes one line per star in ``survey_rows.jsonl``. A star with a signal that counts also gets the
-full report. Rerunning resumes; a failed star is recorded and counted.
+that exist, and writes one line per star in ``survey_rows.jsonl``. ``reports`` then
+makes the full report of every star with a signal that counts. Rerunning resumes; a failed star is recorded and counted.
 
     uv run python scripts/survey.py list --toi W/impostors_v1/toi.csv --used HOSTS.json SAMPLE.json --out W/survey_v1
     uv run python scripts/survey.py run --out W/survey_v1 --workers 3
+    uv run python scripts/survey.py reports --out W/survey_v1 --workers 3
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -150,11 +152,25 @@ def survey_star(star: dict[str, Any], out: Path) -> dict[str, Any]:
             begin = time.monotonic()
             report = _detect(files, Path(scratch) / "search", SEARCH_ONLY)
             row |= signals(report) | {"search_seconds": round(time.monotonic() - begin)}
-            if row["star_signals"]:  # the full report for the eye
-                _detect(files, out / "reports" / star["star_id"], [])
+            if row["star_signals"]:  # keep its figures; ``reports`` adds the error bars
+                kept = out / "searches" / star["star_id"]
+                kept.mkdir(parents=True, exist_ok=True)
+                for name in ("report.json", "report.html"):
+                    shutil.copy(Path(scratch) / "search" / name, kept)
     except Exception as error:  # failures of many types; recorded and counted
         row["failure"] = f"{type(error).__name__}: {error}"
     return row
+
+
+def report_star(star: dict[str, Any], out: Path) -> str | None:
+    """The full report with error bars; returns why it failed, if it did."""
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            files = [_fetch(star["star_id"], file, Path(scratch)) for file in star["files"]]
+            _detect(files, out / "reports" / star["star_id"], [])
+    except Exception as error:  # failures of many types; logged
+        return f"{type(error).__name__}: {error}"
+    return None
 
 
 def _fetch(tic: str, file: dict[str, Any], folder: Path) -> Path:
@@ -203,6 +219,21 @@ def run(args: argparse.Namespace) -> None:
             LOGGER.info("%d of %d stars searched", len(done) + count, len(stars))
 
 
+def reports(args: argparse.Namespace) -> None:
+    """Full reports of the stars with a signal that counts, once the whole list is searched."""
+    stars = json.loads((args.out / "survey_list.json").read_text(encoding="utf-8"))["stars"]
+    rows = [json.loads(line) for line in
+            (args.out / "survey_rows.jsonl").read_text(encoding="utf-8").splitlines()]
+    if len(rows) < len(stars):
+        raise SystemExit(f"Only {len(rows)} of {len(stars)} stars are searched.")
+    found = {row["star_id"] for row in rows if row.get("star_signals")}
+    todo = [s for s in stars if s["star_id"] in found
+            and not (args.out / "reports" / s["star_id"] / "report.json").exists()]
+    with ThreadPoolExecutor(args.workers) as pool:
+        for star, failure in zip(todo, pool.map(lambda s: report_star(s, args.out), todo), strict=True):
+            LOGGER.info("report of %s: %s", star["star_id"], failure or "done")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     commands = parser.add_subparsers(required=True)
@@ -216,7 +247,10 @@ def main() -> None:
     search.add_argument("--workers", type=int, default=1)
     search.add_argument("--limit", type=int, help="search at most this many more stars")
     search.set_defaults(handler=run)
-    for command in (build, search):
+    full = commands.add_parser("reports")
+    full.add_argument("--workers", type=int, default=1)
+    full.set_defaults(handler=reports)
+    for command in (build, search, full):
         command.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
