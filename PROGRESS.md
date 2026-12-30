@@ -10,7 +10,7 @@
 ## Project snapshot
 
 **Last updated:** 2026-12-29
-**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search alone **did not pass** its confirming test 2026-12-29; both searches combined **passed** a second one on new stars 2026-12-30; the first survey (Phase 5) comes next; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
+**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search alone **did not pass** its confirming test 2026-12-29; both searches combined **passed** a second one on new stars 2026-12-30; the first survey (Phase 5) is paused at 100 of 500 stars until about 2027-01-04; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |
@@ -1887,6 +1887,12 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - The second Phase 4 test passed, so by the rule in PLAN the signals that count are those of both searches
   combined. At its rate of false alarms (10 of 150 stars, 95% range 3.7 to 11.8%), about 33 of 500 stars, 18 to
   59, would show a signal by chance alone.
+- Started 2026-12-30 with code d1b73d8, and stopped at the owner's request after 100 of 500 stars, with no failures.
+  No signal was read. The finished stars are kept, and the other 400 are searched after a break, from about
+  2027-01-04.
+- While it ran it was limited to three processor cores. The joint search otherwise starts one thread per logical
+  core for every star, which overheated the laptop: about 16 stars an hour before with six heat pauses, 28 after
+  with none (16 stars). The number of threads does not change the result.
 
 ### Version 1.0.0 prepared (2026-12-29)
 
