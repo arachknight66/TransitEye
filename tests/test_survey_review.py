@@ -83,7 +83,7 @@ def test_only_a_neighbour_bright_and_near_enough_can_make_the_dip(review):
         return {"ID": tic, "Tmag": tmag, "dstArcSec": arcsec}
 
     around = [star(1, 10.0, 0.0), star(2, 15.0, 20.0), star(3, 17.0, 20.0), star(4, 12.0, 60.0),
-              star(5, None, 5.0)]
+              star(5, None, 5.0), star(6, 10.0, 2.0) | {"disposition": "DUPLICATE"}]
     assert [s["tic"] for s in review.bright_enough(around, "1", 10.0, 5000.0)] == ["2"]
 
 

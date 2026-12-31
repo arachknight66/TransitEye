@@ -8,13 +8,14 @@ The findings are notes. They remove no signal, and the user decides about each.
 Writes ``review.json``, ``review.html`` (the short list, with links to the full reports) and ``limits.csv``
 (the smallest planet that each star would have shown).
 
-    uv run python scripts/survey_review.py --out W/survey_v1 --ebs CATALOGS/tess_ebs*.csv
+    uv run python scripts/survey_review.py --out W/survey_v1
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import html
 import io
 import json
@@ -48,6 +49,8 @@ EXPECTED_FALSE_ALARMS = (33, 18, 59)  # of 500 stars; second Phase 4 test, 10 of
 LIMIT_PERIODS = (1.0, 3.0, 10.0)
 TOI_TAP = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 CTOI = "https://exofop.ipac.caltech.edu/tess/download_ctoi.php?sort=ctoi&output=csv"
+# Prsa et al. 2022, sectors 1 to 26 only
+EBS = "https://archive.stsci.edu/hlsps/tess-ebs/hlsp_tess-ebs_tess_lcf-ffi_s0001-s0026_tess_v1.0_cat.csv"
 MAST = "https://mast.stsci.edu/api/v0/invoke"
 
 
@@ -184,7 +187,8 @@ def bright_enough(neighbours: list[dict[str, Any]], tic: str, tmag: float, depth
     """Stars in the aperture that would make the dip if they were eclipsed completely."""
     found = []
     for star in neighbours:
-        if str(star["ID"]) == tic or star["Tmag"] is None or star["dstArcSec"] > APERTURE_ARCSEC:
+        if (str(star["ID"]) == tic or star["Tmag"] is None or star["dstArcSec"] > APERTURE_ARCSEC
+                or star.get("disposition") in ("DUPLICATE", "ARTIFACT")):
             continue
         share = 10.0 ** (-0.4 * (star["Tmag"] - tmag))
         if share / (1.0 + share) >= depth_ppm * 1e-6:
@@ -222,14 +226,20 @@ def _table(text: str, source: str, tic: str, period: str, note: str) -> dict[str
     return entries
 
 
-def catalogues(ebs: list[Path], eb_columns: tuple[str, str]) -> list[dict[str, list[dict[str, Any]]]]:
+def catalogues(folder: Path) -> tuple[list[dict[str, list[dict[str, Any]]]], dict[str, str]]:
+    """The lists as they are today, each kept in a folder; and their SHA-256."""
     query = urlencode({"query": "select toi,tid,tfopwg_disp,pl_orbper from toi", "format": "csv"})
-    found = [_table(_get(f"{TOI_TAP}?{query}").decode("utf-8"), "TESS objects of interest",
-                    "tid", "pl_orbper", "tfopwg_disp"),
-             _table(_get(CTOI).decode("utf-8", errors="replace"), "community candidates",
-                    "TIC ID", "Period (days)", "CTOI")]
-    return found + [_table(p.read_text(encoding="utf-8-sig"), f"eclipsing binaries ({p.stem})",
-                           *eb_columns, "") for p in ebs]
+    folder.mkdir(parents=True, exist_ok=True)
+    tables, digests = [], {}
+    for name, url, columns in (
+            ("TESS objects of interest", f"{TOI_TAP}?{query}", ("tid", "pl_orbper", "tfopwg_disp")),
+            ("community candidates", CTOI, ("TIC ID", "Period (days)", "CTOI")),
+            ("eclipsing binaries", EBS, ("tess_id", "period", "source"))):
+        content = _get(url)
+        tables.append(_table(content.decode("utf-8-sig", errors="replace"), name, *columns))
+        (folder / f"{name.replace(' ', '_')}.csv").write_bytes(content)
+        digests[name] = hashlib.sha256(content).hexdigest()
+    return tables, digests
 
 
 def review_signal(tic: str, signal: dict[str, Any], report: dict[str, Any], folder: Path,
@@ -310,7 +320,7 @@ def page(summary: dict[str, Any], signals: list[dict[str, Any]], failed: list[di
 def review(args: argparse.Namespace) -> None:
     stars, rows = read_survey(args.out)
     failed = [row for row in rows.values() if row["failure"]]
-    lists = catalogues(args.ebs, tuple(args.eb_columns))
+    lists, digests = catalogues(args.out / "review_lists")
     curves = LightCurves(stars, args.out / "review_curves")
     signals: list[dict[str, Any]] = []
     marked = [row for row in rows.values() if row.get("star_signals")]
@@ -335,7 +345,7 @@ def review(args: argparse.Namespace) -> None:
     summary = {"stars": len(rows), "failed": len(failed), "stars_with_signals": len(marked),
                "signals": len(signals), "expected_false_alarm_stars": EXPECTED_FALSE_ALARMS}
     _write(args.out / "review.json", json.dumps(
-        {"schema": "survey_review.v1", "summary": summary, "signals": signals,
+        {"schema": "survey_review.v1", "summary": summary, "lists_sha256": digests, "signals": signals,
          "failed": [{"star_id": r["star_id"], "failure": r["failure"]} for r in failed]},
         indent=1, default=float))
     _write(args.out / "review.html", page(summary, signals, failed))
@@ -356,8 +366,6 @@ def _write(path: Path, text: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--out", type=Path, required=True, help="the survey's folder")
-    parser.add_argument("--ebs", type=Path, nargs="*", default=[], help="tables of eclipsing binaries")
-    parser.add_argument("--eb-columns", nargs=2, default=["tess_id", "period"], metavar=("TIC", "PERIOD"))
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     review(args)
