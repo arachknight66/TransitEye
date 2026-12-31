@@ -461,6 +461,15 @@ sector come into reach.
 - Each signal that counts is looked at by eye by the user, and checked against current lists of candidates and
   eclipsing binaries, the star's rotation, neighbours in the aperture, and other stars' dips at the same time.
   It ends as "worth following up", "explained" with the reason, or "undecided". None is called a planet.
+- These checks were fixed 2027-01-01, before any signal was read (`scripts/survey_review.py`, which refuses to run
+  until all 500 stars have their line). Each only adds a note, and none removes a signal:
+  - rotation: a sine at the signal's period, or half or twice it (within 5%), takes a tenth or more of the
+    variance in a sector;
+  - other stars: at the time of a dip, two or more other survey stars of that sector, and a tenth of those with
+    data, dip by three times their own scatter;
+  - neighbours: a star within 42 arcseconds (two pixels) that would make the dip if it were eclipsed completely;
+  - lists: current TESS objects of interest, community candidates and eclipsing binaries (sectors 1 to
+    26 only), with or without the same period.
 - Expected false alarms are quoted beside the count, from the inverted stars of the second Phase 4 test. Those
   are ordinary stars. Small stars flare more, so the true number may differ.
 - For each star, the table gives the smallest planet its best single sector would have shown nine times in ten,
