@@ -9,8 +9,8 @@
 
 ## Project snapshot
 
-**Last updated:** 2026-12-29
-**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search alone **did not pass** its confirming test 2026-12-29; both searches combined **passed** a second one on new stars 2026-12-30; the first survey (Phase 5) is paused at 100 of 500 stars until about 2027-01-04; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
+**Last updated:** 2027-01-01
+**Current work:** "A real working project" (PLAN): Phase 4 (many sectors together): the joint search alone **did not pass** its confirming test 2026-12-29; both searches combined **passed** a second one on new stars 2026-12-30; the first survey (Phase 5) resumed 2027-01-01 at star 101 of 500; Phase 3 passed 2026-12-27; Phase 2 passed 2026-12-27; Phase 1 waits for a newcomer's try. The completeness map and
 detection tool below are finished except for the release gate.
 
 | Phase | Result |
@@ -1893,6 +1893,11 @@ Change record (search policy; approved in the 2026-12-10 product plan):
 - While it ran it was limited to three processor cores. The joint search otherwise starts one thread per logical
   core for every star, which overheated the laptop: about 16 stars an hour before with six heat pauses, 28 after
   with none (16 stars). The number of threads does not change the result.
+- Resumed 2027-01-01 at the owner's request, earlier than planned, with the same code and list.
+- The checks for the signals that count were written and fixed 2027-01-01 while the search ran, before any
+  signal was read (`scripts/survey_review.py`, rules in PLAN). Tried on L 98-59, which is not in the survey: its
+  three known planets b, c and d came through, with no dip shared by 12 other stars and no match with the star's
+  variation. The catalogue answers were stand-ins in that trial.
 
 ### Version 1.0.0 prepared (2026-12-29)
 
